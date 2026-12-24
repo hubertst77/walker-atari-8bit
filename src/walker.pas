@@ -51,10 +51,18 @@ const
   MAX_CAR     = 5;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
-  KEY_Z       = 23;
-  KEY_X       = 22;
-  KEY_SPACE   = 33;
+  KEY_L       = 0;
+  KEY_J       = 1;
+  KEY_K       = 5;
+  KEY_PLUS    = 6;       { Left arrow (with or without Ctrl) }
+  KEY_STAR    = 7;       { Right arrow (with or without Ctrl) }
   KEY_RETURN  = 12;
+  KEY_I       = 13;
+  KEY_MINUS   = 14;      { Up arrow (with or without Ctrl) }
+  KEY_EQUAL   = 15;      { Down arrow (with or without Ctrl) }
+  KEY_X       = 22;
+  KEY_Z       = 23;
+  KEY_SPACE   = 33;
   KEY_NONE    = 255;
 
   { 9-row crosshair sprite for Player 0 }
@@ -661,8 +669,8 @@ begin
   flashTimer := 0;
   scrollX := 0;
   wx := 124;
-  cx := 70;
-  cy := 80;
+  cx := 52;
+  cy := 120;
   crateAct := 0;
   heliAct := 0;
   trainAct := 0;

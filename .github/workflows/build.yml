@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FPC, Pillow, Atari800, Xvfb, and Scrot
+      - name: Install FPC, Pillow, Atari800, Xvfb, Scrot, and Xdotool
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fpc python3-pil atari800 xvfb scrot
+          sudo apt-get install -y -qq fpc python3-pil atari800 xvfb scrot xdotool
 
       - name: Build MADS assembler
         run: |
@@ -78,20 +78,29 @@ jobs:
           echo "::notice::$(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
           cat /tmp/smoke.log
 
-      - name: Real Atari800 emulator execution & screenshot verification (XEX + ATR)
+      - name: Real Atari800 emulator execution & interactive gameplay test (XEX + ATR)
         run: |
           set -e
-          # 1. Boot walker.xex on Atari 800XL PAL (with default BASIC enabled!) for 4 seconds
+          # 1. Boot walker.xex on Atari 800XL PAL (with default BASIC enabled!) and play via xdotool
           xvfb-run -a -s "-screen 0 640x480x24" bash -c '
             SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.xex >/tmp/a8_xex.log 2>&1 &
             PID=$!
-            sleep 4
-            if ! kill -0 $PID 2>/dev/null; then
-              echo "atari800 XEX exited prematurely!"
-              cat /tmp/a8_xex.log
-              exit 1
-            fi
+            sleep 3
+            kill -0 $PID
             scrot build/xex_screen.png
+            WIN=$(xdotool search --onlyvisible --name "." | head -n 1 || true)
+            if [ -n "$WIN" ]; then
+              xdotool windowactivate --sync "$WIN" || true
+            fi
+            for k in 1 2 3 4 5 6; do
+              xdotool keydown space; sleep 0.18; xdotool keyup space; sleep 0.12
+            done
+            xdotool keydown z; sleep 1.1; xdotool keyup z
+            for k in 1 2 3 4; do
+              xdotool keydown space; sleep 0.18; xdotool keyup space; sleep 0.12
+            done
+            kill -0 $PID
+            scrot build/xex_action.png
             kill $PID 2>/dev/null || true
           '
           # 2. Cold-boot walker.atr from D1: on Atari 800XL PAL for 6 seconds
@@ -99,16 +108,12 @@ jobs:
             SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.atr >/tmp/a8_atr.log 2>&1 &
             PID=$!
             sleep 6
-            if ! kill -0 $PID 2>/dev/null; then
-              echo "atari800 ATR exited prematurely!"
-              cat /tmp/a8_atr.log
-              exit 1
-            fi
+            kill -0 $PID
             scrot build/atr_screen.png
             kill $PID 2>/dev/null || true
           '
-          if ! python3 tests/verify_emu_screenshots.py build/xex_screen.png build/atr_screen.png > /tmp/emu_verify.log 2>&1; then
-            echo "::error::atari800 verification failed: $(tr '\n' ' ' < /tmp/emu_verify.log) | xex_log: $(tr '\n' ' ' < /tmp/a8_xex.log | cut -c1-400) | atr_log: $(tr '\n' ' ' < /tmp/a8_atr.log | cut -c1-400)"
+          if ! python3 tests/verify_emu_screenshots.py build/xex_screen.png build/xex_action.png build/atr_screen.png > /tmp/emu_verify.log 2>&1; then
+            echo "::error::atari800 verification failed: $(tr '\n' ' ' < /tmp/emu_verify.log)"
             cat /tmp/emu_verify.log
             exit 1
           fi
@@ -119,7 +124,7 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/ci_out
-          cp -f build/walker.xex build/walker.atr build/xex_screen.png build/atr_screen.png /tmp/ci_out/ 2>/dev/null || true
+          cp -f build/walker.xex build/walker.atr build/xex_screen.png build/xex_action.png build/atr_screen.png /tmp/ci_out/ 2>/dev/null || true
           cp -f /tmp/a8_xex.log /tmp/a8_atr.log /tmp/emu_verify.log /tmp/ci_out/ 2>/dev/null || true
           cd /tmp/ci_out
           git init -b ci-artifacts
@@ -137,4 +142,5 @@ jobs:
             build/walker.xex
             build/walker.atr
             build/xex_screen.png
+            build/xex_action.png
             build/atr_screen.png
