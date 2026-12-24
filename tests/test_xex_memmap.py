@@ -56,10 +56,10 @@ def main():
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"
-    # Mad-Pascal places uninitialized DATAORIGIN BSS (~900 B) right after the main code segment
+    # Mad-Pascal places uninitialized DATAORIGIN BSS (~280 B) right after the main code segment
     main_end = max(e for s, e, _ in segs if s >= 0x2000)
-    assert main_end + 0x0360 < 0x9800, (
-        f"BSS HEADROOM TOO TIGHT: main_end=${main_end:04X} + $0360 >= PMG $9800!"
+    assert main_end + 0x0160 < 0x9800, (
+        f"BSS HEADROOM TOO TIGHT: main_end=${main_end:04X} + $0160 >= PMG $9800!"
     )
     print("[PASS] xex memmap: zero overlap with BUF1/PMG/SCREEN/HUD/DL, valid RUNAD, BSS < $9800!")
 

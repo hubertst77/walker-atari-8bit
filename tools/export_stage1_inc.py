@@ -121,7 +121,7 @@ def main():
         "",
         "const",
         "  BG_STRIDE = 64;   { 256 px wide = 64 bytes/row }",
-        "  BG_H      = 96;   { skyline rows 0..95 }",
+        "  BG_H      = 80;   { skyline rows 0..79 (5120 B = 20 sectors) }",
         "",
         "  WALKER_WB = 6;    { 24 px wide }",
         "  WALKER_H  = 48;   { 48 rows tall (legs + armored turret head!) }",
@@ -166,10 +166,10 @@ def main():
 
     total = 0
 
-    # 1. Berlin panorama strip A (256x96 -> 6144 B) + export strip B to assets_bin for ATR Leg 2
+    # 1. Berlin panorama strip A (256x80 -> 5120 B) + export strip B to assets_bin for ATR Leg 2
     bg_im = Image.open(os.path.join(SRC_ART, "berlin-route-mono.png"))
     bg_im = bg_im.crop((0, 0, bg_im.width, 178))
-    bg_bytes = pack_opaque_2bpp(bg_im, 256, 96)
+    bg_bytes = pack_opaque_2bpp(bg_im, 256, 80)
     with open(BERLIN_A_STRIP, "wb") as f:
         f.write(bg_bytes)
     parts.append(fmt_array("BG_BERLIN_DATA", bg_bytes))
@@ -178,7 +178,7 @@ def main():
 
     bg_b_im = Image.open(os.path.join(SRC_ART, "berlin-route2-mono.png"))
     bg_b_im = bg_b_im.crop((0, 0, bg_b_im.width, 178))
-    bg_b_bytes = pack_opaque_2bpp(bg_b_im, 256, 96)
+    bg_b_bytes = pack_opaque_2bpp(bg_b_im, 256, 80)
     with open(BERLIN_B_STRIP, "wb") as f:
         f.write(bg_b_bytes)
 

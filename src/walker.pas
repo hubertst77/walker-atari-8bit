@@ -38,7 +38,7 @@ const
   SCREEN_P2   = $B000;   { Buffer 0 rows 102..143: 1680 B ($B000..$B68F) }
   HUD_ADDR    = $B800;   { 24 * 40 = 960 B ($B800..$BBBF) }
   DL_ADDR     = $BC00;
-  DL1_ADDR    = $BD00;
+  DL1_ADDR    = $BCB4;
 
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -60,6 +60,7 @@ const
   MAX_BOMB    = 3;
   MAX_PARA    = 3;
   MAX_EXP     = 3;
+  MAX_DIRTY   = 28;
   SIO_DIR     = $0700;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
@@ -114,9 +115,21 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   dlPtr: PByte;
-  ROW_ADDR: array[0..287] of Word;
+  ROW_ADDR: array[0..287] of Word absolute $BD68;
   curBuf: Byte;
   bufOff: Word;
+  dirtyOff: Byte;
+  bufScrollX: array[0..1] of Byte;
+  dirtyCnt:   array[0..1] of Byte;
+  dirtyX:     array[0..55] of Byte absolute $1E88;
+  dirtyY:     array[0..55] of Byte absolute $1EC0;
+  dirtyW:     array[0..55] of Byte absolute $1EF8;
+  dirtyH:     array[0..55] of Byte absolute $1F30;
+  zpSrc: Word absolute $E0;
+  zpDst: Word absolute $E2;
+  zpMsk: Word absolute $E4;
+  zpCnt: Byte absolute $E6;
+  zpVal: Byte absolute $E7;
 
   { Game state }
   gameState:   Byte;
@@ -323,81 +336,194 @@ begin
 end;
 
 { =========================================================================
-  Fast 2bpp Software Rendering (Move + FillChar)
+  Fast 6502 ASM 2bpp Rendering + Dirty-Rect Restore
   ========================================================================= }
+
+procedure FastCopyN(src, dst: Word; n: Byte);
+begin
+  if n = 0 then Exit;
+  zpSrc := src;
+  zpDst := dst;
+  zpCnt := n - 1;
+  asm {
+    ldy $E6
+fcp_lp:
+    lda ($E0),y
+    sta ($E2),y
+    dey
+    bpl fcp_lp
+  };
+end;
+
+procedure FastFillN(dst: Word; n, val: Byte);
+begin
+  if n = 0 then Exit;
+  zpDst := dst;
+  zpCnt := n - 1;
+  zpVal := val;
+  asm {
+    lda $E7
+    ldy $E6
+ffl_lp:
+    sta ($E2),y
+    dey
+    bpl ffl_lp
+  };
+end;
+
+procedure FastBlitRow(src, msk, dst: Word; wb: Byte);
+begin
+  if wb = 0 then Exit;
+  zpSrc := src;
+  zpMsk := msk;
+  zpDst := dst;
+  zpCnt := wb - 1;
+  asm {
+    ldy $E6
+fbl_lp:
+    lda ($E2),y
+    and ($E4),y
+    ora ($E0),y
+    sta ($E2),y
+    dey
+    bpl fbl_lp
+  };
+end;
+
+procedure AddDirty(xb, yb, wb, hb: Byte);
+var
+  idx, maxw, maxh: Byte;
+begin
+  if (xb >= SCR_WB) or (yb >= SCR_H) or (wb = 0) or (hb = 0) then Exit;
+  if dirtyCnt[curBuf] >= MAX_DIRTY then
+  begin
+    bufScrollX[curBuf] := $FF;
+    Exit;
+  end;
+  maxw := SCR_WB - xb;
+  if wb > maxw then wb := maxw;
+  maxh := SCR_H - yb;
+  if hb > maxh then hb := maxh;
+  idx := dirtyOff + dirtyCnt[curBuf];
+  dirtyX[idx] := xb;
+  dirtyY[idx] := yb;
+  dirtyW[idx] := wb;
+  dirtyH[idx] := hb;
+  Inc(dirtyCnt[curBuf]);
+end;
 
 procedure DrawBackground;
 var
-  y, len1, dashOff: Byte;
+  y, len1, dashOff, k, idx, xb, yb, wb, hb, r, sx: Byte;
   rowOff: Word;
   p: PByte;
 begin
-  for y := 0 to BG_TOP_Y - 1 do
-    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $00);
-
-  rowOff := 0;
-  if scrollX <= (BG_STRIDE - SCR_WB) then
+  if bufScrollX[curBuf] <> scrollX then
   begin
-    for y := 0 to BG_H - 1 do
+    for y := 0 to BG_TOP_Y - 1 do
+      FastFillN(ROW_ADDR[bufOff + y], SCR_WB, $00);
+
+    rowOff := 0;
+    if scrollX <= (BG_STRIDE - SCR_WB) then
     begin
-      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y]), SCR_WB);
-      Inc(rowOff, BG_STRIDE);
+      for y := 0 to BG_H - 1 do
+      begin
+        FastCopyN(Word(@BG_BERLIN_DATA[rowOff + scrollX]), ROW_ADDR[bufOff + BG_TOP_Y + y], SCR_WB);
+        Inc(rowOff, BG_STRIDE);
+      end;
+    end
+    else
+    begin
+      len1 := BG_STRIDE - scrollX;
+      for y := 0 to BG_H - 1 do
+      begin
+        FastCopyN(Word(@BG_BERLIN_DATA[rowOff + scrollX]), ROW_ADDR[bufOff + BG_TOP_Y + y], len1);
+        FastCopyN(Word(@BG_BERLIN_DATA[rowOff]), ROW_ADDR[bufOff + BG_TOP_Y + y] + len1, SCR_WB - len1);
+        Inc(rowOff, BG_STRIDE);
+      end;
     end;
+
+    for y := BG_TOP_Y + BG_H to GY - 1 do
+      FastFillN(ROW_ADDR[bufOff + y], SCR_WB, $00);
+
+    FastFillN(ROW_ADDR[bufOff + GY], SCR_WB, $AA);
+
+    for y := GY + 1 to SCR_H - 1 do
+      FastFillN(ROW_ADDR[bufOff + y], SCR_WB, $55);
+
+    dashOff := (4 - (scrollX and 3)) and 3;
+    p := Pointer(ROW_ADDR[bufOff + GY + 6] + dashOff);
+    for y := 0 to 9 do
+    begin
+      p^ := $AA;
+      Inc(p, 4);
+    end;
+
+    bufScrollX[curBuf] := scrollX;
+    dirtyCnt[curBuf] := 0;
   end
-  else
+  else if dirtyCnt[curBuf] > 0 then
   begin
-    len1 := BG_STRIDE - scrollX;
-    for y := 0 to BG_H - 1 do
+    dashOff := (4 - (scrollX and 3)) and 3;
+    for k := 0 to dirtyCnt[curBuf] - 1 do
     begin
-      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y]), len1);
-      Move(@BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y] + len1), SCR_WB - len1);
-      Inc(rowOff, BG_STRIDE);
+      idx := dirtyOff + k;
+      xb := dirtyX[idx];
+      yb := dirtyY[idx];
+      wb := dirtyW[idx];
+      hb := dirtyH[idx];
+      for r := yb to yb + hb - 1 do
+      begin
+        if (r < BG_TOP_Y) or ((r >= BG_TOP_Y + BG_H) and (r < GY)) then
+          FastFillN(ROW_ADDR[bufOff + r] + xb, wb, $00)
+        else if r = GY then
+          FastFillN(ROW_ADDR[bufOff + r] + xb, wb, $AA)
+        else if r > GY then
+        begin
+          FastFillN(ROW_ADDR[bufOff + r] + xb, wb, $55);
+          if r = GY + 6 then
+            for sx := xb to xb + wb - 1 do
+              if (sx and 3) = dashOff then
+                Poke(ROW_ADDR[bufOff + r] + sx, $AA);
+        end
+        else
+        begin
+          rowOff := Word(r - BG_TOP_Y) * BG_STRIDE;
+          sx := (scrollX + xb) and 63;
+          if sx + wb <= BG_STRIDE then
+            FastCopyN(Word(@BG_BERLIN_DATA[rowOff + sx]), ROW_ADDR[bufOff + r] + xb, wb)
+          else
+          begin
+            len1 := BG_STRIDE - sx;
+            FastCopyN(Word(@BG_BERLIN_DATA[rowOff + sx]), ROW_ADDR[bufOff + r] + xb, len1);
+            FastCopyN(Word(@BG_BERLIN_DATA[rowOff]), ROW_ADDR[bufOff + r] + xb + len1, wb - len1);
+          end;
+        end;
+      end;
     end;
-  end;
-
-  for y := BG_TOP_Y + BG_H to GY - 1 do
-    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $00);
-
-  FillChar(Pointer(ROW_ADDR[bufOff + GY]), SCR_WB, $AA);
-
-  for y := GY + 1 to SCR_H - 1 do
-    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $55);
-
-  dashOff := (4 - (scrollX and 3)) and 3;
-  p := Pointer(ROW_ADDR[bufOff + GY + 6] + dashOff);
-  for y := 0 to 9 do
-  begin
-    p^ := $AA;
-    Inc(p, 4);
+    dirtyCnt[curBuf] := 0;
   end;
 end;
 
 procedure BlitMasked(xByte, topY, wb, h: Byte; dataPtr, maskPtr: PByte);
 var
-  r, c: Byte;
-  dst: PByte;
+  r, cwb: Byte;
   yy: SmallInt;
+  srcA, mskA: Word;
 begin
+  if xByte >= SCR_WB then Exit;
+  cwb := wb;
+  if xByte + cwb > SCR_WB then cwb := SCR_WB - xByte;
+  AddDirty(xByte, topY, cwb, h);
+  srcA := Word(dataPtr);
+  mskA := Word(maskPtr);
   for r := 0 to h - 1 do
   begin
     yy := SmallInt(topY) + SmallInt(r);
     if (yy >= 0) and (yy < SCR_H) then
-    begin
-      dst := Pointer(ROW_ADDR[bufOff + Byte(yy)] + xByte);
-      for c := 0 to wb - 1 do
-      begin
-        if (xByte + c) < SCR_WB then
-          dst^ := (dst^ and maskPtr^) or dataPtr^;
-        Inc(dst);
-        Inc(dataPtr);
-        Inc(maskPtr);
-      end;
-    end
-    else
-    begin
-      Inc(dataPtr, wb);
-      Inc(maskPtr, wb);
-    end;
+      FastBlitRow(srcA, mskA, ROW_ADDR[bufOff + Byte(yy)] + xByte, cwb);
+    Inc(srcA, wb);
+    Inc(mskA, wb);
   end;
 end;
 
@@ -416,27 +542,41 @@ end;
 procedure DrawWalkerGun;
 var
   i: Byte;
-  dx, dy, px, py, ox, oy: SmallInt;
+  dx, dy, fx, fy, ox, oy: SmallInt;
+  px, py: Byte;
 begin
   ox := SmallInt(wx) + 9;
   oy := GY - 29;
   dx := SmallInt(cx) - ox;
   dy := SmallInt(cy) - oy;
-  px := ox;
-  py := oy;
+  while (dx > 20) or (dx < -20) or (dy > 20) or (dy < -20) do
+  begin
+    if dx < 0 then dx := -((-dx) shr 1) else dx := dx shr 1;
+    if dy < 0 then dy := -((-dy) shr 1) else dy := dy shr 1;
+  end;
+  fx := ox shl 4;
+  fy := oy shl 4;
+  px := Byte(ox);
+  py := Byte(oy);
   for i := 1 to 8 do
   begin
-    px := ox + ((dx * SmallInt(i)) div 22);
-    py := oy + ((dy * SmallInt(i)) div 22);
-    if (px >= 0) and (px < SCR_W) and (py >= 0) and (py < SCR_H) then
-      PlotPixel(Byte(px), Byte(py), 3);
+    fx := fx + dx;
+    fy := fy + dy;
+    if (fx >= 0) and (fy >= 0) then
+    begin
+      px := Byte(fx shr 4);
+      py := Byte(fy shr 4);
+      PlotPixel(px, py, 3);
+    end;
   end;
   if fireCool >= 4 then
   begin
-    PlotPixel(Byte(px), Byte(py), 3);
-    if px > 0 then PlotPixel(Byte(px - 1), Byte(py), 2);
-    if py > 0 then PlotPixel(Byte(px), Byte(py - 1), 3);
+    PlotPixel(px, py, 3);
+    if px > 0 then PlotPixel(px - 1, py, 2);
+    if py > 0 then PlotPixel(px, py - 1, 3);
   end;
+  if wx >= 16 then AddDirty((wx - 16) shr 2, GY - 48, 12, 32)
+  else AddDirty(0, GY - 48, 12, 32);
 end;
 
 procedure DrawSniperWindow(sx, sy, flash: Byte);
@@ -444,6 +584,7 @@ var
   r, c: Byte;
   p: PByte;
 begin
+  AddDirty(sx shr 2, sy - 6, 3, 12);
   { Dark window recess (8x10) }
   for r := 0 to 9 do
   begin
@@ -593,6 +734,7 @@ begin
   begin
     if climberPhase = 1 then
     begin
+      AddDirty((wx + 12) shr 2, GY - 34, 1, 26);
       ry := SmallInt(GY - 34);
       while ry < SmallInt(climberY + 4) do
       begin
@@ -605,6 +747,7 @@ begin
 
   if bombTimer > 0 then
   begin
+    AddDirty((wx + 11) shr 2, GY - 34, 2, 2);
     r := 2;
     if (frameCnt and 8) = 0 then r := 3;
     PlotPixel(wx + 11, GY - 34, r);
@@ -617,6 +760,7 @@ begin
   for i := 0 to MAX_BOMB - 1 do
     if bombAct[i] <> 0 then
     begin
+      AddDirty(bombX[i] shr 2, bombY[i], 1, 3);
       PlotPixel(bombX[i], bombY[i], 2);
       PlotPixel(bombX[i], bombY[i] + 1, 3);
       PlotPixel(bombX[i], bombY[i] + 2, 1);
@@ -638,12 +782,14 @@ begin
   for i := 0 to MAX_SH - 1 do
     if pshAct[i] <> 0 then
     begin
+      AddDirty(pshX[i] shr 2, pshY[i], 2, 1);
       PlotPixel(pshX[i], pshY[i], 3);
       PlotPixel(pshX[i] + 1, pshY[i], 3);
     end;
   for i := 0 to MAX_ES - 1 do
     if eshAct[i] <> 0 then
     begin
+      AddDirty(eshX[i] shr 2, eshY[i], 1, 2);
       PlotPixel(eshX[i], eshY[i], 3);
       PlotPixel(eshX[i], eshY[i] + 1, 2);
     end;
@@ -843,6 +989,8 @@ begin
   end;
   sdmctl := $3E;
   NMIEN_HW := $C0;
+  bufScrollX[0] := $FF;
+  bufScrollX[1] := $FF;
 end;
 
 { =========================================================================
@@ -1040,6 +1188,11 @@ begin
   for i := 0 to MAX_EXP - 1 do expAct[i] := 0;
   for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
   for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
+
+  bufScrollX[0] := $FF;
+  bufScrollX[1] := $FF;
+  dirtyCnt[0] := 0;
+  dirtyCnt[1] := 0;
 
   { Immediately deploy Wave 1 so action begins right on boot! }
   SpawnWave(0, 1);
@@ -1878,6 +2031,7 @@ begin
 
   curBuf := 0;
   bufOff := 0;
+  dirtyOff := 0;
   DrawBackground;
   DrawEntities;
   DrawHud;
@@ -1889,6 +2043,7 @@ begin
 
   curBuf := 1;
   bufOff := 144;
+  dirtyOff := MAX_DIRTY;
   frameCnt := 0;
   repeat
     Inc(frameCnt);
@@ -1907,11 +2062,13 @@ begin
     begin
       curBuf := 1;
       bufOff := 144;
+      dirtyOff := MAX_DIRTY;
     end
     else
     begin
       curBuf := 0;
       bufOff := 0;
+      dirtyOff := 0;
     end;
   until False;
 end.
