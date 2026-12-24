@@ -68,7 +68,13 @@ jobs:
 
       - name: Run automated smoke tests
         run: |
-          bash tests/test_smoke_ci.sh
+          if ! bash tests/test_smoke_ci.sh > /tmp/smoke.log 2>&1; then
+            echo "::error::smoke failed: $(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
+            cat /tmp/smoke.log
+            exit 1
+          fi
+          echo "::notice::$(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
+          cat /tmp/smoke.log
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

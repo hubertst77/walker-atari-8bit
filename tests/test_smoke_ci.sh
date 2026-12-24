@@ -18,14 +18,7 @@ else
 fi
 
 if [ -f build/walker.xex ]; then
-  python3 -c '
-import os, struct, sys
-p = "build/walker.xex"
-d = open(p, "rb").read()
-assert len(d) >= 6, f"XEX too short: {len(d)} B"
-assert d[:2] == b"\xff\xff", f"Missing XEX $FFFF header, got {d[:2].hex()}"
-print(f"[PASS] xex: {p} valid header ($FFFF), {len(d)} bytes")
-'
+  python3 tests/test_xex_memmap.py build/walker.xex
 fi
 
 echo "=== ALL SMOKE CHECKS PASSED ==="

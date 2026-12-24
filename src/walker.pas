@@ -9,11 +9,11 @@
     SPACE                           : Fire (alternative to joystick button)
     RETURN                          : Restart after Game Over / Stage Clear
 
-  Memory map:
-    $4000 - $47FF : PMG Base (2 KB aligned)
-    $4800 - $5E7F : Playfield ANTIC Mode E (144 * 40 = 5760 B)
-    $5F00 - $62BF : HUD ANTIC Mode E       ( 24 * 40 =  960 B)
-    $7B00 - $7BC0 : Display List
+  Memory map (safely above Mad-Pascal code at $2000..$7FFF and below OS/BASIC $BC00+):
+    $8800 - $8FFF : PMG Base (2 KB aligned, single-line PMG)
+    $9000 - $A67F : Playfield ANTIC Mode E (144 * 40 = 5760 B, split LMS across 4KB)
+    $A800 - $ABBF : HUD ANTIC Mode E       ( 24 * 40 =  960 B)
+    $AC00 - $ACB0 : Display List
 }
 program Walker;
 
@@ -23,10 +23,11 @@ uses atari, pokey;
 {$i generated/stage1_assets.inc}
 
 const
-  DL_ADDR     = $7B00;
-  SCREEN_ADDR = $4800;   { 144 * 40 = 5760 bytes }
-  HUD_ADDR    = $5F00;   {  24 * 40 =  960 bytes }
-  PMG_BASE    = $4000;   { 2 KB aligned PMG area }
+  PMG_BASE    = $8800;   { 2 KB aligned PMG area ($8800..$8FFF) }
+  SCREEN_ADDR = $9000;   { 144 * 40 = 5760 bytes ($9000..$A67F) }
+  SCREEN_P2   = $9FC8;   { row 100 * 40 = 4000 -> second LMS before 4KB boundary ($A000) }
+  HUD_ADDR    = $A800;   {  24 * 40 =  960 bytes ($A800..$ABBF) }
+  DL_ADDR     = $AC00;   { Display List ($AC00..$ACB0) }
 
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -158,8 +159,11 @@ var
 begin
   dlPtr := Pointer(DL_ADDR);
   DlEmit($70); DlEmit($70); DlEmit($70);   { 24 blank top lines }
-  DlEmit($4E); DlEmitWord(SCREEN_ADDR);    { playfield 144 lines Mode E }
-  for i := 1 to 143 do
+  DlEmit($4E); DlEmitWord(SCREEN_ADDR);    { playfield rows 0..99 (4000 B, no 4KB wrap) }
+  for i := 1 to 99 do
+    DlEmit($0E);
+  DlEmit($4E); DlEmitWord(SCREEN_P2);      { playfield rows 100..143 (1760 B) }
+  for i := 101 to 143 do
     DlEmit($0E);
   DlEmit($10);                             { 2 blank separator lines }
   DlEmit($4E); DlEmitWord(HUD_ADDR);       { HUD 24 lines Mode E }
@@ -188,6 +192,7 @@ begin
     Inc(p);
   end;
   pmbase := Hi(PMG_BASE);
+  sdmctl := $3E;    { normal playfield + single-line PMG DMA }
   gractl := 3;
   pcolr0 := $1E;    { gold crosshair }
   pcolr1 := $36;    { tracer accent }
