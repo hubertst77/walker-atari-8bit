@@ -31,6 +31,8 @@ const
   );
 
 var
+  STICK0: Byte absolute $0278;
+  STRIG0: Byte absolute $0284;
   dlPtr: PByte;
   cx, cy: Byte;          { crosshair PMG position }
   frame: Byte;
