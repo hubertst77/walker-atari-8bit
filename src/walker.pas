@@ -5,16 +5,17 @@
 
   Controls:
     Joystick Port 1 (STICK0/STRIG0) : Move crosshair & FIRE
-    Z / X (continuous hold!)        : Walk left / right (stomp infantry!)
-    SPACE (continuous hold!)        : Fire (alternative to joystick button)
+    Z / X (continuous hold)         : Walk left / right (stomp infantry!)
+    SPACE (continuous hold)         : Fire (alternative to joystick button)
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
     $0680 - $069F : DLI routine (switches palette to copper/cream HUD)
     $2000 - $7FFF : Program code + embedded Stage 1 2bpp assets
     $8800 - $8FFF : PMG Base (2 KB aligned, single-line PMG)
-    $9000 - $A67F : Playfield ANTIC Mode E (144 * 40 = 5760 B, split LMS across $A000)
-    $A800 - $ABBF : HUD ANTIC Mode E       ( 24 * 40 =  960 B)
+    $9000 - $9FEF : Playfield rows 0..101   (102 * 40 = 4080 B, before $A000!)
+    $A000 - $A68F : Playfield rows 102..143 ( 42 * 40 = 1680 B, at $A000 4KB boundary!)
+    $A800 - $ABBF : HUD ANTIC Mode E        ( 24 * 40 =  960 B)
     $AC00 - $ACB0 : Display List
 }
 program Walker;
@@ -26,11 +27,11 @@ uses atari, pokey;
 
 const
   DLI_ADDR    = $0680;
-  PMG_BASE    = $8800;   { 2 KB aligned PMG area ($8800..$8FFF) }
-  SCREEN_ADDR = $9000;   { 144 * 40 = 5760 bytes ($9000..$A67F) }
-  SCREEN_P2   = $9FC8;   { row 100 * 40 = 4000 -> second LMS before $A000 4KB boundary }
-  HUD_ADDR    = $A800;   {  24 * 40 =  960 bytes ($A800..$ABBF) }
-  DL_ADDR     = $AC00;   { Display List ($AC00..$ACB0) }
+  PMG_BASE    = $8800;
+  SCREEN_ADDR = $9000;   { rows 0..101: 4080 B ($9000..$9FEF) }
+  SCREEN_P2   = $A000;   { rows 102..143: 1680 B ($A000..$A68F) }
+  HUD_ADDR    = $A800;   { 24 * 40 = 960 B ($A800..$ABBF) }
+  DL_ADDR     = $AC00;
 
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -45,9 +46,9 @@ const
   MAX_SOL     = 6;
   MAX_TANK    = 2;
   MAX_MINE    = 3;
-  MAX_SH      = 3;       { player shots }
-  MAX_ES      = 4;       { enemy shots }
-  MAX_CAR     = 5;       { armored train cars }
+  MAX_SH      = 3;
+  MAX_ES      = 4;
+  MAX_CAR     = 5;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
   KEY_Z       = 23;
@@ -69,90 +70,92 @@ const
     %00010000
   );
 
-  { 26-byte DLI handler switching playfield colors to copper/cream HUD palette }
+  { 26-byte DLI handler: black border ($00), brown/copper/cream HUD panel }
   DLI_CODE: array[0..25] of Byte = (
-    $48,                   { PHA              }
-    $8D, $0A, $D4,         { STA WSYNC        }
-    $A9, $10, $8D, $1A, $D0, { LDA #$10; STA COLBK  }
-    $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0 }
-    $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1 }
-    $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2 }
-    $68,                   { PLA              }
-    $40                    { RTI              }
+    $48,                     { PHA                    }
+    $8D, $0A, $D4,           { STA WSYNC              }
+    $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
+    $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0   }
+    $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1   }
+    $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2   }
+    $68,                     { PLA                    }
+    $40                      { RTI                    }
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
 
-type
-  TEntity = record
-    active: Boolean;
-    x, y: Byte;
-    hp: Byte;
-    cd: Byte;
-  end;
-
-  TShot = record
-    active: Boolean;
-    px, py: Byte;
-    dx, dy: SmallInt;
-    life: Byte;
-  end;
-
-  TTrainCar = record
-    hp: Byte;
-    armed: Boolean;
-    cd: Byte;
-    sx: Byte;
-  end;
-
 var
-  STICK0: Byte absolute $0278;
-  STRIG0: Byte absolute $0284;
-  CH:     Byte absolute $02FC;
-  KBCODE: Byte absolute $D209;
-  SKSTAT: Byte absolute $D20F;
-  VDSLST: Word absolute $0200;
+  STICK0:   Byte absolute $0278;
+  STRIG0:   Byte absolute $0284;
+  CH:       Byte absolute $02FC;
+  KBCODE:   Byte absolute $D209;
+  SKSTAT:   Byte absolute $D20F;
+  VDSLST:   Word absolute $0200;
   NMIEN_HW: Byte absolute $D40E;
 
   dlPtr: PByte;
   ROW_ADDR: array[0..143] of Word;
 
   { Game state }
-  gameState: Byte;
-  zoneLeg: Byte;       { 0 = 1/2, 1 = 2/2 }
-  waveNum: Byte;       { 0..4 }
-  waveTimer: Byte;
-  score: Word;
-  lives: Byte;
-  shield: SmallInt;
-  heat: SmallInt;
-  overheated: Boolean;
-  fireCool: Byte;
-  walkDir: SmallInt;   { -1 left, 0 idle, 1 right }
+  gameState:   Byte;
+  zoneLeg:     Byte;       { 0 = 1/2, 1 = 2/2 }
+  waveNum:     Byte;       { 0..4 }
+  waveTimer:   Byte;
+  score:       Word;
+  lives:       Byte;
+  shield:      SmallInt;
+  heat:        SmallInt;
+  overheated:  Byte;       { 0 or 1 }
+  hudDirty:    Byte;       { 0 or 1 }
+  fireCool:    Byte;
+  walkDir:     SmallInt;   { -1 left, 0 idle, 1 right }
   walkerFrame: Byte;
-  stepTimer: Byte;
-  flashTimer: Byte;
-  scrollX: Byte;       { 0..63 byte scroll into BG_BERLIN_DATA }
-  frameCnt: Byte;
+  stepTimer:   Byte;
+  flashTimer:  Byte;
+  scrollX:     Byte;       { 0..63 byte scroll into BG_BERLIN_DATA }
+  frameCnt:    Byte;
+  aliveCnt:    Byte;
 
   { Walker & crosshair screen coordinates }
-  wx: Byte;            { Walker left X in pixels (92..136) }
-  cx, cy: Byte;        { Crosshair screen coords (6..152, 12..124) }
+  wx:      Byte;           { Walker left X in pixels (88..136) }
+  cx, cy:  Byte;           { Crosshair screen coords (6..152, 12..124) }
   prevP0Y: Byte;
 
-  { Entities }
-  sols:  array[0..MAX_SOL-1] of TEntity;
-  tanks: array[0..MAX_TANK-1] of TEntity;
-  mines: array[0..MAX_MINE-1] of TEntity;
-  heli:  TEntity;
-  crateActive: Boolean;
-  crateX, crateY: Byte;
+  { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
+  solAct:  array[0..MAX_SOL-1] of Byte;
+  solX:    array[0..MAX_SOL-1] of Byte;
+  solCd:   array[0..MAX_SOL-1] of Byte;
 
-  pshots: array[0..MAX_SH-1] of TShot;
-  eshots: array[0..MAX_ES-1] of TShot;
+  tankAct: array[0..MAX_TANK-1] of Byte;
+  tankX:   array[0..MAX_TANK-1] of Byte;
+  tankHp:  array[0..MAX_TANK-1] of Byte;
+  tankCd:  array[0..MAX_TANK-1] of Byte;
 
-  trainActive: Boolean;
-  trainCars: array[0..MAX_CAR-1] of TTrainCar;
+  mineAct: array[0..MAX_MINE-1] of Byte;
+  mineX:   array[0..MAX_MINE-1] of Byte;
+
+  heliAct, heliX, heliY, heliHp, heliCd: Byte;
+  crateAct, crateX, crateY: Byte;
+
+  pshAct:  array[0..MAX_SH-1] of Byte;
+  pshX:    array[0..MAX_SH-1] of Byte;
+  pshY:    array[0..MAX_SH-1] of Byte;
+  pshDx:   array[0..MAX_SH-1] of SmallInt;
+  pshDy:   array[0..MAX_SH-1] of SmallInt;
+  pshLife: array[0..MAX_SH-1] of Byte;
+
+  eshAct:  array[0..MAX_ES-1] of Byte;
+  eshX:    array[0..MAX_ES-1] of Byte;
+  eshY:    array[0..MAX_ES-1] of Byte;
+  eshDx:   array[0..MAX_ES-1] of SmallInt;
+  eshDy:   array[0..MAX_ES-1] of SmallInt;
+  eshLife: array[0..MAX_ES-1] of Byte;
+
+  trainAct: Byte;
+  carHp:    array[0..MAX_CAR-1] of Byte;
+  carArmed: array[0..MAX_CAR-1] of Byte;
+  carCd:    array[0..MAX_CAR-1] of Byte;
+  carSx:    array[0..MAX_CAR-1] of Byte;
 
 { =========================================================================
   Display List, DLI & PMG
@@ -176,13 +179,13 @@ var
 begin
   dlPtr := Pointer(DL_ADDR);
   DlEmit($70); DlEmit($70); DlEmit($70);   { 24 blank top lines }
-  DlEmit($4E); DlEmitWord(SCREEN_ADDR);    { playfield rows 0..99 (4000 B, no 4KB wrap) }
-  for i := 1 to 99 do
+  DlEmit($4E); DlEmitWord(SCREEN_ADDR);    { rows 0..101 (4080 B: $9000..$9FEF) }
+  for i := 1 to 101 do
     DlEmit($0E);
-  DlEmit($4E); DlEmitWord(SCREEN_P2);      { playfield rows 100..143 (1760 B) }
-  for i := 101 to 143 do
+  DlEmit($4E); DlEmitWord(SCREEN_P2);      { rows 102..143 (1680 B: $A000..$A68F) }
+  for i := 103 to 143 do
     DlEmit($0E);
-  DlEmit($90);                             { 2 blank separator lines + DLI ($80 | $10) }
+  DlEmit($90);                             { 2 blank separator lines + DLI }
   DlEmit($4E); DlEmitWord(HUD_ADDR);       { HUD 24 lines Mode E }
   for i := 1 to 23 do
     DlEmit($0E);
@@ -201,47 +204,29 @@ begin
     Inc(dst);
   end;
   VDSLST := DLI_ADDR;
-  NMIEN_HW := $C0;   { Enable VBI + DLI }
+  NMIEN_HW := $C0;
 end;
 
 procedure InitRowTable;
 var
   y: Byte;
 begin
-  for y := 0 to 143 do
+  for y := 0 to 101 do
     ROW_ADDR[y] := SCREEN_ADDR + Word(y) * SCR_WB;
+  for y := 102 to 143 do
+    ROW_ADDR[y] := SCREEN_P2 + Word(y - 102) * SCR_WB;
 end;
 
 procedure ClearVideoRAM;
-var
-  p: PByte;
-  i: Word;
 begin
-  p := Pointer(SCREEN_ADDR);
-  for i := 0 to (144 * 40) - 1 do
-  begin
-    p^ := 0;
-    Inc(p);
-  end;
-  p := Pointer(HUD_ADDR);
-  for i := 0 to (24 * 40) - 1 do
-  begin
-    p^ := 0;
-    Inc(p);
-  end;
+  FillChar(Pointer(SCREEN_ADDR), 102 * 40, 0);
+  FillChar(Pointer(SCREEN_P2), 42 * 40, 0);
+  FillChar(Pointer(HUD_ADDR), 24 * 40, 0);
 end;
 
 procedure InitPMG;
-var
-  p: PByte;
-  i: Word;
 begin
-  p := Pointer(PMG_BASE);
-  for i := 0 to $07FF do
-  begin
-    p^ := 0;
-    Inc(p);
-  end;
+  FillChar(Pointer(PMG_BASE), $0800, 0);
   pmbase := Hi(PMG_BASE);
   gractl := 3;
   pcolr0 := $1E;    { bright gold crosshair }
@@ -275,48 +260,51 @@ begin
 end;
 
 { =========================================================================
-  Fast 2bpp Software Rendering
+  Fast 2bpp Software Rendering (Move + FillChar)
   ========================================================================= }
 
 procedure DrawBackground;
 var
-  y, bx, srcIdx: Byte;
-  dst: PByte;
+  y, len1, dashOff: Byte;
+  rowOff: Word;
+  p: PByte;
 begin
-  dst := Pointer(SCREEN_ADDR);
-  for y := 0 to BG_TOP_Y - 1 do
-    for bx := 0 to SCR_WB - 1 do
-    begin
-      dst^ := $00;
-      Inc(dst);
-    end;
+  FillChar(Pointer(SCREEN_ADDR), BG_TOP_Y * SCR_WB, $00);
 
-  for y := 0 to BG_H - 1 do
+  rowOff := 0;
+  if scrollX <= (BG_STRIDE - SCR_WB) then
   begin
-    dst := Pointer(ROW_ADDR[BG_TOP_Y + y]);
-    for bx := 0 to SCR_WB - 1 do
+    for y := 0 to BG_H - 1 do
     begin
-      srcIdx := (scrollX + bx) and 63;
-      dst^ := BG_BERLIN_DATA[Word(y) * BG_STRIDE + srcIdx];
-      Inc(dst);
+      Move(BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y])^, SCR_WB);
+      Inc(rowOff, BG_STRIDE);
+    end;
+  end
+  else
+  begin
+    len1 := BG_STRIDE - scrollX;
+    for y := 0 to BG_H - 1 do
+    begin
+      Move(BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y])^, len1);
+      Move(BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[BG_TOP_Y + y] + len1)^, SCR_WB - len1);
+      Inc(rowOff, BG_STRIDE);
     end;
   end;
 
-  for y := BG_TOP_Y + BG_H to SCR_H - 1 do
+  for y := BG_TOP_Y + BG_H to GY - 1 do
+    FillChar(Pointer(ROW_ADDR[y]), SCR_WB, $00);
+
+  FillChar(Pointer(ROW_ADDR[GY]), SCR_WB, $AA);
+
+  for y := GY + 1 to SCR_H - 1 do
+    FillChar(Pointer(ROW_ADDR[y]), SCR_WB, $55);
+
+  dashOff := (4 - (scrollX and 3)) and 3;
+  p := Pointer(ROW_ADDR[GY + 6] + dashOff);
+  for y := 0 to 9 do
   begin
-    dst := Pointer(ROW_ADDR[y]);
-    for bx := 0 to SCR_WB - 1 do
-    begin
-      if y = GY then
-        dst^ := $AA
-      else if (y > GY) and ((y and 3) = 0) and (((bx + scrollX) and 3) = 0) then
-        dst^ := $50
-      else if y >= GY then
-        dst^ := $55
-      else
-        dst^ := $00;
-      Inc(dst);
-    end;
+    p^ := $AA;
+    Inc(p, 4);
   end;
 end;
 
@@ -364,14 +352,13 @@ end;
 procedure DrawWalkerGun;
 var
   i: Byte;
-  dx, dy, px, py: SmallInt;
-  ox, oy: SmallInt;
+  dx, dy, px, py, ox, oy: SmallInt;
 begin
   ox := SmallInt(wx) + 8;
   oy := GY - 22;
   dx := SmallInt(cx) - ox;
   dy := SmallInt(cy) - oy;
-  for i := 1 to 6 do
+  for i := 1 to 7 do
   begin
     px := ox + ((dx * SmallInt(i)) div 20);
     py := oy + ((dy * SmallInt(i)) div 20);
@@ -386,54 +373,54 @@ var
 begin
   { Mines }
   for i := 0 to MAX_MINE - 1 do
-    if mines[i].active then
-      BlitMasked(mines[i].x shr 2, GY - MINE_H + 1, MINE_WB, MINE_H,
+    if mineAct[i] <> 0 then
+      BlitMasked(mineX[i] shr 2, GY - MINE_H + 1, MINE_WB, MINE_H,
                  @SPR_MINE_D[0], @SPR_MINE_M[0]);
 
   { Supply crate }
-  if crateActive then
+  if crateAct <> 0 then
     BlitMasked(crateX shr 2, crateY - CRATE_H, CRATE_WB, CRATE_H,
                @SPR_CRATE_D[0], @SPR_CRATE_M[0]);
 
   { Helicopter }
-  if heli.active then
+  if heliAct <> 0 then
   begin
     if (frameCnt and 4) = 0 then
-      BlitMasked(heli.x shr 2, heli.y, HELI_WB, HELI_H, @SPR_HELI_0_D[0], @SPR_HELI_0_M[0])
+      BlitMasked(heliX shr 2, heliY, HELI_WB, HELI_H, @SPR_HELI_0_D[0], @SPR_HELI_0_M[0])
     else
-      BlitMasked(heli.x shr 2, heli.y, HELI_WB, HELI_H, @SPR_HELI_1_D[0], @SPR_HELI_1_M[0]);
+      BlitMasked(heliX shr 2, heliY, HELI_WB, HELI_H, @SPR_HELI_1_D[0], @SPR_HELI_1_M[0]);
   end;
 
   { Tanks }
   for i := 0 to MAX_TANK - 1 do
-    if tanks[i].active then
-      BlitMasked(tanks[i].x shr 2, GY - TANK_H + 1, TANK_WB, TANK_H,
+    if tankAct[i] <> 0 then
+      BlitMasked(tankX[i] shr 2, GY - TANK_H + 1, TANK_WB, TANK_H,
                  @SPR_TANK_D[0], @SPR_TANK_M[0]);
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do
-    if sols[i].active then
+    if solAct[i] <> 0 then
     begin
-      if ((frameCnt + i) and 8) = 0 then
-        BlitMasked(sols[i].x shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
+      if ((frameCnt + i) and 4) = 0 then
+        BlitMasked(solX[i] shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
                    @SPR_SOL_0_D[0], @SPR_SOL_0_M[0])
       else
-        BlitMasked(sols[i].x shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
+        BlitMasked(solX[i] shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
                    @SPR_SOL_1_D[0], @SPR_SOL_1_M[0]);
     end;
 
   { Armored Train Boss (5 cars) }
-  if trainActive then
+  if trainAct <> 0 then
   begin
     for i := 0 to MAX_CAR - 1 do
-      if trainCars[i].hp > 0 then
+      if carHp[i] > 0 then
       begin
-        sxb := trainCars[i].sx shr 2;
+        sxb := carSx[i] shr 2;
         if sxb < SCR_WB then
           BlitMasked(sxb, GY - CAR_H + 1, CAR_WB, CAR_H,
                      @SPR_CAR_D[0], @SPR_CAR_M[0]);
-        if trainCars[i].armed then
-          PlotPixel(trainCars[i].sx + 8, GY - CAR_H - 1, 3);
+        if carArmed[i] <> 0 then
+          PlotPixel(carSx[i] + 8, GY - CAR_H - 1, 3);
       end;
   end;
 
@@ -457,21 +444,21 @@ begin
 
   { Projectiles }
   for i := 0 to MAX_SH - 1 do
-    if pshots[i].active then
+    if pshAct[i] <> 0 then
     begin
-      PlotPixel(pshots[i].px, pshots[i].py, 3);
-      PlotPixel(pshots[i].px + 1, pshots[i].py, 3);
+      PlotPixel(pshX[i], pshY[i], 3);
+      PlotPixel(pshX[i] + 1, pshY[i], 3);
     end;
   for i := 0 to MAX_ES - 1 do
-    if eshots[i].active then
+    if eshAct[i] <> 0 then
     begin
-      PlotPixel(eshots[i].px, eshots[i].py, 3);
-      PlotPixel(eshots[i].px, eshots[i].py + 1, 2);
+      PlotPixel(eshX[i], eshY[i], 3);
+      PlotPixel(eshX[i], eshY[i] + 1, 2);
     end;
 end;
 
 { =========================================================================
-  3x5 Pixel HUD Renderer
+  3x5 Pixel HUD Renderer (16-bit Word font indexing!)
   ========================================================================= }
 
 procedure HudPixel(x, y, col: Byte);
@@ -488,10 +475,11 @@ end;
 
 procedure HudChar(ch: Char; x, y, col: Byte);
 var
-  idx, r, c, bits: Byte;
+  idx: Word;
+  r, c, bits: Byte;
 begin
   if (Ord(ch) < 32) or (Ord(ch) > 95) then Exit;
-  idx := (Ord(ch) - 32) * 5;
+  idx := Word(Ord(ch) - 32) * 5;
   for r := 0 to 4 do
   begin
     bits := HUD_FONT_DATA[idx + r];
@@ -548,14 +536,10 @@ begin
 end;
 
 procedure DrawHud;
-var
-  p: PByte;
-  i: Word;
 begin
-  p := Pointer(HUD_ADDR);
-  for i := 0 to 39 do begin p^ := $AA; Inc(p); end;    { top border }
-  for i := 0 to 879 do begin p^ := $55; Inc(p); end;   { fill }
-  for i := 0 to 39 do begin p^ := $00; Inc(p); end;    { bottom border }
+  FillChar(Pointer(HUD_ADDR), 40, $AA);
+  FillChar(Pointer(HUD_ADDR + 40), 880, $55);
+  FillChar(Pointer(HUD_ADDR + 920), 40, $00);
 
   HudText('BERLIN', 3, 3, 3);
   HudChar(Chr(49 + zoneLeg), 31, 3, 3);
@@ -569,7 +553,7 @@ begin
   HudChar(Chr(48 + lives), 122, 3, 3);
 
   HudText('HEAT', 3, 10, 3);
-  if overheated and ((frameCnt and 8) <> 0) then
+  if overheated <> 0 then
     HudBar(22, 11, 36, Byte(heat), 3)
   else
     HudBar(22, 11, 36, Byte(heat), 2);
@@ -581,15 +565,16 @@ begin
     HudText('STAGE 1 CLEAR-RET', 3, 17, 3)
   else if gameState = ST_OVER then
     HudText('GAME OVER-RET', 3, 17, 3)
-  else if trainActive then
+  else if trainAct <> 0 then
     HudText('ARMORED TRAIN', 3, 17, 3)
-  else if overheated then
+  else if overheated <> 0 then
     HudText('OVERHEATED', 3, 17, 3)
   else
     HudText('Z/X MOVE FIRE', 3, 17, 2);
 
   HudText('PTS ', 102, 17, 3);
   HudNum(score, 6, 118, 17, 3);
+  hudDirty := 0;
 end;
 
 { =========================================================================
@@ -600,59 +585,16 @@ procedure SpawnTrain;
 var
   i: Byte;
 begin
-  trainActive := True;
+  trainAct := 1;
   for i := 0 to MAX_CAR - 1 do
   begin
-    trainCars[i].hp := TRAIN_HP_INIT[i];
-    trainCars[i].armed := (i < 3);
-    trainCars[i].cd := 40 + i * 16;
-    trainCars[i].sx := 4 + i * 20;
+    carHp[i] := TRAIN_HP_INIT[i];
+    if i < 3 then carArmed[i] := 1 else carArmed[i] := 0;
+    carCd[i] := 35 + i * 14;
+    carSx[i] := 4 + i * 20;
   end;
+  hudDirty := 1;
   PokeyPlay(SFX_TRAIN, 5);
-end;
-
-procedure ResetGame;
-var
-  i: Byte;
-begin
-  gameState := ST_PLAY;
-  zoneLeg := 0;
-  waveNum := 0;
-  waveTimer := 8;
-  score := 0;
-  lives := 3;
-  shield := 100;
-  heat := 0;
-  overheated := False;
-  fireCool := 0;
-  walkDir := 0;
-  walkerFrame := 0;
-  stepTimer := 0;
-  flashTimer := 0;
-  scrollX := 0;
-  wx := 124;
-  cx := 70;
-  cy := 80;
-  crateActive := False;
-  heli.active := False;
-  trainActive := False;
-
-  for i := 0 to MAX_SOL - 1 do sols[i].active := False;
-  for i := 0 to MAX_TANK - 1 do tanks[i].active := False;
-  for i := 0 to MAX_MINE - 1 do mines[i].active := False;
-  for i := 0 to MAX_SH - 1 do pshots[i].active := False;
-  for i := 0 to MAX_ES - 1 do eshots[i].active := False;
-end;
-
-function EnemiesAlive: Byte;
-var
-  i, cnt: Byte;
-begin
-  cnt := 0;
-  for i := 0 to MAX_SOL - 1 do if sols[i].active then Inc(cnt);
-  for i := 0 to MAX_TANK - 1 do if tanks[i].active then Inc(cnt);
-  if heli.active then Inc(cnt);
-  Result := cnt;
 end;
 
 procedure SpawnWave(num: Byte);
@@ -662,50 +604,97 @@ begin
   for i := 0 to MAX_SOL - 1 do
     if i < (2 + num) then
     begin
-      sols[i].active := True;
-      sols[i].x := 4 + i * 14;
-      sols[i].y := GY;
-      sols[i].hp := 1;
-      sols[i].cd := 35 + i * 12;
+      solAct[i] := 1;
+      solX[i] := 8 + i * 14;
+      solCd[i] := 25 + i * 10;
     end;
 
   if num >= 2 then
   begin
-    tanks[0].active := True;
-    tanks[0].x := 8;
-    tanks[0].y := GY;
-    tanks[0].hp := 4;
-    tanks[0].cd := 70;
+    tankAct[0] := 1;
+    tankX[0] := 8;
+    tankHp[0] := 4;
+    tankCd[0] := 55;
   end;
 
   if num >= 3 then
   begin
-    heli.active := True;
-    heli.x := 8;
-    heli.y := 28;
-    heli.hp := 3;
-    heli.cd := 60;
+    heliAct := 1;
+    heliX := 10;
+    heliY := 28;
+    heliHp := 3;
+    heliCd := 45;
   end;
 
   if num >= 2 then
   begin
-    mines[0].active := True;
-    mines[0].x := 88 + (num * 6);
-    mines[0].y := GY;
+    mineAct[0] := 1;
+    mineX[0] := 84 + (num * 6);
   end;
 
   if num = 2 then
   begin
-    crateActive := True;
+    crateAct := 1;
     crateX := 104;
     crateY := 16;
   end;
+  hudDirty := 1;
+end;
+
+procedure ResetGame;
+var
+  i: Byte;
+begin
+  gameState := ST_PLAY;
+  zoneLeg := 0;
+  waveNum := 1;
+  waveTimer := 20;
+  score := 0;
+  lives := 3;
+  shield := 100;
+  heat := 0;
+  overheated := 0;
+  fireCool := 0;
+  walkDir := 0;
+  walkerFrame := 0;
+  stepTimer := 0;
+  flashTimer := 0;
+  scrollX := 0;
+  wx := 124;
+  cx := 70;
+  cy := 80;
+  crateAct := 0;
+  heliAct := 0;
+  trainAct := 0;
+
+  for i := 0 to MAX_SOL - 1 do solAct[i] := 0;
+  for i := 0 to MAX_TANK - 1 do tankAct[i] := 0;
+  for i := 0 to MAX_MINE - 1 do mineAct[i] := 0;
+  for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
+  for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
+
+  { Immediately deploy Wave 1 so action begins right on boot! }
+  SpawnWave(1);
+  hudDirty := 1;
+end;
+
+procedure CountAlive;
+var
+  i: Byte;
+begin
+  aliveCnt := 0;
+  for i := 0 to MAX_SOL - 1 do
+    if solAct[i] <> 0 then Inc(aliveCnt);
+  for i := 0 to MAX_TANK - 1 do
+    if tankAct[i] <> 0 then Inc(aliveCnt);
+  if heliAct <> 0 then Inc(aliveCnt);
 end;
 
 procedure DamageWalker(dmg: Byte);
 begin
   shield := shield - SmallInt(dmg);
   flashTimer := 6;
+  hudDirty := 1;
   PokeyPlay(SFX_HIT, 8);
   if shield <= 0 then
   begin
@@ -714,7 +703,7 @@ begin
       Dec(lives);
       shield := 100;
       heat := 0;
-      overheated := False;
+      overheated := 0;
     end
     else
     begin
@@ -730,25 +719,26 @@ var
   i: Byte;
   ddx, ddy: SmallInt;
 begin
-  if (fireCool > 0) or overheated then Exit;
+  if (fireCool > 0) or (overheated <> 0) then Exit;
   for i := 0 to MAX_SH - 1 do
-    if not pshots[i].active then
+    if pshAct[i] = 0 then
     begin
-      pshots[i].active := True;
-      pshots[i].px := wx + 4;
-      pshots[i].py := GY - 22;
-      ddx := SmallInt(cx) - SmallInt(pshots[i].px);
-      ddy := SmallInt(cy) - SmallInt(pshots[i].py);
-      pshots[i].dx := ddx div 7;
-      pshots[i].dy := ddy div 7;
-      if (pshots[i].dx = 0) and (pshots[i].dy = 0) then pshots[i].dx := -4;
-      pshots[i].life := 26;
-      fireCool := 6;
+      pshAct[i] := 1;
+      pshX[i] := wx + 4;
+      pshY[i] := GY - 22;
+      ddx := SmallInt(cx) - SmallInt(pshX[i]);
+      ddy := SmallInt(cy) - SmallInt(pshY[i]);
+      pshDx[i] := ddx div 7;
+      pshDy[i] := ddy div 7;
+      if (pshDx[i] = 0) and (pshDy[i] = 0) then pshDx[i] := -4;
+      pshLife[i] := 26;
+      fireCool := 5;
       heat := heat + 10;
+      hudDirty := 1;
       if heat >= 100 then
       begin
         heat := 100;
-        overheated := True;
+        overheated := 1;
         PokeyPlay(SFX_OVERHEAT, 9);
       end
       else
@@ -763,17 +753,17 @@ var
   ddx, ddy: SmallInt;
 begin
   for i := 0 to MAX_ES - 1 do
-    if not eshots[i].active then
+    if eshAct[i] = 0 then
     begin
-      eshots[i].active := True;
-      eshots[i].px := ex;
-      eshots[i].py := ey;
+      eshAct[i] := 1;
+      eshX[i] := ex;
+      eshY[i] := ey;
       ddx := SmallInt(wx + 8) - SmallInt(ex);
       ddy := SmallInt(GY - 20) - SmallInt(ey);
-      eshots[i].dx := ddx div 18;
-      if eshots[i].dx = 0 then eshots[i].dx := 2;
-      eshots[i].dy := ddy div 18;
-      eshots[i].life := 60;
+      eshDx[i] := ddx div 16;
+      if eshDx[i] = 0 then eshDx[i] := 2;
+      eshDy[i] := ddy div 16;
+      eshLife[i] := 55;
       PokeyPlay(SFX_RIFLE, 4);
       Exit;
     end;
@@ -783,7 +773,6 @@ procedure UpdateInput;
 var
   heldKey, latchKey: Byte;
 begin
-  { Joystick 0 crosshair }
   if (STICK0 and 4) = 0 then if cx > 6 then Dec(cx, 3);
   if (STICK0 and 8) = 0 then if cx < 152 then Inc(cx, 3);
   if (STICK0 and 1) = 0 then if cy > 12 then Dec(cy, 3);
@@ -791,7 +780,6 @@ begin
 
   walkDir := 0;
 
-  { Continuous held-key check via POKEY SKSTAT ($D20F bit 2 = 0 when key down) }
   if (SKSTAT and 4) = 0 then
   begin
     heldKey := KBCODE and $3F;
@@ -800,7 +788,6 @@ begin
     else if (heldKey = KEY_SPACE) and (gameState = ST_PLAY) then FirePlayerShot;
   end;
 
-  { Single-press key check via OS CH ($02FC) + silence OS key buffer }
   latchKey := CH;
   if latchKey <> KEY_NONE then
   begin
@@ -829,7 +816,12 @@ begin
   if heat > 0 then
   begin
     Dec(heat);
-    if overheated and (heat <= 30) then overheated := False;
+    if (heat and 3) = 0 then hudDirty := 1;
+    if (overheated <> 0) and (heat <= 30) then
+    begin
+      overheated := 0;
+      hudDirty := 1;
+    end;
   end;
 
   { Walker movement + scroll + stomp infantry + mine step }
@@ -850,152 +842,157 @@ begin
     if stepTimer = 0 then
     begin
       PokeyPlay(SFX_STEP, 3);
-      stepTimer := 9;
+      stepTimer := 8;
     end
     else
       Dec(stepTimer);
 
     for i := 0 to MAX_SOL - 1 do
-      if sols[i].active and (Abs(SmallInt(sols[i].x) - SmallInt(wx + 8)) < 12) then
+      if (solAct[i] <> 0) and (Abs(SmallInt(solX[i]) - SmallInt(wx + 8)) < 12) then
       begin
-        sols[i].active := False;
+        solAct[i] := 0;
         Inc(score, 100);
+        hudDirty := 1;
         PokeyPlay(SFX_SOLDIER, 6);
       end;
 
     for i := 0 to MAX_MINE - 1 do
-      if mines[i].active and (Abs(SmallInt(mines[i].x) - SmallInt(wx + 8)) < 10) then
+      if (mineAct[i] <> 0) and (Abs(SmallInt(mineX[i]) - SmallInt(wx + 8)) < 10) then
       begin
-        mines[i].active := False;
+        mineAct[i] := 0;
         PokeyPlay(SFX_BLAST, 9);
         DamageWalker(20);
       end;
   end;
 
   { Supply crate drop & pickup }
-  if crateActive then
+  if crateAct <> 0 then
   begin
     if crateY < GY then Inc(crateY);
     if Abs(SmallInt(crateX) - SmallInt(wx + 8)) < 14 then
     begin
-      crateActive := False;
+      crateAct := 0;
       Inc(score, 100);
       shield := shield + 40;
       if shield > 100 then shield := 100;
       heat := 0;
-      overheated := False;
+      overheated := 0;
+      hudDirty := 1;
       PokeyPlay(SFX_CHARGE, 8);
     end;
   end;
 
   { Helicopter AI }
-  if heli.active then
+  if heliAct <> 0 then
   begin
-    if heli.x < 72 then heli.x := heli.x + 1;
-    if heli.cd = 0 then
+    if heliX < 72 then Inc(heliX);
+    if heliCd = 0 then
     begin
-      SpawnEnemyShot(heli.x + 8, heli.y + 8);
-      heli.cd := 65;
+      SpawnEnemyShot(heliX + 8, heliY + 8);
+      heliCd := 45;
     end
     else
-      heli.cd := heli.cd - 1;
+      Dec(heliCd);
   end;
 
   { Infantry AI }
   for i := 0 to MAX_SOL - 1 do
-    if sols[i].active then
+    if solAct[i] <> 0 then
     begin
-      if sols[i].x + 24 < wx then sols[i].x := sols[i].x + 1;
-      if sols[i].cd = 0 then
+      if solX[i] + 24 < wx then solX[i] := solX[i] + 1;
+      if solCd[i] = 0 then
       begin
-        SpawnEnemyShot(sols[i].x + 4, GY - 6);
-        sols[i].cd := 75;
+        SpawnEnemyShot(solX[i] + 4, GY - 6);
+        solCd[i] := 55;
       end
       else
-        sols[i].cd := sols[i].cd - 1;
+        solCd[i] := solCd[i] - 1;
     end;
 
   { Tank AI }
   for i := 0 to MAX_TANK - 1 do
-    if tanks[i].active then
+    if tankAct[i] <> 0 then
     begin
-      if tanks[i].x < 56 then tanks[i].x := tanks[i].x + 1;
-      if tanks[i].cd = 0 then
+      if tankX[i] < 56 then tankX[i] := tankX[i] + 1;
+      if tankCd[i] = 0 then
       begin
-        SpawnEnemyShot(tanks[i].x + 12, GY - 9);
+        SpawnEnemyShot(tankX[i] + 12, GY - 9);
         PokeyPlay(SFX_CANNON, 6);
-        tanks[i].cd := 90;
+        tankCd[i] := 65;
       end
       else
-        tanks[i].cd := tanks[i].cd - 1;
+        tankCd[i] := tankCd[i] - 1;
     end;
 
   { Train boss AI }
-  if trainActive then
+  if trainAct <> 0 then
   begin
     deadCars := 0;
     for i := 0 to MAX_CAR - 1 do
     begin
-      if trainCars[i].hp = 0 then
+      if carHp[i] = 0 then
         Inc(deadCars)
-      else if trainCars[i].armed then
+      else if carArmed[i] <> 0 then
       begin
-        if trainCars[i].cd = 0 then
+        if carCd[i] = 0 then
         begin
-          SpawnEnemyShot(trainCars[i].sx + 10, GY - CAR_H);
+          SpawnEnemyShot(carSx[i] + 10, GY - CAR_H);
           PokeyPlay(SFX_CANNON, 6);
-          trainCars[i].cd := 85;
+          carCd[i] := 60;
         end
         else
-          trainCars[i].cd := trainCars[i].cd - 1;
+          carCd[i] := carCd[i] - 1;
       end;
     end;
     if deadCars = MAX_CAR then
     begin
-      trainActive := False;
+      trainAct := 0;
       Inc(score, 1000);
+      hudDirty := 1;
       PokeyPlay(SFX_BLAST, 10);
       gameState := ST_CLEAR;
     end;
   end;
 
-  { Update player shots (16-bit SmallInt math prevents x>=128 overflow!) }
+  { Update player shots }
   for i := 0 to MAX_SH - 1 do
-    if pshots[i].active then
+    if pshAct[i] <> 0 then
     begin
-      nx := SmallInt(pshots[i].px) + pshots[i].dx;
-      ny := SmallInt(pshots[i].py) + pshots[i].dy;
+      nx := SmallInt(pshX[i]) + pshDx[i];
+      ny := SmallInt(pshY[i]) + pshDy[i];
       if (nx < 0) or (nx >= SCR_W) or (ny < 0) or (ny >= SCR_H) then
-        pshots[i].active := False
+        pshAct[i] := 0
       else
       begin
-        pshots[i].px := Byte(nx);
-        pshots[i].py := Byte(ny);
-        pshots[i].life := pshots[i].life - 1;
-        if pshots[i].life = 0 then pshots[i].active := False;
+        pshX[i] := Byte(nx);
+        pshY[i] := Byte(ny);
+        pshLife[i] := pshLife[i] - 1;
+        if pshLife[i] = 0 then pshAct[i] := 0;
 
         { Hit infantry }
         for j := 0 to MAX_SOL - 1 do
-          if sols[j].active and (Abs(SmallInt(pshots[i].px) - SmallInt(sols[j].x + 4)) < 8)
-             and (Abs(SmallInt(pshots[i].py) - SmallInt(GY - 5)) < 10) then
+          if (solAct[j] <> 0) and (Abs(SmallInt(pshX[i]) - SmallInt(solX[j] + 4)) < 8)
+             and (Abs(SmallInt(pshY[i]) - SmallInt(GY - 5)) < 10) then
           begin
-            sols[j].active := False;
-            pshots[i].active := False;
+            solAct[j] := 0;
+            pshAct[i] := 0;
             Inc(score, 100);
+            hudDirty := 1;
             PokeyPlay(SFX_SOLDIER, 6);
           end;
 
         { Hit helicopter }
-        if pshots[i].active and heli.active
-           and (Abs(SmallInt(pshots[i].px) - SmallInt(heli.x + 8)) < 10)
-           and (Abs(SmallInt(pshots[i].py) - SmallInt(heli.y + 6)) < 10) then
+        if (pshAct[i] <> 0) and (heliAct <> 0)
+           and (Abs(SmallInt(pshX[i]) - SmallInt(heliX + 8)) < 10)
+           and (Abs(SmallInt(pshY[i]) - SmallInt(heliY + 6)) < 10) then
         begin
-          pshots[i].active := False;
-          heli.hp := heli.hp - 1;
-          if heli.hp = 0 then
+          pshAct[i] := 0;
+          Dec(heliHp);
+          if heliHp = 0 then
           begin
-            heli.active := False;
+            heliAct := 0;
             Inc(score, 400);
+            hudDirty := 1;
             PokeyPlay(SFX_BLAST, 10);
           end
           else
@@ -1003,17 +1000,18 @@ begin
         end;
 
         { Hit tanks }
-        if pshots[i].active then
+        if pshAct[i] <> 0 then
           for j := 0 to MAX_TANK - 1 do
-            if tanks[j].active and (Abs(SmallInt(pshots[i].px) - SmallInt(tanks[j].x + 8)) < 12)
-               and (Abs(SmallInt(pshots[i].py) - SmallInt(GY - 6)) < 10) then
+            if (tankAct[j] <> 0) and (Abs(SmallInt(pshX[i]) - SmallInt(tankX[j] + 8)) < 12)
+               and (Abs(SmallInt(pshY[i]) - SmallInt(GY - 6)) < 10) then
             begin
-              pshots[i].active := False;
-              tanks[j].hp := tanks[j].hp - 1;
-              if tanks[j].hp = 0 then
+              pshAct[i] := 0;
+              tankHp[j] := tankHp[j] - 1;
+              if tankHp[j] = 0 then
               begin
-                tanks[j].active := False;
+                tankAct[j] := 0;
                 Inc(score, 500);
+                hudDirty := 1;
                 PokeyPlay(SFX_BLAST, 10);
               end
               else
@@ -1021,45 +1019,48 @@ begin
             end;
 
         { Hit mines }
-        if pshots[i].active then
+        if pshAct[i] <> 0 then
           for j := 0 to MAX_MINE - 1 do
-            if mines[j].active and (Abs(SmallInt(pshots[i].px) - SmallInt(mines[j].x + 4)) < 8)
-               and (pshots[i].py >= GY - 10) then
+            if (mineAct[j] <> 0) and (Abs(SmallInt(pshX[i]) - SmallInt(mineX[j] + 4)) < 8)
+               and (pshY[i] >= GY - 10) then
             begin
-              mines[j].active := False;
-              pshots[i].active := False;
+              mineAct[j] := 0;
+              pshAct[i] := 0;
               Inc(score, 25);
+              hudDirty := 1;
               PokeyPlay(SFX_BLAST, 8);
             end;
 
         { Shoot supply crate }
-        if pshots[i].active and crateActive
-           and (Abs(SmallInt(pshots[i].px) - SmallInt(crateX + 4)) < 10)
-           and (Abs(SmallInt(pshots[i].py) - SmallInt(crateY - 6)) < 12) then
+        if (pshAct[i] <> 0) and (crateAct <> 0)
+           and (Abs(SmallInt(pshX[i]) - SmallInt(crateX + 4)) < 10)
+           and (Abs(SmallInt(pshY[i]) - SmallInt(crateY - 6)) < 12) then
         begin
-          crateActive := False;
-          pshots[i].active := False;
+          crateAct := 0;
+          pshAct[i] := 0;
           Inc(score, 100);
           shield := shield + 40;
           if shield > 100 then shield := 100;
           heat := 0;
-          overheated := False;
+          overheated := 0;
+          hudDirty := 1;
           PokeyPlay(SFX_CHARGE, 8);
         end;
 
         { Hit train boss cars }
-        if pshots[i].active and trainActive then
+        if (pshAct[i] <> 0) and (trainAct <> 0) then
           for j := 0 to MAX_CAR - 1 do
-            if (trainCars[j].hp > 0)
-               and (pshots[i].px >= trainCars[j].sx)
-               and (pshots[i].px < trainCars[j].sx + 20)
-               and (pshots[i].py >= GY - CAR_H - 4) then
+            if (carHp[j] > 0)
+               and (pshX[i] >= carSx[j])
+               and (pshX[i] < carSx[j] + 20)
+               and (pshY[i] >= GY - CAR_H - 4) then
             begin
-              pshots[i].active := False;
-              trainCars[j].hp := trainCars[j].hp - 1;
-              if trainCars[j].hp = 0 then
+              pshAct[i] := 0;
+              carHp[j] := carHp[j] - 1;
+              if carHp[j] = 0 then
               begin
                 Inc(score, 250);
+                hudDirty := 1;
                 PokeyPlay(SFX_BLAST, 10);
               end
               else
@@ -1070,45 +1071,50 @@ begin
 
   { Update enemy shots }
   for i := 0 to MAX_ES - 1 do
-    if eshots[i].active then
+    if eshAct[i] <> 0 then
     begin
-      nx := SmallInt(eshots[i].px) + eshots[i].dx;
-      ny := SmallInt(eshots[i].py) + eshots[i].dy;
+      nx := SmallInt(eshX[i]) + eshDx[i];
+      ny := SmallInt(eshY[i]) + eshDy[i];
       if (nx < 0) or (nx >= SCR_W) or (ny < 0) or (ny >= SCR_H) then
-        eshots[i].active := False
+        eshAct[i] := 0
       else
       begin
-        eshots[i].px := Byte(nx);
-        eshots[i].py := Byte(ny);
-        eshots[i].life := eshots[i].life - 1;
-        if eshots[i].life = 0 then eshots[i].active := False;
-        if (eshots[i].px >= wx) and (eshots[i].px < wx + 20) and (eshots[i].py >= GY - WALKER_H) then
+        eshX[i] := Byte(nx);
+        eshY[i] := Byte(ny);
+        eshLife[i] := eshLife[i] - 1;
+        if eshLife[i] = 0 then eshAct[i] := 0;
+        if (eshX[i] >= wx) and (eshX[i] < wx + 20) and (eshY[i] >= GY - WALKER_H) then
         begin
-          eshots[i].active := False;
+          eshAct[i] := 0;
           DamageWalker(8);
         end;
       end;
     end;
 
   { Wave / Leg / Armored Train progression }
-  if (not trainActive) and (EnemiesAlive = 0) then
+  if trainAct = 0 then
   begin
-    if waveTimer > 0 then
-      Dec(waveTimer)
-    else if waveNum < 4 then
+    CountAlive;
+    if aliveCnt = 0 then
     begin
-      Inc(waveNum);
-      SpawnWave(waveNum);
-      waveTimer := 25;
-    end
-    else if zoneLeg = 0 then
-    begin
-      zoneLeg := 1;
-      waveNum := 0;
-      waveTimer := 30;
-    end
-    else
-      SpawnTrain;
+      if waveTimer > 0 then
+        Dec(waveTimer)
+      else if waveNum < 4 then
+      begin
+        Inc(waveNum);
+        SpawnWave(waveNum);
+        waveTimer := 20;
+      end
+      else if zoneLeg = 0 then
+      begin
+        zoneLeg := 1;
+        waveNum := 1;
+        SpawnWave(1);
+        waveTimer := 20;
+      end
+      else
+        SpawnTrain;
+    end;
   end;
 end;
 
@@ -1117,22 +1123,19 @@ end;
   ========================================================================= }
 
 begin
-  { 1. Safely disable ANTIC DMA before switching memory/Display List }
   sdmctl := 0;
   Pause;
 
-  { 2. Explicitly disable internal Atari BASIC ROM ($A000..$BFFF becomes RAM!) }
+  { Disable internal Atari BASIC ROM ($A000..$BFFF becomes RAM!) }
   Poke($D301, Peek($D301) or $02);
   Poke($03F8, 1);
   Poke($0244, 0);
 
-  { 3. Configure Berlin 1944 playfield palette }
   color4 := ZONE_PAL_BERLIN[0];
   color0 := ZONE_PAL_BERLIN[1];
   color1 := ZONE_PAL_BERLIN[2];
   color2 := ZONE_PAL_BERLIN[3];
 
-  { 4. Initialize video buffers, Display List, DLI, PMG, POKEY, and game state }
   InitRowTable;
   ClearVideoRAM;
   BuildDisplayList;
@@ -1147,7 +1150,6 @@ begin
   DrawHud;
   UpdateCrosshairPMG;
 
-  { 5. Re-enable ANTIC DMA (normal playfield + single-line PMG) }
   Pause;
   sdmctl := $3E;
 
@@ -1159,12 +1161,10 @@ begin
     UpdateInput;
     UpdateGame;
 
-    if (frameCnt and 1) = 0 then
-    begin
-      DrawBackground;
-      DrawEntities;
+    DrawBackground;
+    DrawEntities;
+    if hudDirty <> 0 then
       DrawHud;
-    end;
     UpdateCrosshairPMG;
   until False;
 end.

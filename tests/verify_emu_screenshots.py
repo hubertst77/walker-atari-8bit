@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Verify real atari800 emulator screenshots for BOTH walker.xex and walker.atr!
 
-Checks that after booting in standard Atari 800XL PAL mode (with BASIC NOT disabled
-via command-line flags, proving our code disables BASIC ROM itself):
-  1. Image exists and is non-empty.
-  2. Not stuck on Atari OS blue READY / BOOT ERROR screen or red bootloader error ($34) or black crash screen.
-  3. Upper playfield contains multi-shade grayscale Berlin skyline & Walker pixels + gold PMG crosshair.
-  4. Bottom HUD bar contains distinct copper/brown/cream DLI HUD pixels.
+atari800 renders its 336x240 viewport centered inside the 640x480 window:
+  viewport X = 152..488, Y = 120..360
+Checks:
+  1. Not stuck on Atari OS blue READY / BOOT ERROR screen or red bootloader error ($34).
+  2. Upper skyline region (168..472, 148..255) has multi-shade Berlin ruins.
+  3. Lower ground/Walker region (168..472, 260..308) has Walker + soldiers + ground line (no 4KB wrap!).
+  4. HUD bar region (168..472, 310..352) has warm copper/brown/cream DLI pixels.
 """
 import sys
 from PIL import Image
@@ -15,46 +16,44 @@ from PIL import Image
 def analyze(path: str):
     im = Image.open(path).convert("RGB")
     w, h = im.size
-    assert w >= 320 and h >= 200, f"{path}: unexpected dimensions {w}x{h}"
+    assert w == 640 and h == 480, f"{path}: unexpected dimensions {w}x{h}"
 
-    # Crop central active screen (avoiding X11/overscan borders)
-    playfield = im.crop((int(w * 0.15), int(h * 0.15), int(w * 0.85), int(h * 0.70)))
-    hud = im.crop((int(w * 0.15), int(h * 0.72), int(w * 0.85), int(h * 0.92)))
+    skyline = im.crop((168, 148, 472, 255))
+    ground_zone = im.crop((168, 260, 472, 308))
+    hud = im.crop((168, 310, 472, 352))
 
-    pf_pixels = list(playfield.getdata())
-    hud_pixels = list(hud.getdata())
+    sky_px = list(skyline.getdata())
+    gnd_px = list(ground_zone.getdata())
+    hud_px = list(hud.getdata())
 
-    # 1. Detect Atari OS blue GR.0 screen (dominant blue channel B > R + 40 and B > G + 25)
-    blue_cnt = sum(1 for r, g, b in pf_pixels if b > r + 40 and b > g + 25)
-    blue_ratio = blue_cnt / len(pf_pixels)
-    assert blue_ratio < 0.35, (
-        f"{path}: FAIL - screen looks like Atari OS blue READY/BOOT ERROR (blue_ratio={blue_ratio:.2f})!"
+    # 1. Not Atari OS blue GR.0 screen
+    blue_cnt = sum(1 for r, g, b in sky_px if b > r + 40 and b > g + 25)
+    assert blue_cnt / len(sky_px) < 0.25, f"{path}: FAIL - Atari OS blue screen detected!"
+
+    # 2. Not red bootloader error
+    red_cnt = sum(1 for r, g, b in sky_px if r > g + 60 and r > b + 60)
+    assert red_cnt / len(sky_px) < 0.25, f"{path}: FAIL - Red bootloader error screen detected!"
+
+    # 3. Berlin skyline multi-shade diversity
+    sky_bands = {(r + g + b) // (3 * 48) for r, g, b in sky_px}
+    assert len(sky_bands) >= 3, f"{path}: FAIL - missing Berlin skyline grayscale bands ({sky_bands})!"
+
+    # 4. Ground + Walker + Soldiers region must contain bright pixels AND dark road fill
+    gnd_bright = sum(1 for r, g, b in gnd_px if (r + g + b) // 3 >= 140)
+    gnd_mid = sum(1 for r, g, b in gnd_px if 40 <= (r + g + b) // 3 < 140)
+    assert gnd_bright >= 150 and gnd_mid >= 500, (
+        f"{path}: FAIL - ground/Walker zone missing expected sprites/road (bright={gnd_bright}, mid={gnd_mid})!"
     )
 
-    # 2. Detect bootloader red error border (R > G + 60 and R > B + 60 across majority)
-    red_cnt = sum(1 for r, g, b in pf_pixels if r > g + 60 and r > b + 60)
-    red_ratio = red_cnt / len(pf_pixels)
-    assert red_ratio < 0.35, (
-        f"{path}: FAIL - screen shows red bootloader error (red_ratio={red_ratio:.2f})!"
-    )
-
-    # 3. Verify grayscale Berlin skyline diversity in playfield (at least 3 distinct brightness bands)
-    pf_bands = set()
-    for r, g, b in pf_pixels:
-        lum = (r + g + b) // 3
-        pf_bands.add(lum // 48)
-    assert len(pf_bands) >= 3, (
-        f"{path}: FAIL - playfield lacks Berlin skyline brightness bands (got {sorted(pf_bands)})!"
-    )
-
-    # 4. Verify warm copper/cream HUD colors from DLI in bottom region (R > B + 20)
-    warm_hud = sum(1 for r, g, b in hud_pixels if r > b + 20 and r > 40)
-    assert warm_hud > 200, (
-        f"{path}: FAIL - HUD region missing warm copper/cream DLI pixels (warm_hud={warm_hud})!"
-    )
+    # 5. Warm copper/cream HUD bar via DLI
+    warm_hud = sum(1 for r, g, b in hud_px if r > b + 20 and r > 40)
+    assert warm_hud >= 1000, f"{path}: FAIL - HUD missing warm copper/cream DLI pixels (warm_hud={warm_hud})!"
 
     uniq_total = len(set(im.getdata()))
-    print(f"[PASS] real atari800 screenshot {path}: {w}x{h}, uniq_colors={uniq_total}, pf_bands={len(pf_bands)}, warm_hud_px={warm_hud}")
+    print(
+        f"[PASS] real atari800 {path}: uniq_colors={uniq_total}, "
+        f"gnd_bright={gnd_bright}, gnd_mid={gnd_mid}, warm_hud={warm_hud}"
+    )
 
 
 def main():

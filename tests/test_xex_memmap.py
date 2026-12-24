@@ -9,7 +9,7 @@ import sys
 
 RESERVED = [
     ("PMG",    0x8800, 0x8FFF),
-    ("SCREEN", 0x9000, 0xA67F),
+    ("SCREEN", 0x9000, 0xA68F),
     ("HUD",    0xA800, 0xABBF),
     ("DL",     0xAC00, 0xACFF),
 ]
