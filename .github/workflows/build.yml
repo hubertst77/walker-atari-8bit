@@ -1,0 +1,59 @@
+name: Build Atari 8-bit ATR
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FPC and Python Pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fpc python3-pil
+
+      - name: Build MADS assembler
+        run: |
+          git clone --depth 1 https://github.com/tebe6502/Mad-Assembler.git /tmp/mads
+          cd /tmp/mads
+          fpc -Mdelphi -vh -O3 mads.pas
+          sudo cp mads /usr/local/bin/mads
+          mads -v || true
+
+      - name: Build Mad-Pascal compiler
+        run: |
+          git clone --depth 1 https://github.com/tebe6502/Mad-Pascal.git /tmp/mp
+          cd /tmp/mp/src
+          fpc -Mdelphi -O3 mp.pas
+          sudo cp mp /usr/local/bin/mp
+          echo "MP_LIB=/tmp/mp/lib" >> "$GITHUB_ENV"
+
+      - name: Assemble SIO bootloader
+        run: |
+          mkdir -p build
+          mads src/boot/bootloader.asm -o:build/bootloader.bin
+
+      - name: Compile walker.pas -> walker.xex
+        run: |
+          mp src/walker.pas -o:build/walker.a65
+          mads build/walker.a65 -x -i:"$MP_LIB" -o:build/walker.xex
+
+      - name: Build DS/DD ATR image
+        run: |
+          python3 tools/make_atr.py --layout dsdd --xex build/walker.xex --out build/walker.atr
+          ls -lh build/walker.xex build/walker.atr
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: walker-atari-8bit
+          path: |
+            build/walker.xex
+            build/walker.atr
