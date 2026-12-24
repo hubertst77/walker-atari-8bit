@@ -85,7 +85,7 @@ jobs:
           xvfb-run -a -s "-screen 0 640x480x24" bash -c '
             SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.xex >/tmp/a8_xex.log 2>&1 &
             PID=$!
-            sleep 3
+            sleep 5
             kill -0 $PID
             scrot build/xex_screen.png
             WIN=$(xdotool search --onlyvisible --name "." | head -n 1 || true)

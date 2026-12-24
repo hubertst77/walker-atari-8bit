@@ -508,17 +508,28 @@ begin
   end;
 end;
 
-procedure HudNum(val: Word; digits, x, y, col: Byte);
+procedure HudScore6(val: Word; x, y, col: Byte);
+const
+  POW10: array[0..3] of Word = (10000, 1000, 100, 10);
 var
-  i: SmallInt;
-  d: Byte;
+  k, d: Byte;
+  stepVal: Word;
 begin
-  for i := SmallInt(digits) - 1 downto 0 do
+  HudChar('0', x, y, col);
+  Inc(x, 4);
+  for k := 0 to 3 do
   begin
-    d := val mod 10;
-    val := val div 10;
-    HudChar(Chr(48 + d), x + Byte(i) * 4, y, col);
+    d := 0;
+    stepVal := POW10[k];
+    while val >= stepVal do
+    begin
+      val := val - stepVal;
+      Inc(d);
+    end;
+    HudChar(Chr(48 + d), x, y, col);
+    Inc(x, 4);
   end;
+  HudChar(Chr(48 + Byte(val)), x, y, col);
 end;
 
 procedure HudBar(x, y, width, val, col: Byte);
@@ -581,7 +592,7 @@ begin
     HudText('Z/X MOVE FIRE', 3, 17, 2);
 
   HudText('PTS ', 102, 17, 3);
-  HudNum(score, 6, 118, 17, 3);
+  HudScore6(score, 118, 17, 3);
   hudDirty := 0;
 end;
 
