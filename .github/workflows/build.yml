@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FPC and Python Pillow
+      - name: Install FPC, Pillow, Atari800, Xvfb, and Scrot
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fpc python3-pil
+          sudo apt-get install -y -qq fpc python3-pil atari800 xvfb scrot
 
       - name: Build MADS assembler
         run: |
@@ -25,7 +28,6 @@ jobs:
           cd /tmp/mads
           fpc -Mdelphi -vh -O3 mads.pas
           sudo cp mads /usr/local/bin/mads
-          mads -v || true
 
       - name: Build Mad-Pascal compiler
         run: |
@@ -33,7 +35,6 @@ jobs:
           cd /tmp/mp/src
           fpc -Mdelphi -O3 mp.pas
           sudo cp mp /usr/local/bin/mp
-          echo "MP_LIB=/tmp/mp/lib" >> "$GITHUB_ENV"
 
       - name: Assemble SIO bootloader
         run: |
@@ -46,8 +47,9 @@ jobs:
           cp src/generated/tables.inc /tmp/mp/lib/tables.inc
           cp src/generated/stage1_assets.inc /tmp/mp/lib/stage1_assets.inc
           cp src/pokey.pas /tmp/mp/lib/pokey.pas
-          sed -i "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_assets.inc|g" src/walker.pas
-          if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
+          cp src/walker.pas /tmp/walker_build.pas
+          sed -i "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_assets.inc|g" /tmp/walker_build.pas
+          if ! mp /tmp/walker_build.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
             echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
             cat /tmp/mp.log
             exit 1
@@ -66,7 +68,7 @@ jobs:
           python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
           ls -lh build/walker.xex build/walker.atr
 
-      - name: Run automated smoke tests
+      - name: Run automated smoke & memory-map tests
         run: |
           if ! bash tests/test_smoke_ci.sh > /tmp/smoke.log 2>&1; then
             echo "::error::smoke failed: $(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
@@ -76,32 +78,56 @@ jobs:
           echo "::notice::$(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
           cat /tmp/smoke.log
 
-      - name: Headless Atari800 execution check
+      - name: Real Atari800 emulator execution & screenshot verification (XEX + ATR)
         run: |
-          sudo apt-get install -y -qq atari800 xvfb || true
-          echo "Checking XEX entry point opcodes & boot sector..."
-          python3 -c '
-          import struct
-          x = open("build/walker.xex", "rb").read()
-          pos = 0
-          runad = None
-          segs = []
-          while pos < len(x):
-              if x[pos:pos+2] == b"\xff\xff":
-                  pos += 2; continue
-              s, e = struct.unpack("<HH", x[pos:pos+4]); pos += 4
-              pl = x[pos:pos+(e-s+1)]; pos += (e-s+1)
-              if s == 0x02E0: runad = struct.unpack("<H", pl)[0]
-              else: segs.append((s, e, pl))
-          assert runad is not None
-          for s, e, pl in segs:
-              if s <= runad <= e:
-                  op = pl[runad - s]
-                  cim_opcodes = {0x02,0x12,0x22,0x32,0x42,0x52,0x62,0x72,0x92,0xB2,0xD2,0xF2}
-                  assert op not in cim_opcodes, f"RUNAD ${runad:04X} starts with CIM opcode ${op:02X}!"
-                  head = " ".join(f"{b:02X}" for b in pl[runad-s:runad-s+8])
-                  print(f"::notice::RUNAD ${runad:04X} verified valid 6502 opcodes: {head}")
+          set -e
+          # 1. Boot walker.xex on Atari 800XL PAL (with default BASIC enabled!) for 4 seconds
+          xvfb-run -a -s "-screen 0 640x480x24" bash -c '
+            SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.xex >/tmp/a8_xex.log 2>&1 &
+            PID=$!
+            sleep 4
+            if ! kill -0 $PID 2>/dev/null; then
+              echo "atari800 XEX exited prematurely!"
+              cat /tmp/a8_xex.log
+              exit 1
+            fi
+            scrot build/xex_screen.png
+            kill $PID 2>/dev/null || true
           '
+          # 2. Cold-boot walker.atr from D1: on Atari 800XL PAL for 6 seconds
+          xvfb-run -a -s "-screen 0 640x480x24" bash -c '
+            SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.atr >/tmp/a8_atr.log 2>&1 &
+            PID=$!
+            sleep 6
+            if ! kill -0 $PID 2>/dev/null; then
+              echo "atari800 ATR exited prematurely!"
+              cat /tmp/a8_atr.log
+              exit 1
+            fi
+            scrot build/atr_screen.png
+            kill $PID 2>/dev/null || true
+          '
+          if ! python3 tests/verify_emu_screenshots.py build/xex_screen.png build/atr_screen.png > /tmp/emu_verify.log 2>&1; then
+            echo "::error::atari800 verification failed: $(tr '\n' ' ' < /tmp/emu_verify.log) | xex_log: $(tr '\n' ' ' < /tmp/a8_xex.log | cut -c1-400) | atr_log: $(tr '\n' ' ' < /tmp/a8_atr.log | cut -c1-400)"
+            cat /tmp/emu_verify.log
+            exit 1
+          fi
+          echo "::notice::$(tr '\n' ' ' < /tmp/emu_verify.log)"
+          cat /tmp/emu_verify.log
+
+      - name: Publish built binaries & screenshots to ci-artifacts branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci_out
+          cp -f build/walker.xex build/walker.atr build/xex_screen.png build/atr_screen.png /tmp/ci_out/ 2>/dev/null || true
+          cp -f /tmp/a8_xex.log /tmp/a8_atr.log /tmp/emu_verify.log /tmp/ci_out/ 2>/dev/null || true
+          cd /tmp/ci_out
+          git init -b ci-artifacts
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add .
+          git commit -m "CI build artifacts and real atari800 screenshots" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-artifacts || true
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -110,3 +136,5 @@ jobs:
           path: |
             build/walker.xex
             build/walker.atr
+            build/xex_screen.png
+            build/atr_screen.png

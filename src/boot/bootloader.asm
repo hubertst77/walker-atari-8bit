@@ -1,19 +1,10 @@
 ; ============================================================================
-; Walker Atari 8-bit - SIO Boot Loader (MADS syntax, raw opt h-)
+; Walker Atari 8-bit - Hardened SIO Boot Loader (MADS syntax, raw opt h-)
 ; Placed in sectors 1..2 (128 bytes each)
-; Reads directory catalog "WLK1" from sector 4 (256 bytes, DD layout)
-; Loads flat ENGINE binary to load_addr and jumps to RUNAD.
-;
-; Sector 4 layout:
-;   +0..3 : 'WLK1'
-;   +4    : entry count
-;   +5..6 : ENGINE load address (LE)
-;   +7    : reserved (0)
-;   +8..  : entries (16 bytes each):
-;           +0..7  : name (8 bytes ASCII)
-;           +8..9  : start_sector (LE)
-;           +10..11: sector_count (LE)
-;           +12..15: byte_len (LE) -> +12..13 reused as RUNAD for entry 0!
+; - Explicitly disables Atari BASIC ROM ($A000..$BFFF = RAM)
+; - Reads directory catalog "WLK1" from sector 4 (256 bytes, DD layout)
+; - Reloads all DCB registers fresh before every SIOV call
+; - Loads flat ENGINE binary to load_addr and jumps to RUNAD
 ; ============================================================================
 
 SIOV    = $E459
@@ -29,6 +20,11 @@ DBYTHI  = $0309
 DAUX1   = $030A
 DAUX2   = $030B
 
+PORTB   = $D301
+BASICF  = $03F8
+COLDST  = $0244
+BOOTQ   = $0009
+
 DIR_BUF = $0700         ; 256-byte sector buffer for WLK1 catalog
 RUN_PTR = $82           ; ZP pointer (2 bytes)
 
@@ -39,23 +35,29 @@ boot_header:
         dta $00         ; BFLAG
         dta $02         ; BRCNT (2 sectors = 256 bytes)
         dta a($0600)    ; BLDADR
-        dta a(start)    ; BIAD
+        dta a(boot_ret) ; BIAD
 
 start:
-        ; Read Sector 4 (WLK1 directory catalog, 256 bytes)
+        ; Disable internal Atari BASIC ROM immediately so $A000..$BFFF is pure RAM
+        lda PORTB
+        ora #$02
+        sta PORTB
+        lda #$01
+        sta BASICF
+        sta BOOTQ
+        lda #$00
+        sta COLDST
+
+        ; Read Sector 4 (WLK1 directory catalog, 256 bytes) into DIR_BUF
         lda #$04
-        sta DAUX1
+        sta cur_sec
         lda #$00
-        sta DAUX2
+        sta cur_sec+1
         lda #<DIR_BUF
-        sta DBUFLO
+        sta cur_buf
         lda #>DIR_BUF
-        sta DBUFHI
-        lda #$00
-        sta DBYTLO
-        lda #$01        ; 256 bytes
-        sta DBYTHI
-        jsr read_sector
+        sta cur_buf+1
+        jsr read_sector_256
         bmi boot_err
 
         ; Verify magic 'WLK1'
@@ -74,11 +76,11 @@ start:
 
         ; Load destination address from DIR_BUF+5..6
         lda DIR_BUF+5
-        sta DBUFLO
+        sta cur_buf
         lda DIR_BUF+6
-        sta DBUFHI
+        sta cur_buf+1
 
-        ; Save RUNAD from entry 0 +12..13 (stored by make_atr.py)
+        ; Save RUNAD from entry 0 +12..13
         lda DIR_BUF+8+12
         sta RUN_PTR
         lda DIR_BUF+8+13
@@ -86,9 +88,9 @@ start:
 
         ; Entry 0 start sector & count
         lda DIR_BUF+8+8
-        sta DAUX1
+        sta cur_sec
         lda DIR_BUF+8+9
-        sta DAUX2
+        sta cur_sec+1
         lda DIR_BUF+8+10
         sta sec_left
         lda DIR_BUF+8+11
@@ -99,17 +101,13 @@ load_loop:
         ora sec_left+1
         beq load_done
 
-        lda #$00
-        sta DBYTLO
-        lda #$01            ; 256 bytes per sector
-        sta DBYTHI
-        jsr read_sector
+        jsr read_sector_256
         bmi boot_err
 
-        inc DBUFHI
-        inc DAUX1
+        inc cur_buf+1
+        inc cur_sec
         bne no_carry
-        inc DAUX2
+        inc cur_sec+1
 no_carry:
         lda sec_left
         bne dec_lo
@@ -126,7 +124,11 @@ boot_err:
         sta $D01A
         jmp boot_err
 
-read_sector:
+boot_ret:
+        clc
+        rts
+
+read_sector_256:
         lda #$31            ; Disk drive D1:
         sta DDEVIC
         lda #$01
@@ -135,9 +137,25 @@ read_sector:
         sta DCOMND
         lda #$40            ; Read direction
         sta DSTATS
+        lda cur_buf
+        sta DBUFLO
+        lda cur_buf+1
+        sta DBUFHI
         lda #$07            ; Timeout
         sta DTIMLO
+        lda #$00
+        sta DBYTLO
+        lda #$01            ; 256 bytes per sector
+        sta DBYTHI
+        lda cur_sec
+        sta DAUX1
+        lda cur_sec+1
+        sta DAUX2
         jmp SIOV
 
+cur_buf:
+        dta a(0)
+cur_sec:
+        dta a(0)
 sec_left:
         dta a(0)

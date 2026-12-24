@@ -115,6 +115,9 @@ def main():
         "  CAR_WB    = 5;    { 20 px wide }",
         "  CAR_H     = 14;   { 14 rows tall }",
         "",
+        "  HELI_WB   = 4;    { 16 px wide }",
+        "  HELI_H    = 12;   { 12 rows tall }",
+        "",
     ]
 
     total = 0
@@ -176,6 +179,14 @@ def main():
     parts.append(fmt_array("SPR_CAR_M", m))
     parts.append("")
     total += len(d) + len(m)
+
+    # 8. Helicopter (2 rotor frames)
+    for idx, rel in enumerate(["enemies/helicopter-v2/00.png", "enemies/helicopter-v2/02.png"]):
+        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 16, 12)
+        parts.append(fmt_array(f"SPR_HELI_{idx}_D", d))
+        parts.append(fmt_array(f"SPR_HELI_{idx}_M", m))
+        parts.append("")
+        total += len(d) + len(m)
 
     with open(OUT_FILE, "w") as f:
         f.write("\n".join(parts))
