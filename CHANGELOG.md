@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie SemVer + 
 - `VERSION`, `CHANGELOG.md`.
 ### Infrastruktura
 - VM ma pełny dostęp do sieci (apt, github.com, a8.aygun.me); `git push` działa bezpośrednio.
+- Test webowy: XEX uruchomiony w a8.aygun.me (bez crasha); ATR tylko w atari800.
 
 ## [0.1.0-stage1] — 2026-12-24 (commit 41d2708)
 ### Dodane

@@ -57,3 +57,11 @@ Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspir
 4. Obrót lufy 32 kierunki + sprite'y wybuchów.
 5. Strefy 2–4 + bossowie (Siege Dozer, Rocket Carrier, Assault Ship), ekran zwycięstwa.
 6. NTSC, test na sprzęcie.
+
+## 9. Ostatnie wyniki testów (v0.1.1-stage1, 2026-12-24)
+| Test | Wynik |
+| --- | --- |
+| `make smoke` (lokalnie + CI run 51656050331) | PASS |
+| atari800 lokalnie w VM (XEX start, XEX po sekwencji klawiszy, XEX po 20 s, ATR boot) | PASS — ruiny, Walker, piechota, celownik, HUD; PTS rośnie (000100→000200) |
+| a8.aygun.me/a8/emu (XL/XE 64K PAL), `walker.xex` | Bootuje, gra działa 49 fps, bez crasha; tło przewija się po Z, SHD spada (wróg trafia). HEAT/PTS nie zmieniły się → SPACE z narzędzia przeglądarki prawdopodobnie nie dotarł jako klawisz trzymany — do sprawdzenia ręcznie |
+| a8.aygun.me, `walker.atr` | NIE testowane (narzędzie przeglądarki nie pozwala wgrać pliku 360 KB) — ATR sprawdzony tylko w atari800 |
