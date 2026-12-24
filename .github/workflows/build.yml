@@ -42,10 +42,19 @@ jobs:
 
       - name: Compile walker.pas -> walker.xex
         run: |
-          echo "=== MP layout ==="
-          ls -la /tmp/mp
-          mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib
-          mads build/walker.a65 -x -i:/tmp/mp/base -i:/tmp/mp/lib -o:build/walker.xex
+          mkdir -p build
+          if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
+            echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
+            cat /tmp/mp.log
+            exit 1
+          fi
+          cat /tmp/mp.log
+          if ! mads build/walker.a65 -x -i:/tmp/mp/base -i:/tmp/mp/lib -o:build/walker.xex > /tmp/mads.log 2>&1; then
+            echo "::error::mads failed: $(tr '\n' ' ' < /tmp/mads.log | cut -c1-1200)"
+            cat /tmp/mads.log
+            exit 1
+          fi
+          cat /tmp/mads.log
           ls -lh build/walker.xex
 
       - name: Build DS/DD ATR image
