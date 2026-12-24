@@ -103,6 +103,7 @@ var
 
   dlPtr: PByte;
   ROW_ADDR: array[0..143] of Word;
+  hudBuf: array[0..959] of Byte;
 
   { Game state }
   gameState:   Byte;
@@ -471,14 +472,14 @@ end;
 
 procedure HudPixel(x, y, col: Byte);
 var
-  p: PByte;
+  off: Word;
   sh, msk: Byte;
 begin
   if (x >= SCR_W) or (y >= 24) then Exit;
-  p := Pointer(HUD_ADDR + Word(y) * SCR_WB + (x shr 2));
+  off := Word(y) * SCR_WB + (x shr 2);
   sh := (3 - (x and 3)) shl 1;
   msk := not (3 shl sh);
-  p^ := (p^ and msk) or ((col and 3) shl sh);
+  hudBuf[off] := (hudBuf[off] and msk) or ((col and 3) shl sh);
 end;
 
 procedure HudChar(ch: Char; x, y, col: Byte);
@@ -556,9 +557,9 @@ end;
 
 procedure DrawHud;
 begin
-  FillChar(Pointer(HUD_ADDR), 40, $AA);
-  FillChar(Pointer(HUD_ADDR + 40), 880, $55);
-  FillChar(Pointer(HUD_ADDR + 920), 40, $00);
+  FillChar(@hudBuf[0], 40, $AA);
+  FillChar(@hudBuf[40], 880, $55);
+  FillChar(@hudBuf[920], 40, $00);
 
   HudText('BERLIN', 3, 3, 3);
   HudChar(Chr(49 + zoneLeg), 31, 3, 3);
@@ -593,6 +594,7 @@ begin
 
   HudText('PTS ', 102, 17, 3);
   HudScore6(score, 118, 17, 3);
+  Move(@hudBuf[0], Pointer(HUD_ADDR), 960);
   hudDirty := 0;
 end;
 
