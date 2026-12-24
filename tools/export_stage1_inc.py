@@ -88,6 +88,28 @@ def fmt_array(name: str, b: bytes, per_line: int = 16) -> str:
     return "\n".join(lines)
 
 
+def build_full_walker_frame(legs_rel: str, bob: int) -> Image.Image:
+    """Composite Walker legs (160x160) + armored turret head-2 (192x113) on a 192x168 canvas,
+    matching drawWalker() + drawWalkerHead() in game.js!
+    """
+    canvas = Image.new("RGBA", (192, 168), (0, 0, 0, 0))
+    legs = Image.open(os.path.join(SRC_ART, legs_rel)).convert("RGBA").resize((160, 160), Image.NEAREST)
+    head = Image.open(os.path.join(SRC_ART, "walker-v3/head-2.png")).convert("RGBA")
+    walker_py = 160.0 / 68.0
+    head_h = int(round(48 * walker_py))
+    head = head.resize((192, head_h), Image.NEAREST)
+
+    # Legs centered at sx=96, bottom at y=168 -> top at y=8, left at x=16
+    canvas.alpha_composite(legs, (16, 8))
+    # Head mount at (sx + 8, 8 + (24 + bob) * walker_py), centered
+    mount_x = 96 + 8
+    mount_y = int(round(8 + (24 + bob) * walker_py))
+    hx = max(0, min(192 - 192, mount_x - 96))
+    hy = max(0, mount_y - head_h // 2)
+    canvas.alpha_composite(head, (hx, hy))
+    return canvas
+
+
 def main():
     os.makedirs(os.path.dirname(OUT_FILE), exist_ok=True)
     parts = [
@@ -97,8 +119,8 @@ def main():
         "  BG_STRIDE = 64;   { 256 px wide = 64 bytes/row }",
         "  BG_H      = 96;   { skyline rows 0..95 }",
         "",
-        "  WALKER_WB = 5;    { 20 px wide }",
-        "  WALKER_H  = 36;   { 36 rows tall }",
+        "  WALKER_WB = 6;    { 24 px wide }",
+        "  WALKER_H  = 48;   { 48 rows tall (legs + armored turret head!) }",
         "",
         "  SOL_WB    = 2;    { 8 px wide }",
         "  SOL_H     = 10;   { 10 rows tall }",
@@ -130,15 +152,16 @@ def main():
     parts.append("")
     total += len(bg_bytes)
 
-    # 2. Walker idle + 4 walk frames (even frames 0, 2, 4, 6)
-    for label, rel in [
-        ("SPR_WALKER_0", "walker-v3/idle.png"),
-        ("SPR_WALKER_1", "walker-v3/walk/00.png"),
-        ("SPR_WALKER_2", "walker-v3/walk/02.png"),
-        ("SPR_WALKER_3", "walker-v3/walk/04.png"),
-        ("SPR_WALKER_4", "walker-v3/walk/06.png"),
+    # 2. Full Walker (legs + turret head with authentic walk bobbing!)
+    for label, rel, bob in [
+        ("SPR_WALKER_0", "walker-v3/idle.png", 0),
+        ("SPR_WALKER_1", "walker-v3/walk/00.png", 0),
+        ("SPR_WALKER_2", "walker-v3/walk/02.png", 2),
+        ("SPR_WALKER_3", "walker-v3/walk/04.png", 0),
+        ("SPR_WALKER_4", "walker-v3/walk/06.png", 2),
     ]:
-        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 20, 36)
+        full_im = build_full_walker_frame(rel, bob)
+        d, m = pack_masked_2bpp(full_im, 24, 48)
         parts.append(fmt_array(f"{label}_D", d))
         parts.append(fmt_array(f"{label}_M", m))
         parts.append("")

@@ -354,14 +354,14 @@ var
   i: Byte;
   dx, dy, px, py, ox, oy: SmallInt;
 begin
-  ox := SmallInt(wx) + 8;
-  oy := GY - 22;
+  ox := SmallInt(wx) + 9;
+  oy := GY - 29;
   dx := SmallInt(cx) - ox;
   dy := SmallInt(cy) - oy;
-  for i := 1 to 7 do
+  for i := 1 to 8 do
   begin
-    px := ox + ((dx * SmallInt(i)) div 20);
-    py := oy + ((dy * SmallInt(i)) div 20);
+    px := ox + ((dx * SmallInt(i)) div 22);
+    py := oy + ((dy * SmallInt(i)) div 22);
     if (px >= 0) and (px < SCR_W) and (py >= 0) and (py < SCR_H) then
       PlotPixel(Byte(px), Byte(py), 3);
   end;
@@ -724,8 +724,8 @@ begin
     if pshAct[i] = 0 then
     begin
       pshAct[i] := 1;
-      pshX[i] := wx + 4;
-      pshY[i] := GY - 22;
+      pshX[i] := wx + 5;
+      pshY[i] := GY - 29;
       ddx := SmallInt(cx) - SmallInt(pshX[i]);
       ddy := SmallInt(cy) - SmallInt(pshY[i]);
       pshDx[i] := ddx div 7;
