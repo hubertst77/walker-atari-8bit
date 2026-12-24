@@ -43,15 +43,14 @@ jobs:
       - name: Compile walker.pas -> walker.xex
         run: |
           mkdir -p build
-          if ! mp src/walker.pas -o:build/walker.a65 -ipath:src:/tmp/mp/lib -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
-            # Fallback: copy generated/tables.inc next to walker.pas or use absolute include path
-            cp src/generated/tables.inc /tmp/mp/lib/tables.inc 2>/dev/null || true
-            sed -i "s|generated/tables.inc|tables.inc|g" src/walker.pas
-            if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
-              echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
-              cat /tmp/mp.log
-              exit 1
-            fi
+          cp src/generated/tables.inc /tmp/mp/lib/tables.inc
+          cp src/generated/stage1_assets.inc /tmp/mp/lib/stage1_assets.inc
+          cp src/pokey.pas /tmp/mp/lib/pokey.pas
+          sed -i "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_assets.inc|g" src/walker.pas
+          if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
+            echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
+            cat /tmp/mp.log
+            exit 1
           fi
           cat /tmp/mp.log
           if ! mads build/walker.a65 -x -i:/tmp/mp/base -i:/tmp/mp/lib -o:build/walker.xex > /tmp/mads.log 2>&1; then
@@ -64,7 +63,7 @@ jobs:
 
       - name: Build DS/DD ATR image
         run: |
-          python3 tools/make_atr.py --layout dsdd --xex build/walker.xex --out build/walker.atr
+          python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
           ls -lh build/walker.xex build/walker.atr
 
       - name: Run automated smoke tests

@@ -21,6 +21,7 @@ DAUX2   = $030B
 DIR_BUF = $0700         ; 256-byte sector buffer for WLK1 catalog
 LOAD_PT = $80           ; ZP pointer (2 bytes)
 
+        opt h-
         org $0600
 
 boot_header:

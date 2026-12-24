@@ -6,6 +6,7 @@ cd "$ROOT"
 
 echo "=== Walker Atari 8-bit Automated Smoke Suite ==="
 python3 tests/test_assets.py
+python3 tests/test_stage1_sim.py
 
 if [ -f build/walker.atr ]; then
   python3 tests/test_atr.py build/walker.atr --expect-engine

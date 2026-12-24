@@ -30,7 +30,7 @@ def make_atr_header(total_image_bytes: int, sector_size: int) -> bytes:
     return struct.pack("<HHHBB8x", ATR_MAGIC, w_pars, sector_size, bt_pars_high, 0)
 
 
-def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tuple[str, bytes]]):
+def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tuple[str, bytes]], bootloader_path: str | None = None):
     if layout == "ssdd":
         total_sectors = 720
     elif layout == "dsdd":
@@ -57,15 +57,22 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
         padded = payload[:max_len].ljust(max_len, b"\x00")
         img[off:off + max_len] = padded
 
-    # Minimal boot sector placeholder (valid boot header: flags=0, count=1, load=$0600, init=$0600)
-    # Note: replace with assembled MADS SIO bootloader in Phase 2.
-    boot_stub = bytearray(128)
-    boot_stub[0] = 0x00        # BFLAG
-    boot_stub[1] = 0x01        # BRCNT (1 sector)
-    boot_stub[2:4] = struct.pack("<H", 0x0600)  # BLDADR
-    boot_stub[4:6] = struct.pack("<H", 0x0606)  # BIAD
-    boot_stub[6] = 0x60        # RTS (safe stub if booted before loader is built)
-    write_sector(1, bytes(boot_stub))
+    if bootloader_path and os.path.exists(bootloader_path):
+        with open(bootloader_path, "rb") as f:
+            boot_data = f.read()
+        for idx in range(3):
+            chunk = boot_data[idx * 128:(idx + 1) * 128]
+            if chunk:
+                write_sector(1 + idx, chunk)
+    else:
+        # Minimal boot sector placeholder
+        boot_stub = bytearray(128)
+        boot_stub[0] = 0x00
+        boot_stub[1] = 0x01
+        boot_stub[2:4] = struct.pack("<H", 0x0600)
+        boot_stub[4:6] = struct.pack("<H", 0x0606)
+        boot_stub[6] = 0x60
+        write_sector(1, bytes(boot_stub))
 
     # Reserve sector 4 for catalog directory
     next_sec = 5
@@ -142,11 +149,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--layout", choices=["ssdd", "dsdd"], default="dsdd")
     ap.add_argument("--xex", default=None)
+    ap.add_argument("--bootloader", default=None)
     ap.add_argument("--assets", default=os.path.join(root, "assets_bin"))
     ap.add_argument("--out", default=os.path.join(root, "build", "walker_data.atr"))
     args = ap.parse_args()
     blobs = collect_assets(args.assets)
-    build_atr(args.out, args.layout, args.xex, blobs)
+    build_atr(args.out, args.layout, args.xex, blobs, bootloader_path=args.bootloader)
 
 
 if __name__ == "__main__":
