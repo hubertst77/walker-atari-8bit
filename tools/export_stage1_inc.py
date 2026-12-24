@@ -15,8 +15,11 @@ Includes:
 import os
 from PIL import Image
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_ART = "/home/antigravity/walker_src/art"
-OUT_FILE = "/home/antigravity/walker_atari/src/generated/stage1_assets.inc"
+OUT_FILE = os.path.join(ROOT, "src", "generated", "stage1_assets.inc")
+BERLIN_A_STRIP = os.path.join(ROOT, "assets_bin", "berlin_a_strip.bin")
+BERLIN_B_STRIP = os.path.join(ROOT, "assets_bin", "berlin_b_strip.bin")
 
 
 def lum(rgb):
@@ -140,17 +143,43 @@ def main():
         "  HELI_WB   = 4;    { 16 px wide }",
         "  HELI_H    = 12;   { 12 rows tall }",
         "",
+        "  BOMBER_WB = 7;    { 28 px wide }",
+        "  BOMBER_H  = 12;   { 12 rows tall }",
+        "",
+        "  PLANE_WB  = 5;    { 20 px wide }",
+        "  PLANE_H   = 8;    { 8 rows tall }",
+        "",
+        "  PARA_WB   = 2;    { 8 px wide }",
+        "  PARA_H    = 12;   { 12 rows tall }",
+        "",
+        "  TRUCK_WB  = 6;    { 24 px wide }",
+        "  TRUCK_H   = 12;   { 12 rows tall }",
+        "",
+        "  TOWER_WB  = 4;    { 16 px wide }",
+        "  TOWER_H   = 28;   { 28 rows tall }",
+        "",
+        "  EXP_WB    = 3;    { 12 px wide }",
+        "  EXP_H     = 12;   { 12 rows tall }",
+        "",
     ]
 
     total = 0
 
-    # 1. Berlin panorama strip (256x96 -> 6144 B)
+    # 1. Berlin panorama strip A (256x96 -> 6144 B) + export strip B to assets_bin for ATR Leg 2
     bg_im = Image.open(os.path.join(SRC_ART, "berlin-route-mono.png"))
     bg_im = bg_im.crop((0, 0, bg_im.width, 178))
     bg_bytes = pack_opaque_2bpp(bg_im, 256, 96)
+    with open(BERLIN_A_STRIP, "wb") as f:
+        f.write(bg_bytes)
     parts.append(fmt_array("BG_BERLIN_DATA", bg_bytes))
     parts.append("")
     total += len(bg_bytes)
+
+    bg_b_im = Image.open(os.path.join(SRC_ART, "berlin-route2-mono.png"))
+    bg_b_im = bg_b_im.crop((0, 0, bg_b_im.width, 178))
+    bg_b_bytes = pack_opaque_2bpp(bg_b_im, 256, 96)
+    with open(BERLIN_B_STRIP, "wb") as f:
+        f.write(bg_b_bytes)
 
     # 2. Full Walker (legs + turret head with authentic walk bobbing!)
     for label, rel, bob in [
@@ -167,13 +196,19 @@ def main():
         parts.append("")
         total += len(d) + len(m)
 
-    # 3. Infantry (2 walk frames)
+    # 3. Infantry (2 walk frames + flipped climber frame)
     for idx, rel in enumerate(["enemies/infantry/00.png", "enemies/infantry/02.png"]):
         d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 8, 10)
         parts.append(fmt_array(f"SPR_SOL_{idx}_D", d))
         parts.append(fmt_array(f"SPR_SOL_{idx}_M", m))
         parts.append("")
         total += len(d) + len(m)
+    sol_flip = Image.open(os.path.join(SRC_ART, "enemies/infantry/00.png")).transpose(Image.FLIP_LEFT_RIGHT)
+    d, m = pack_masked_2bpp(sol_flip, 8, 10)
+    parts.append(fmt_array("SPR_SOL_FLIP_D", d))
+    parts.append(fmt_array("SPR_SOL_FLIP_M", m))
+    parts.append("")
+    total += len(d) + len(m)
 
     # 4. Tank
     d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, "enemies/tank/00.png")), 16, 12)
@@ -211,9 +246,56 @@ def main():
         parts.append("")
         total += len(d) + len(m)
 
+    # 9. Bomber (2 prop frames)
+    for idx, rel in enumerate(["enemies/bomber/00.png", "enemies/bomber/01.png"]):
+        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 28, 12)
+        parts.append(fmt_array(f"SPR_BOMBER_{idx}_D", d))
+        parts.append(fmt_array(f"SPR_BOMBER_{idx}_M", m))
+        parts.append("")
+        total += len(d) + len(m)
+
+    # 10. Plane (2 prop frames)
+    for idx, rel in enumerate(["enemies/aircraft-v2/00.png", "enemies/aircraft-v2/01.png"]):
+        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 20, 8)
+        parts.append(fmt_array(f"SPR_PLANE_{idx}_D", d))
+        parts.append(fmt_array(f"SPR_PLANE_{idx}_M", m))
+        parts.append("")
+        total += len(d) + len(m)
+
+    # 11. Paratrooper (2 sway frames)
+    for idx, rel in enumerate(["enemies/paratrooper/00.png", "enemies/paratrooper/02.png"]):
+        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 8, 12)
+        parts.append(fmt_array(f"SPR_PARA_{idx}_D", d))
+        parts.append(fmt_array(f"SPR_PARA_{idx}_M", m))
+        parts.append("")
+        total += len(d) + len(m)
+
+    # 12. Truck
+    d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, "enemies/truck/00.png")), 24, 12)
+    parts.append(fmt_array("SPR_TRUCK_D", d))
+    parts.append(fmt_array("SPR_TRUCK_M", m))
+    parts.append("")
+    total += len(d) + len(m)
+
+    # 13. Gun Tower
+    d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, "enemies/tower-v2.png")), 16, 28)
+    parts.append(fmt_array("SPR_TOWER_D", d))
+    parts.append(fmt_array("SPR_TOWER_M", m))
+    parts.append("")
+    total += len(d) + len(m)
+
+    # 14. Explosion (3 animation frames)
+    for idx, rel in enumerate(["effects/explosion/00.png", "effects/explosion/02.png", "effects/explosion/04.png"]):
+        d, m = pack_masked_2bpp(Image.open(os.path.join(SRC_ART, rel)), 12, 12)
+        parts.append(fmt_array(f"SPR_EXP_{idx}_D", d))
+        parts.append(fmt_array(f"SPR_EXP_{idx}_M", m))
+        parts.append("")
+        total += len(d) + len(m)
+
     with open(OUT_FILE, "w") as f:
         f.write("\n".join(parts))
     print(f"Generated {OUT_FILE}: total embedded Stage 1 assets = {total} B ({total/1024:.2f} KB)")
+    print(f"Generated {BERLIN_B_STRIP}: {len(bg_b_bytes)} B")
 
 
 if __name__ == "__main__":

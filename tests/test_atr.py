@@ -55,6 +55,7 @@ def validate_atr(path: str, expect_engine: bool = False):
         assert not missing, f"Missing required catalog entries: {missing}"
         if expect_engine:
             assert "ENGINE" in names, "Missing ENGINE entry in bootable ATR"
+            assert "BERLINA" in names and "BERLINB" in names, "Missing BERLINA/BERLINB strips in bootable ATR"
 
     print(f"[PASS] atr: {os.path.basename(path)} valid ({count} entries, {len(used_sectors)}/{max_sectors} sectors, {file_size} B)")
 

@@ -172,6 +172,12 @@ def collect_assets(assets_root: str) -> list[tuple[str, bytes]]:
             with open(os.path.join(bdir, fname), "rb") as f:
                 bbuf.extend(f.read())
     blobs.append(("BOSSES", bytes(bbuf)))
+    # Compact Stage 1 Leg 1 & Leg 2 skyline strips (256x96 = 6144 B) for SIOV streaming
+    for tag, fname in [("BERLINA", "berlin_a_strip.bin"), ("BERLINB", "berlin_b_strip.bin")]:
+        fpath = os.path.join(assets_root, fname)
+        if os.path.exists(fpath):
+            with open(fpath, "rb") as f:
+                blobs.append((tag, f.read()))
     return blobs
 
 

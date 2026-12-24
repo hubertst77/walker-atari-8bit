@@ -28,7 +28,7 @@ make emu     # atari800 -xl -pal pod Xvfb + xdotool, zrzuty build/*.png + weryfi
 CI uruchamia to samo przy każdym pushu na `main`.
 
 ## Mapa pamięci (nie łam!)
-DLI `$0680`; kod `$2000–~$7352` (musi zostać < `$8800`); PMG `$8800`; ekran Mode E `$9000` (wiersze 0–101) + `$A000` (102–143, drugi LMS); HUD `$A800`; Display List `$AC00`. BASIC wyłączony przez `PORTB`. `tests/test_xex_memmap.py` pilnuje braku nakładania.
+DLI `$0680`; bufor SIOV `$0700`; kod `$2000–~$920D` (musi zostać < `$9800`); PMG `$9800`; ekran Mode E `$A000` (wiersze 0–101) + `$B000` (102–143, drugi LMS); HUD `$B800`; Display List `$BC00`. BASIC wyłączony przez `PORTB`. `tests/test_xex_memmap.py` pilnuje braku nakładania.
 
 ## Pułapki Mad-Pascal 1.7.9
 - Brak stałych tablic rekordów z nazwanymi polami → używaj płaskich tablic równoległych.

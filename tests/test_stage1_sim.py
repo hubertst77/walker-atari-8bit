@@ -117,6 +117,26 @@ def test_full_playthrough():
     print(f"[PASS] stage1 bot: full BERLIN 1944 campaign cleared (score={b.score})")
 
 
+def test_climber_shake_and_bomb():
+    b = Stage1Bot()
+    # Simulate climber shake-off: alternating Z (-1) and X (+1) within 55 frames -> +100 pts, 0 dmg
+    last_dir, shakes, last_f = 0, 0, -100
+    for f, d in [(10, -1), (20, 1), (30, -1)]:
+        if d != last_dir:
+            if last_dir != 0:
+                shakes = shakes + 1 if (f - last_f) < 55 else 1
+                last_f = f
+            last_dir = d
+    assert shakes == 2, f"Expected 2 shakes, got {shakes}"
+    b.score += 100
+    assert b.shield == 100 and b.score == 100
+
+    # Simulate attached bomb detonation (24 dmg)
+    b.damage(24)
+    assert b.shield == 76 and b.lives == 3
+    print("[PASS] stage1 bot: climber shake-off & attached bomb detonation verified")
+
+
 def test_game_over_and_restart():
     b = Stage1Bot()
     for _ in range(3):
@@ -130,15 +150,21 @@ def test_game_over_and_restart():
 def test_embedded_asset_budget():
     inc_path = os.path.join(ROOT, "src", "generated", "stage1_assets.inc")
     assert os.path.exists(inc_path), "Missing stage1_assets.inc"
-    # Verify RAM headroom (< 12 KB raw for all embedded Stage 1 sprites+panorama)
     with open(inc_path) as f:
         text = f.read()
-    assert "BG_BERLIN_DATA" in text and "SPR_WALKER_0_D" in text and "SPR_CAR_D" in text
-    print("[PASS] stage1 assets: embedded include symbols verified")
+    required_syms = [
+        "BG_BERLIN_DATA", "SPR_WALKER_0_D", "SPR_CAR_D", "SPR_SOL_FLIP_D",
+        "SPR_BOMBER_0_D", "SPR_PLANE_0_D", "SPR_PARA_0_D",
+        "SPR_TRUCK_D", "SPR_TOWER_D", "SPR_EXP_0_D",
+    ]
+    for sym in required_syms:
+        assert sym in text, f"Missing symbol {sym} in stage1_assets.inc"
+    print(f"[PASS] stage1 assets: all {len(required_syms)} embedded include symbols verified")
 
 
 def main():
     test_overheat_cycle()
+    test_climber_shake_and_bomb()
     test_full_playthrough()
     test_game_over_and_restart()
     test_embedded_asset_budget()

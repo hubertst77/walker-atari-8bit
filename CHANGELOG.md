@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie SemVer + sufiks etapu.
 
+## [0.2.0-stage1] — 2026-12-24
+### Dodane
+- Kompletny Etap 1 (**BERLIN 1944**, odcinki `1/2` i `2/2`):
+  - **Snajperzy w oknach** ruin z błyskiem strzału i detekcją trafień (+150 PTS).
+  - **Wspinacze z bombą** (`climber` + `attachedBomb`): wspinają się na plecy Walkera, zrzucanie naprzemiennym `Z`/`X` (2 potrząśnięcia) lub zestrzeleniem; alarm `SHAKE Z/X-BOMB!` na HUD.
+  - **Ciężarówka** (dowóz piechoty), **samolot + spadochroniarze**, **bombowiec + bomby**, **wieża strzelnicza** (`tower`).
+  - **Animowane eksplozje** (`SPR_EXP_0..2`), błysk lufy przy strzale oraz przywrócone celowanie klawiaturą (`IJKL` / strzałki).
+  - **Ładowanie odcinka `BERLINB` (2/2)** z obrazu `.atr` przez `SIOV` (`$E459`) w trakcie przejścia do Leg 2 (z bezpiecznym fallbackiem dla samodzielnego `.xex`), oraz przywracanie `BERLINA` przy restarcie.
+### Zmienione
+- Mapa pamięci przesunięta na PMG `$9800`, Ekran `$A000/$B000`, HUD `$B800`, Display List `$BC00`, co daje `$2000–$97FF` (30 KB) na kod i dane.
+- Rozszerzone testy (`tests/test_stage1_sim.py`, `tests/test_atr.py`, `tests/test_xex_memmap.py`).
+
 ## [0.1.1-stage1] — 2026-12-24
 ### Zmienione
 - Moduł dźwięku `src/pokey.pas` → `src/wsound.pas` (`unit wsound`): nazwa kolidowała z wbudowanym `lib/pokey.pas` Mad-Pascala (błąd `Identifier not found 'POKEYPLAY'` przy buildzie lokalnym).
