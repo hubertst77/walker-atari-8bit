@@ -78,11 +78,40 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
     next_sec = 5
     entries = []
 
+    engine_load = 0x2000
+    engine_run = 0x2000
     if xex_path and os.path.exists(xex_path):
         with open(xex_path, "rb") as f:
-            blobs = [("ENGINE  ", f.read())] + blobs
+            xex = f.read()
+        pos = 0
+        segs = []
+        runad = None
+        while pos < len(xex):
+            if xex[pos:pos + 2] == b"\xff\xff":
+                pos += 2
+                continue
+            start, end = struct.unpack("<HH", xex[pos:pos + 4])
+            pos += 4
+            ln = end - start + 1
+            payload = xex[pos:pos + ln]
+            pos += ln
+            if start == 0x02E0 and ln == 2:
+                runad = struct.unpack("<H", payload)[0]
+            elif start in (0x02E2,):
+                pass
+            else:
+                segs.append((start, end, payload))
+        if segs:
+            min_a = min(s for s, _, _ in segs)
+            max_e = max(e for _, e, _ in segs)
+            flat = bytearray(max_e - min_a + 1)
+            for s, _, pl in segs:
+                flat[s - min_a:s - min_a + len(pl)] = pl
+            engine_load = min_a
+            engine_run = runad if runad is not None else min_a
+            blobs = [("ENGINE  ", bytes(flat))] + blobs
 
-    for name, data in blobs:
+    for idx_e, (name, data) in enumerate(blobs):
         name8 = name.upper().encode("ascii")[:8].ljust(8, b" ")
         scount = (len(data) + sector_size - 1) // sector_size
         if next_sec + scount - 1 > total_sectors:
@@ -92,13 +121,15 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
         for i in range(scount):
             chunk = data[i * sector_size:(i + 1) * sector_size]
             write_sector(next_sec + i, chunk)
-        entries.append((name8, next_sec, scount, len(data)))
+        # For entry 0 (ENGINE), store RUNAD in bytes 12..13 for bootloader.asm
+        meta_len = engine_run if (idx_e == 0 and name8 == b"ENGINE  ") else len(data)
+        entries.append((name8, next_sec, scount, meta_len))
         next_sec += scount
 
     # Write catalog directory to sector 4
     dir_buf = bytearray(b"WLK1")
     dir_buf.append(len(entries))
-    dir_buf.extend(b"\x00\x00\x00")
+    dir_buf.extend(struct.pack("<HB", engine_load, 0))
     for name8, start_s, count_s, blen in entries:
         dir_buf.extend(struct.pack("<8sHHI", name8, start_s, count_s, blen))
     if len(dir_buf) > sector_size:

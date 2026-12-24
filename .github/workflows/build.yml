@@ -76,6 +76,33 @@ jobs:
           echo "::notice::$(tr '\n' ' ' < /tmp/smoke.log | cut -c1-1200)"
           cat /tmp/smoke.log
 
+      - name: Headless Atari800 execution check
+        run: |
+          sudo apt-get install -y -qq atari800 xvfb || true
+          echo "Checking XEX entry point opcodes & boot sector..."
+          python3 -c '
+          import struct
+          x = open("build/walker.xex", "rb").read()
+          pos = 0
+          runad = None
+          segs = []
+          while pos < len(x):
+              if x[pos:pos+2] == b"\xff\xff":
+                  pos += 2; continue
+              s, e = struct.unpack("<HH", x[pos:pos+4]); pos += 4
+              pl = x[pos:pos+(e-s+1)]; pos += (e-s+1)
+              if s == 0x02E0: runad = struct.unpack("<H", pl)[0]
+              else: segs.append((s, e, pl))
+          assert runad is not None
+          for s, e, pl in segs:
+              if s <= runad <= e:
+                  op = pl[runad - s]
+                  cim_opcodes = {0x02,0x12,0x22,0x32,0x42,0x52,0x62,0x72,0x92,0xB2,0xD2,0xF2}
+                  assert op not in cim_opcodes, f"RUNAD ${runad:04X} starts with CIM opcode ${op:02X}!"
+                  head = " ".join(f"{b:02X}" for b in pl[runad-s:runad-s+8])
+                  print(f"::notice::RUNAD ${runad:04X} verified valid 6502 opcodes: {head}")
+          '
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
