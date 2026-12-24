@@ -43,10 +43,15 @@ jobs:
       - name: Compile walker.pas -> walker.xex
         run: |
           mkdir -p build
-          if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
-            echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
-            cat /tmp/mp.log
-            exit 1
+          if ! mp src/walker.pas -o:build/walker.a65 -ipath:src:/tmp/mp/lib -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
+            # Fallback: copy generated/tables.inc next to walker.pas or use absolute include path
+            cp src/generated/tables.inc /tmp/mp/lib/tables.inc 2>/dev/null || true
+            sed -i "s|generated/tables.inc|tables.inc|g" src/walker.pas
+            if ! mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then
+              echo "::error::mp failed: $(tr '\n' ' ' < /tmp/mp.log | cut -c1-1200)"
+              cat /tmp/mp.log
+              exit 1
+            fi
           fi
           cat /tmp/mp.log
           if ! mads build/walker.a65 -x -i:/tmp/mp/base -i:/tmp/mp/lib -o:build/walker.xex > /tmp/mads.log 2>&1; then
