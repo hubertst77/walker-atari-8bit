@@ -69,7 +69,25 @@ Ponieważ mamy **4 bajty = 16 px**? Nie — w Mode E **1 bajt = 4 piksele**:
 
 ---
 
-## 4. Mapa pamięci RAM (64 KB — wariant bazowy)
+## 4. Mapa pamięci RAM (64 KB)
+
+### 4.0. FAKTYCZNA mapa w v0.1.0-stage1 (obowiązująca — zweryfikowana testem `tests/test_xex_memmap.py`)
+
+```text
+$0680 - $06FF : procedura DLI (kolory HUD)
+$2000 - $7352 : kod Mad-Pascal + dane (walker.xex, 3 segmenty, RUNAD ok. $4BEA)
+$8800 - $8FFF : PMG (celownik / pociski)
+$9000 - $9FEF : ekran Mode E, wiersze 0–101 (LMS #1)
+$A000 - $A68F : ekran Mode E, wiersze 102–143 (LMS #2 — ANTIC nie przekracza granicy 4 KB!)
+$A800 - $ABBF : HUD (tryb tekstowy, 960 B; rysowany w hudBuf i kopiowany Move)
+$AC00 - ...   : Display List
+$A000-$BFFF   : ROM BASIC WYŁĄCZONY przez PORTB ($D301) w bootloaderze i w programie
+```
+
+> [!NOTE]
+> Poniższa sekcja 4.1 to pierwotny projekt (cc65/$4000). Pozostawiona historycznie — nie odpowiada kodowi.
+
+### 4.1. Projekt pierwotny (historyczny)
 
 ```text
 $0000 - $00FF : Zero Page (wskaźniki, zmienne krytyczne gry, rejestry audio, tmp blittera)

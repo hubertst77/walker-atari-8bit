@@ -9,3 +9,7 @@ build/previews/
 *.swp
 __pycache__/
 *.pyc
+build/*.png
+build/*.log
+build/*.bin
+build/*.lst

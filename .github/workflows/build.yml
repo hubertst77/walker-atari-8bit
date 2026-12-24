@@ -46,7 +46,7 @@ jobs:
           mkdir -p build
           cp src/generated/tables.inc /tmp/mp/lib/tables.inc
           cp src/generated/stage1_assets.inc /tmp/mp/lib/stage1_assets.inc
-          cp src/pokey.pas /tmp/mp/lib/pokey.pas
+          cp src/wsound.pas /tmp/mp/lib/wsound.pas
           cp src/walker.pas /tmp/walker_build.pas
           sed -i "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_assets.inc|g" /tmp/walker_build.pas
           if ! mp /tmp/walker_build.pas -o:build/walker.a65 -ipath:/tmp/mp/lib > /tmp/mp.log 2>&1; then

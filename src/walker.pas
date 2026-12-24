@@ -20,7 +20,7 @@
 }
 program Walker;
 
-uses atari, pokey;
+uses atari, wsound;
 
 {$i generated/tables.inc}
 {$i generated/stage1_assets.inc}

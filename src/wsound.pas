@@ -3,7 +3,7 @@
   Faithful port of the 14 cues from walker_src/sound.js.
   Call PokeyTick once per VBLANK (50 Hz PAL / 60 Hz NTSC).
 }
-unit pokey;
+unit wsound;
 
 interface
 

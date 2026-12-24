@@ -1,35 +1,31 @@
 PYTHON  := python3
-MP      := mp
-MADS    := mads
-EMU     := atari800
 
-SRC     := src/walker.pas
-XEX     := build/walker.xex
-ATR     := build/walker.atr
-LAYOUT  := dsdd
+.PHONY: all build assets test smoke emu run clean
 
-.PHONY: all assets xex atr run clean
+all: build test
 
-all: assets atr
-
+# Regenerate asset includes from ../walker_src art (only needed when art changes)
 assets:
 	$(PYTHON) tools/convert_zones.py
 	$(PYTHON) tools/convert_sprites.py
 	$(PYTHON) tools/convert_bosses.py
 	$(PYTHON) tools/export_tables.py
+	$(PYTHON) tools/export_stage1_inc.py
 
-xex: $(XEX)
+# MADS + Mad-Pascal -> build/walker.xex, build/walker.atr (same as CI)
+build:
+	bash scripts/build_local.sh
 
-$(XEX): $(SRC) src/generated/tables.inc
-	@mkdir -p build
-	$(MP) $(SRC) -o:build/walker.a65
-	$(MADS) build/walker.a65 -x -i:$(MP_LIB) -o:$(XEX)
+smoke:
+	bash tests/test_smoke_ci.sh
 
-atr: assets
-	$(PYTHON) tools/make_atr.py --layout $(LAYOUT) $(if $(wildcard $(XEX)),--xex $(XEX),) --out $(ATR)
+emu:
+	bash scripts/test_emu_local.sh
 
-run: atr
-	$(EMU) -xl -pal $(ATR)
+test: smoke emu
+
+run: build
+	atari800 -xl -pal build/walker.atr
 
 clean:
-	rm -rf build/walker.a65 build/walker.xex build/walker.atr
+	rm -f build/walker.a65 build/walker.xex build/walker.atr build/bootloader.bin build/*.png build/*.log
