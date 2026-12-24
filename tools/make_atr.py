@@ -138,11 +138,12 @@ def collect_assets(assets_root: str) -> list[tuple[str, bytes]]:
 
 
 def main():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
     ap.add_argument("--layout", choices=["ssdd", "dsdd"], default="dsdd")
     ap.add_argument("--xex", default=None)
-    ap.add_argument("--assets", default="/home/antigravity/walker_atari/assets_bin")
-    ap.add_argument("--out", default="/home/antigravity/walker_atari/build/walker_data.atr")
+    ap.add_argument("--assets", default=os.path.join(root, "assets_bin"))
+    ap.add_argument("--out", default=os.path.join(root, "build", "walker_data.atr"))
     args = ap.parse_args()
     blobs = collect_assets(args.assets)
     build_atr(args.out, args.layout, args.xex, blobs)
