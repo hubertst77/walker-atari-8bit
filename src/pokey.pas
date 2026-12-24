@@ -33,53 +33,30 @@ implementation
 const
   { Hardware POKEY registers }
   AUDF1  = $D200;
-  AUDC1  = $D201;
   AUDCTL = $D208;
   SKCTL  = $D20F;
 
-type
-  TChannel = record
-    active:   Boolean;
-    prio:     Byte;
-    frames:   Byte;     { remaining frames }
-    audf:     Byte;     { current divider }
-    audfStep: ShortInt; { delta per frame (sweep) }
-    audcDist: Byte;     { upper nibble: $80=noise, $A0=pure square, $C0=gritty }
-    vol:      Byte;     { 0..15 }
-    volDecay: Byte;     { subtract every tick }
-  end;
-
-  TSfxSpec = record
-    chan:     Byte;     { 0..3 }
-    frames:   Byte;
-    audf:     Byte;
-    audfStep: ShortInt;
-    audcDist: Byte;
-    vol:      Byte;
-    volDecay: Byte;
-  end;
-
-const
-  SFX_TABLE: array[0..13] of TSfxSpec = (
-    { 0  step      } (chan: 1; frames:  8; audf: 180; audfStep:  8; audcDist: $A0; vol:  9; volDecay: 1),
-    { 1  gun       } (chan: 0; frames:  7; audf:  22; audfStep:  6; audcDist: $80; vol: 12; volDecay: 2),
-    { 2  blast     } (chan: 0; frames: 20; audf:  30; audfStep:  9; audcDist: $80; vol: 15; volDecay: 1),
-    { 3  soldier   } (chan: 2; frames: 10; audf:  90; audfStep: 10; audcDist: $A0; vol:  8; volDecay: 1),
-    { 4  ricochet  } (chan: 2; frames:  5; audf:  18; audfStep:  7; audcDist: $80; vol:  7; volDecay: 2),
-    { 5  hit       } (chan: 1; frames: 10; audf: 150; audfStep:  9; audcDist: $C0; vol: 12; volDecay: 1),
-    { 6  overheat  } (chan: 1; frames: 14; audf:  80; audfStep:  4; audcDist: $A0; vol: 10; volDecay: 1),
-    { 7  charge    } (chan: 1; frames: 10; audf: 110; audfStep: -6; audcDist: $A0; vol:  9; volDecay: 1),
-    { 8  grenade   } (chan: 2; frames:  5; audf: 120; audfStep: -8; audcDist: $A0; vol:  7; volDecay: 1),
-    { 9  rifle     } (chan: 2; frames:  4; audf:  28; audfStep:  8; audcDist: $80; vol:  8; volDecay: 2),
-    { 10 cannon    } (chan: 2; frames: 12; audf:  60; audfStep:  8; audcDist: $80; vol: 11; volDecay: 1),
-    { 11 truck     } (chan: 3; frames: 24; audf: 220; audfStep:  0; audcDist: $C0; vol:  4; volDecay: 0),
-    { 12 heli      } (chan: 3; frames: 20; audf: 160; audfStep:  0; audcDist: $80; vol:  4; volDecay: 0),
-    { 13 train     } (chan: 3; frames: 32; audf: 240; audfStep:  0; audcDist: $C0; vol:  5; volDecay: 0)
-  );
+  { Flat parallel arrays for fast 6502 indexed access & Mad-Pascal compatibility }
+  { Indices: 0=step, 1=gun, 2=blast, 3=soldier, 4=ricochet, 5=hit, 6=overheat,
+             7=charge, 8=grenade, 9=rifle, 10=cannon, 11=truck, 12=heli, 13=train }
+  SFX_CHAN:   array[0..13] of Byte     = (  1,   0,   0,   2,   2,   1,   1,   1,   2,   2,   2,   3,   3,   3);
+  SFX_FRAMES: array[0..13] of Byte     = (  8,   7,  20,  10,   5,  10,  14,  10,   5,   4,  12,  24,  20,  32);
+  SFX_AUDF:   array[0..13] of Byte     = (180,  22,  30,  90,  18, 150,  80, 110, 120,  28,  60, 220, 160, 240);
+  SFX_STEP_D: array[0..13] of ShortInt = (  8,   6,   9,  10,   7,   9,   4,  -6,  -8,   8,   8,   0,   0,   0);
+  SFX_DIST:   array[0..13] of Byte     = ($A0, $80, $80, $A0, $80, $C0, $A0, $A0, $A0, $80, $80, $C0, $80, $C0);
+  SFX_VOL:    array[0..13] of Byte     = (  9,  12,  15,   8,   7,  12,  10,   9,   7,   8,  11,   4,   4,   5);
+  SFX_DECAY:  array[0..13] of Byte     = (  1,   2,   1,   1,   2,   1,   1,   1,   1,   2,   1,   0,   0,   0);
 
 var
-  ch: array[0..3] of TChannel;
-  muted: Boolean;
+  chActive:   array[0..3] of Boolean;
+  chPrio:     array[0..3] of Byte;
+  chFrames:   array[0..3] of Byte;
+  chAudf:     array[0..3] of Byte;
+  chAudfStep: array[0..3] of ShortInt;
+  chAudcDist: array[0..3] of Byte;
+  chVol:      array[0..3] of Byte;
+  chVolDecay: array[0..3] of Byte;
+  muted:      Boolean;
 
 procedure SetHW(i, f, c: Byte);
 var
@@ -100,9 +77,9 @@ begin
   muted := False;
   for i := 0 to 3 do
   begin
-    ch[i].active := False;
-    ch[i].prio := 0;
-    ch[i].frames := 0;
+    chActive[i] := False;
+    chPrio[i] := 0;
+    chFrames[i] := 0;
     SetHW(i, 0, 0);
   end;
 end;
@@ -122,16 +99,16 @@ var
   c: Byte;
 begin
   if cueId > 13 then Exit;
-  c := SFX_TABLE[cueId].chan;
-  if ch[c].active and (ch[c].prio > prio) then Exit;
-  ch[c].active   := True;
-  ch[c].prio     := prio;
-  ch[c].frames   := SFX_TABLE[cueId].frames;
-  ch[c].audf     := SFX_TABLE[cueId].audf;
-  ch[c].audfStep := SFX_TABLE[cueId].audfStep;
-  ch[c].audcDist := SFX_TABLE[cueId].audcDist;
-  ch[c].vol      := SFX_TABLE[cueId].vol;
-  ch[c].volDecay := SFX_TABLE[cueId].volDecay;
+  c := SFX_CHAN[cueId];
+  if chActive[c] and (chPrio[c] > prio) then Exit;
+  chActive[c]   := True;
+  chPrio[c]     := prio;
+  chFrames[c]   := SFX_FRAMES[cueId];
+  chAudf[c]     := SFX_AUDF[cueId];
+  chAudfStep[c] := SFX_STEP_D[cueId];
+  chAudcDist[c] := SFX_DIST[cueId];
+  chVol[c]      := SFX_VOL[cueId];
+  chVolDecay[c] := SFX_DECAY[cueId];
 end;
 
 procedure PokeyTick;
@@ -142,17 +119,17 @@ begin
   if muted then Exit;
   for i := 0 to 3 do
   begin
-    if not ch[i].active then Continue;
-    SetHW(i, ch[i].audf, ch[i].audcDist or (ch[i].vol and $0F));
-    ch[i].audf := Byte(ShortInt(ch[i].audf) + ch[i].audfStep);
-    v := ShortInt(ch[i].vol) - ShortInt(ch[i].volDecay);
+    if not chActive[i] then Continue;
+    SetHW(i, chAudf[i], chAudcDist[i] or (chVol[i] and $0F));
+    chAudf[i] := Byte(ShortInt(chAudf[i]) + chAudfStep[i]);
+    v := ShortInt(chVol[i]) - ShortInt(chVolDecay[i]);
     if v < 0 then v := 0;
-    ch[i].vol := Byte(v);
-    Dec(ch[i].frames);
-    if (ch[i].frames = 0) or (ch[i].vol = 0) then
+    chVol[i] := Byte(v);
+    Dec(chFrames[i]);
+    if (chFrames[i] = 0) or (chVol[i] = 0) then
     begin
-      ch[i].active := False;
-      ch[i].prio := 0;
+      chActive[i] := False;
+      chPrio[i] := 0;
       SetHW(i, 0, 0);
     end;
   end;
