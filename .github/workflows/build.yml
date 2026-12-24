@@ -42,13 +42,20 @@ jobs:
 
       - name: Compile walker.pas -> walker.xex
         run: |
-          mp src/walker.pas -o:build/walker.a65
-          mads build/walker.a65 -x -i:"$MP_LIB" -o:build/walker.xex
+          echo "=== MP layout ==="
+          ls -la /tmp/mp
+          mp src/walker.pas -o:build/walker.a65 -ipath:/tmp/mp/lib
+          mads build/walker.a65 -x -i:/tmp/mp/base -i:/tmp/mp/lib -o:build/walker.xex
+          ls -lh build/walker.xex
 
       - name: Build DS/DD ATR image
         run: |
           python3 tools/make_atr.py --layout dsdd --xex build/walker.xex --out build/walker.atr
           ls -lh build/walker.xex build/walker.atr
+
+      - name: Run automated smoke tests
+        run: |
+          bash tests/test_smoke_ci.sh
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

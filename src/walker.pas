@@ -117,12 +117,12 @@ begin
   frame := 0;
   quitFlag := False;
   repeat
-    { Wait for VBLANK }
-    asm
+    { Wait for VBLANK (RTCLOK2 increments every frame) }
+    asm {
       lda 20
-    @w: cmp 20
+@w:   cmp 20
       beq @w
-    end;
+    };
     Inc(frame);
 
     { Move crosshair with Joystick 0 }
