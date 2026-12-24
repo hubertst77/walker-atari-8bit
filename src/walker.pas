@@ -10,13 +10,17 @@
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
-    $0680 - $069F : DLI routine (switches palette to copper/cream HUD)
+    $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
+    $0700 - $07FF : SIOV WLK1 catalog buffer
+    $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
+    $1000 - $1E87 : Playfield Buffer 1 rows 51..143 (93 * 40 = 3720 B)
     $2000 - $97FF : Program code + embedded Stage 1 2bpp assets
     $9800 - $9FFF : PMG Base (2 KB aligned, single-line PMG)
-    $A000 - $AFEF : Playfield rows 0..101   (102 * 40 = 4080 B, before $B000!)
-    $B000 - $B68F : Playfield rows 102..143 ( 42 * 40 = 1680 B, at $B000 4KB boundary!)
+    $A000 - $AFEF : Playfield Buffer 0 rows 0..101  (102 * 40 = 4080 B)
+    $B000 - $B68F : Playfield Buffer 0 rows 102..143 (42 * 40 = 1680 B)
     $B800 - $BBBF : HUD ANTIC Mode E        ( 24 * 40 =  960 B)
-    $BC00 - $BCB0 : Display List
+    $BC00 - $BCFF : Display List 0 (Buffer 0)
+    $BD00 - $BDFF : Display List 1 (Buffer 1)
 }
 program Walker;
 
@@ -27,11 +31,14 @@ uses atari, wsound;
 
 const
   DLI_ADDR    = $0680;
+  BUF1_P1     = $0800;   { Buffer 1 rows 0..50:   2040 B ($0800..$0FF7) }
+  BUF1_P2     = $1000;   { Buffer 1 rows 51..143: 3720 B ($1000..$1E87) }
   PMG_BASE    = $9800;
-  SCREEN_ADDR = $A000;   { rows 0..101: 4080 B ($A000..$AFEF) }
-  SCREEN_P2   = $B000;   { rows 102..143: 1680 B ($B000..$B68F) }
+  SCREEN_ADDR = $A000;   { Buffer 0 rows 0..101: 4080 B ($A000..$AFEF) }
+  SCREEN_P2   = $B000;   { Buffer 0 rows 102..143: 1680 B ($B000..$B68F) }
   HUD_ADDR    = $B800;   { 24 * 40 = 960 B ($B800..$BBBF) }
   DL_ADDR     = $BC00;
+  DL1_ADDR    = $BD00;
 
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -107,8 +114,9 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   dlPtr: PByte;
-  ROW_ADDR: array[0..143] of Word;
-  hudBuf: array[0..959] of Byte;
+  ROW_ADDR: array[0..287] of Word;
+  curBuf: Byte;
+  bufOff: Word;
 
   { Game state }
   gameState:   Byte;
@@ -216,23 +224,29 @@ begin
   DlEmit(Hi(w));
 end;
 
-procedure BuildDisplayList;
+procedure BuildOneDL(dlAddr, p1Addr, p2Addr: Word; splitRow: Byte);
 var
   i: Byte;
 begin
-  dlPtr := Pointer(DL_ADDR);
+  dlPtr := Pointer(dlAddr);
   DlEmit($70); DlEmit($70); DlEmit($70);   { 24 blank top lines }
-  DlEmit($4E); DlEmitWord(SCREEN_ADDR);    { rows 0..101 (4080 B: $9000..$9FEF) }
-  for i := 1 to 101 do
+  DlEmit($4E); DlEmitWord(p1Addr);         { rows 0..splitRow-1 }
+  for i := 1 to splitRow - 1 do
     DlEmit($0E);
-  DlEmit($4E); DlEmitWord(SCREEN_P2);      { rows 102..143 (1680 B: $A000..$A68F) }
-  for i := 103 to 143 do
+  DlEmit($4E); DlEmitWord(p2Addr);         { rows splitRow..143 }
+  for i := splitRow + 1 to 143 do
     DlEmit($0E);
   DlEmit($90);                             { 2 blank separator lines + DLI }
   DlEmit($4E); DlEmitWord(HUD_ADDR);       { HUD 24 lines Mode E }
   for i := 1 to 23 do
     DlEmit($0E);
-  DlEmit($41); DlEmitWord(DL_ADDR);
+  DlEmit($41); DlEmitWord(dlAddr);
+end;
+
+procedure BuildDisplayList;
+begin
+  BuildOneDL(DL_ADDR, SCREEN_ADDR, SCREEN_P2, 102);
+  BuildOneDL(DL1_ADDR, BUF1_P1, BUF1_P2, 51);
 end;
 
 procedure InstallDLI;
@@ -258,12 +272,18 @@ begin
     ROW_ADDR[y] := SCREEN_ADDR + Word(y) * SCR_WB;
   for y := 102 to 143 do
     ROW_ADDR[y] := SCREEN_P2 + Word(y - 102) * SCR_WB;
+  for y := 0 to 50 do
+    ROW_ADDR[144 + y] := BUF1_P1 + Word(y) * SCR_WB;
+  for y := 51 to 143 do
+    ROW_ADDR[144 + y] := BUF1_P2 + Word(y - 51) * SCR_WB;
 end;
 
 procedure ClearVideoRAM;
 begin
   FillChar(Pointer(SCREEN_ADDR), 102 * 40, 0);
   FillChar(Pointer(SCREEN_P2), 42 * 40, 0);
+  FillChar(Pointer(BUF1_P1), 51 * 40, 0);
+  FillChar(Pointer(BUF1_P2), 93 * 40, 0);
   FillChar(Pointer(HUD_ADDR), 24 * 40, 0);
 end;
 
@@ -312,14 +332,15 @@ var
   rowOff: Word;
   p: PByte;
 begin
-  FillChar(Pointer(SCREEN_ADDR), BG_TOP_Y * SCR_WB, $00);
+  for y := 0 to BG_TOP_Y - 1 do
+    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $00);
 
   rowOff := 0;
   if scrollX <= (BG_STRIDE - SCR_WB) then
   begin
     for y := 0 to BG_H - 1 do
     begin
-      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y]), SCR_WB);
+      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y]), SCR_WB);
       Inc(rowOff, BG_STRIDE);
     end;
   end
@@ -328,22 +349,22 @@ begin
     len1 := BG_STRIDE - scrollX;
     for y := 0 to BG_H - 1 do
     begin
-      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y]), len1);
-      Move(@BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[BG_TOP_Y + y] + len1), SCR_WB - len1);
+      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y]), len1);
+      Move(@BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[bufOff + BG_TOP_Y + y] + len1), SCR_WB - len1);
       Inc(rowOff, BG_STRIDE);
     end;
   end;
 
   for y := BG_TOP_Y + BG_H to GY - 1 do
-    FillChar(Pointer(ROW_ADDR[y]), SCR_WB, $00);
+    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $00);
 
-  FillChar(Pointer(ROW_ADDR[GY]), SCR_WB, $AA);
+  FillChar(Pointer(ROW_ADDR[bufOff + GY]), SCR_WB, $AA);
 
   for y := GY + 1 to SCR_H - 1 do
-    FillChar(Pointer(ROW_ADDR[y]), SCR_WB, $55);
+    FillChar(Pointer(ROW_ADDR[bufOff + y]), SCR_WB, $55);
 
   dashOff := (4 - (scrollX and 3)) and 3;
-  p := Pointer(ROW_ADDR[GY + 6] + dashOff);
+  p := Pointer(ROW_ADDR[bufOff + GY + 6] + dashOff);
   for y := 0 to 9 do
   begin
     p^ := $AA;
@@ -362,7 +383,7 @@ begin
     yy := SmallInt(topY) + SmallInt(r);
     if (yy >= 0) and (yy < SCR_H) then
     begin
-      dst := Pointer(ROW_ADDR[Byte(yy)] + xByte);
+      dst := Pointer(ROW_ADDR[bufOff + Byte(yy)] + xByte);
       for c := 0 to wb - 1 do
       begin
         if (xByte + c) < SCR_WB then
@@ -386,7 +407,7 @@ var
   sh, msk: Byte;
 begin
   if (x >= SCR_W) or (y >= SCR_H) then Exit;
-  p := Pointer(ROW_ADDR[y] + (x shr 2));
+  p := Pointer(ROW_ADDR[bufOff + y] + (x shr 2));
   sh := (3 - (x and 3)) shl 1;
   msk := not (3 shl sh);
   p^ := (p^ and msk) or ((col and 3) shl sh);
@@ -428,7 +449,7 @@ begin
   begin
     if (sy - 6 + r) < SCR_H then
     begin
-      p := Pointer(ROW_ADDR[sy - 6 + r] + (sx shr 2));
+      p := Pointer(ROW_ADDR[bufOff + sy - 6 + r] + (sx shr 2));
       for c := 0 to 1 do
       begin
         if ((sx shr 2) + c) < SCR_WB then p^ := $00;
@@ -634,14 +655,14 @@ end;
 
 procedure HudPixel(x, y, col: Byte);
 var
-  off: Word;
+  p: PByte;
   sh, msk: Byte;
 begin
   if (x >= SCR_W) or (y >= 24) then Exit;
-  off := Word(y) * SCR_WB + (x shr 2);
+  p := Pointer(HUD_ADDR + Word(y) * SCR_WB + (x shr 2));
   sh := (3 - (x and 3)) shl 1;
   msk := not (3 shl sh);
-  hudBuf[off] := (hudBuf[off] and msk) or ((col and 3) shl sh);
+  p^ := (p^ and msk) or ((col and 3) shl sh);
 end;
 
 procedure HudChar(ch: Char; x, y, col: Byte);
@@ -719,9 +740,9 @@ end;
 
 procedure DrawHud;
 begin
-  FillChar(@hudBuf[0], 40, $AA);
-  FillChar(@hudBuf[40], 880, $55);
-  FillChar(@hudBuf[920], 40, $00);
+  FillChar(Pointer(HUD_ADDR), 40, $AA);
+  FillChar(Pointer(HUD_ADDR + 40), 880, $55);
+  FillChar(Pointer(HUD_ADDR + 920), 40, $00);
 
   HudText('BERLIN', 3, 3, 3);
   HudChar(Chr(49 + zoneLeg), 31, 3, 3);
@@ -754,11 +775,10 @@ begin
   else if overheated <> 0 then
     HudText('OVERHEATED', 3, 17, 3)
   else
-    HudText('Z/X MOVE FIRE', 3, 17, 2);
+    HudText('Z/X MOVE FIRE', 3, 17, 3);
 
   HudText('PTS ', 102, 17, 3);
   HudScore6(score, 118, 17, 3);
-  Move(@hudBuf[0], Pointer(HUD_ADDR), 960);
   hudDirty := 0;
 end;
 
@@ -1856,17 +1876,21 @@ begin
   PokeyInit;
   ResetGame;
 
+  curBuf := 0;
+  bufOff := 0;
   DrawBackground;
   DrawEntities;
   DrawHud;
   UpdateCrosshairPMG;
 
+  sdlstl := DL_ADDR;
   Pause;
   sdmctl := $3E;
 
+  curBuf := 1;
+  bufOff := 144;
   frameCnt := 0;
   repeat
-    Pause;
     Inc(frameCnt);
     PokeyTick;
     UpdateInput;
@@ -1874,8 +1898,20 @@ begin
 
     DrawBackground;
     DrawEntities;
+    if curBuf = 0 then sdlstl := DL_ADDR else sdlstl := DL1_ADDR;
+    Pause;
+    UpdateCrosshairPMG;
     if hudDirty <> 0 then
       DrawHud;
-    UpdateCrosshairPMG;
+    if curBuf = 0 then
+    begin
+      curBuf := 1;
+      bufOff := 144;
+    end
+    else
+    begin
+      curBuf := 0;
+      bufOff := 0;
+    end;
   until False;
 end.

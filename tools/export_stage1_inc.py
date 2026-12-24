@@ -27,26 +27,27 @@ def lum(rgb):
 
 
 def pack_opaque_2bpp(im: Image.Image, tw: int, th: int) -> bytes:
-    """Convert RGB image to 4-color ramp 2bpp (4 pixels/byte, MSB first)."""
+    """Convert RGB image to clean 3-shade background 2bpp (colors 0, 1, 2),
+    reserving color 3 for foreground sprites, bullets, and Walker highlights.
+    """
     assert tw % 4 == 0
-    rgb = im.convert("RGB").resize((tw, th), Image.NEAREST)
-    uniq = sorted({p for p in rgb.getdata()}, key=lum)
-    if len(uniq) > 4:
-        rgb = rgb.quantize(colors=4, method=Image.MEDIANCUT).convert("RGB")
-        uniq = sorted({p for p in rgb.getdata()}, key=lum)
-    cmap = {c: i for i, c in enumerate(uniq)}
+    rgb = im.convert("RGB").resize((tw, th), Image.BILINEAR)
     bpr = tw // 4
     pixels = list(rgb.getdata())
+    lums = [lum(p) for p in pixels]
+    lo = min(lums)
+    hi = max(lums)
+    span = max(1.0, hi - lo)
     out = bytearray(bpr * th)
     for y in range(th):
         for bx in range(bpr):
             i = y * tw + bx * 4
-            out[y * bpr + bx] = (
-                (cmap[pixels[i]] << 6)
-                | (cmap[pixels[i + 1]] << 4)
-                | (cmap[pixels[i + 2]] << 2)
-                | cmap[pixels[i + 3]]
-            )
+            b = 0
+            for k in range(4):
+                v = (lums[i + k] - lo) / span
+                c = 0 if v < 0.28 else (1 if v < 0.62 else 2)
+                b |= (c << ((3 - k) * 2))
+            out[y * bpr + bx] = b
     return bytes(out)
 
 

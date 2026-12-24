@@ -8,10 +8,11 @@ import struct
 import sys
 
 RESERVED = [
+    ("BUF1",   0x0800, 0x1E87),
     ("PMG",    0x9800, 0x9FFF),
     ("SCREEN", 0xA000, 0xB68F),
     ("HUD",    0xB800, 0xBBBF),
-    ("DL",     0xBC00, 0xBCFF),
+    ("DL",     0xBC00, 0xBDFF),
 ]
 
 
@@ -55,7 +56,12 @@ def main():
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"
-    print("[PASS] xex memmap: zero overlap with PMG/SCREEN/HUD/DL, valid RUNAD!")
+    # Mad-Pascal places uninitialized DATAORIGIN BSS (~900 B) right after the main code segment
+    main_end = max(e for s, e, _ in segs if s >= 0x2000)
+    assert main_end + 0x0360 < 0x9800, (
+        f"BSS HEADROOM TOO TIGHT: main_end=${main_end:04X} + $0360 >= PMG $9800!"
+    )
+    print("[PASS] xex memmap: zero overlap with BUF1/PMG/SCREEN/HUD/DL, valid RUNAD, BSS < $9800!")
 
 
 if __name__ == "__main__":

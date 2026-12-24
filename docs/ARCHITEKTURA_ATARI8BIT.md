@@ -76,12 +76,14 @@ Ponieważ mamy **4 bajty = 16 px**? Nie — w Mode E **1 bajt = 4 piksele**:
 ```text
 $0680 - $06FF : procedura DLI (kolory HUD)
 $0700 - $07FF : bufor katalogu SIOV (WLK1)
+$0800 - $0FF7 : ekran Buffer 1, wiersze 0–50 (LMS #1)
+$1000 - $1E87 : ekran Buffer 1, wiersze 51–143 (LMS #2 — podwójne buforowanie bez migotania!)
 $2000 - $97FF : kod Mad-Pascal + dane (walker.xex, ok. 29 KB)
 $9800 - $9FFF : PMG (celownik / pociski)
-$A000 - $AFEF : ekran Mode E, wiersze 0–101 (LMS #1)
-$B000 - $B68F : ekran Mode E, wiersze 102–143 (LMS #2 — ANTIC nie przekracza granicy 4 KB!)
+$A000 - $AFEF : ekran Buffer 0, wiersze 0–101 (LMS #1)
+$B000 - $B68F : ekran Buffer 0, wiersze 102–143 (LMS #2 — ANTIC nie przekracza granicy 4 KB!)
 $B800 - $BBBF : HUD (tryb tekstowy Mode E, 960 B; rysowany w hudBuf i kopiowany Move)
-$BC00 - $BCFF : Display List
+$BC00 - $BDFF : Display List 0 ($BC00) + Display List 1 ($BD00)
 $A000-$BFFF   : ROM BASIC WYŁĄCZONY przez PORTB ($D301) w bootloaderze i w programie
 ```
 
