@@ -810,21 +810,21 @@ begin
   for i := 0 to MAX_SOL - 1 do
     if sols[i].active then
     begin
-      if sols[i].x < wx - 24 then Inc(sols[i].x);
+      if sols[i].x < wx - 24 then sols[i].x := sols[i].x + 1;
       if sols[i].cd = 0 then
       begin
         SpawnEnemyShot(sols[i].x + 4, GY - 6);
         sols[i].cd := 75;
       end
       else
-        Dec(sols[i].cd);
+        sols[i].cd := sols[i].cd - 1;
     end;
 
   { Tank AI }
   for i := 0 to MAX_TANK - 1 do
     if tanks[i].active then
     begin
-      if tanks[i].x < 56 then Inc(tanks[i].x);
+      if tanks[i].x < 56 then tanks[i].x := tanks[i].x + 1;
       if tanks[i].cd = 0 then
       begin
         SpawnEnemyShot(tanks[i].x + 12, GY - 9);
@@ -832,7 +832,7 @@ begin
         tanks[i].cd := 90;
       end
       else
-        Dec(tanks[i].cd);
+        tanks[i].cd := tanks[i].cd - 1;
     end;
 
   { Train boss AI }
@@ -852,7 +852,7 @@ begin
           trainCars[i].cd := 85;
         end
         else
-          Dec(trainCars[i].cd);
+          trainCars[i].cd := trainCars[i].cd - 1;
       end;
     end;
     if deadCars = MAX_CAR then
@@ -876,7 +876,7 @@ begin
       begin
         pshots[i].px := Byte(nx);
         pshots[i].py := Byte(ny);
-        Dec(pshots[i].life);
+        pshots[i].life := pshots[i].life - 1;
         if pshots[i].life = 0 then pshots[i].active := False;
 
         { Hit infantry }
@@ -897,7 +897,7 @@ begin
                and (Abs(ShortInt(pshots[i].py) - ShortInt(GY - 6)) < 10) then
             begin
               pshots[i].active := False;
-              Dec(tanks[j].hp);
+              tanks[j].hp := tanks[j].hp - 1;
               if tanks[j].hp = 0 then
               begin
                 tanks[j].active := False;
@@ -944,7 +944,7 @@ begin
                and (pshots[i].py >= GY - CAR_H - 4) then
             begin
               pshots[i].active := False;
-              Dec(trainCars[j].hp);
+              trainCars[j].hp := trainCars[j].hp - 1;
               if trainCars[j].hp = 0 then
               begin
                 Inc(score, 250);
@@ -968,7 +968,7 @@ begin
       begin
         eshots[i].px := Byte(nx);
         eshots[i].py := Byte(ny);
-        Dec(eshots[i].life);
+        eshots[i].life := eshots[i].life - 1;
         if eshots[i].life = 0 then eshots[i].active := False;
         if (eshots[i].px >= wx) and (eshots[i].px < wx + 20) and (eshots[i].py >= GY - WALKER_H) then
         begin
