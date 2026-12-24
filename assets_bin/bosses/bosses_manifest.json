@@ -1,0 +1,50 @@
+[
+  {
+    "name": "siege_dozer_intact",
+    "w_px": 33,
+    "w_bytes": 9,
+    "h": 29,
+    "data_bytes": 261,
+    "total_bytes": 522
+  },
+  {
+    "name": "siege_dozer_damaged",
+    "w_px": 32,
+    "w_bytes": 8,
+    "h": 32,
+    "data_bytes": 256,
+    "total_bytes": 512
+  },
+  {
+    "name": "rocket_carrier_intact",
+    "w_px": 31,
+    "w_bytes": 8,
+    "h": 36,
+    "data_bytes": 288,
+    "total_bytes": 576
+  },
+  {
+    "name": "rocket_carrier_damaged",
+    "w_px": 32,
+    "w_bytes": 8,
+    "h": 36,
+    "data_bytes": 288,
+    "total_bytes": 576
+  },
+  {
+    "name": "assault_ship_intact",
+    "w_px": 40,
+    "w_bytes": 10,
+    "h": 47,
+    "data_bytes": 470,
+    "total_bytes": 940
+  },
+  {
+    "name": "assault_ship_damaged",
+    "w_px": 42,
+    "w_bytes": 11,
+    "h": 50,
+    "data_bytes": 550,
+    "total_bytes": 1100
+  }
+]

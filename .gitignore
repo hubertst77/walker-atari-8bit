@@ -1,0 +1,11 @@
+# Build outputs & previews
+build/*.a65
+build/*.xex
+build/*.atr
+build/previews/
+
+# OS files
+.DS_Store
+*.swp
+__pycache__/
+*.pyc

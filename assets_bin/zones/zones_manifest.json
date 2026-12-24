@@ -1,0 +1,146 @@
+[
+  {
+    "name": "berlin_a",
+    "src": "berlin-route-mono.png",
+    "width_px": 1012,
+    "width_bytes": 253,
+    "height": 144,
+    "palette": [
+      "#000000",
+      "#444444",
+      "#888888",
+      "#cccccc"
+    ],
+    "raw_bytes": 36432,
+    "rle_bytes": 34780,
+    "unique_8x8_tiles": 2232,
+    "tile_plus_map_bytes": 37998,
+    "tile_plus_map_rle_bytes": 35969
+  },
+  {
+    "name": "berlin_b",
+    "src": "berlin-route2-mono.png",
+    "width_px": 840,
+    "width_bytes": 210,
+    "height": 144,
+    "palette": [
+      "#000000",
+      "#444444",
+      "#888888",
+      "#cccccc"
+    ],
+    "raw_bytes": 30240,
+    "rle_bytes": 28805,
+    "unique_8x8_tiles": 1837,
+    "tile_plus_map_bytes": 31282,
+    "tile_plus_map_rle_bytes": 29792
+  },
+  {
+    "name": "la_a",
+    "src": "zones/la-a.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#0c060d",
+      "#45254a",
+      "#8a4a95",
+      "#d070e0"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 31611,
+    "unique_8x8_tiles": 2194,
+    "tile_plus_map_bytes": 37354,
+    "tile_plus_map_rle_bytes": 33023
+  },
+  {
+    "name": "la_b",
+    "src": "zones/la-b.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#0c060d",
+      "#45254a",
+      "#8a4a95",
+      "#d070e0"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 32187,
+    "unique_8x8_tiles": 2226,
+    "tile_plus_map_bytes": 37866,
+    "tile_plus_map_rle_bytes": 33758
+  },
+  {
+    "name": "me_a",
+    "src": "zones/me-a.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#0d0903",
+      "#4d3515",
+      "#9a6a2a",
+      "#e8a040"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 33530,
+    "unique_8x8_tiles": 2245,
+    "tile_plus_map_bytes": 38170,
+    "tile_plus_map_rle_bytes": 35252
+  },
+  {
+    "name": "me_b",
+    "src": "zones/me-b.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#0d0903",
+      "#4d3515",
+      "#9a6a2a",
+      "#e8a040"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 33611,
+    "unique_8x8_tiles": 2241,
+    "tile_plus_map_bytes": 38106,
+    "tile_plus_map_rle_bytes": 35305
+  },
+  {
+    "name": "war_a",
+    "src": "zones/war-a.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#040c0b",
+      "#18453d",
+      "#308a7a",
+      "#48d0b8"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 30829,
+    "unique_8x8_tiles": 2182,
+    "tile_plus_map_bytes": 37162,
+    "tile_plus_map_rle_bytes": 32016
+  },
+  {
+    "name": "war_b",
+    "src": "zones/war-b.png",
+    "width_px": 1000,
+    "width_bytes": 250,
+    "height": 144,
+    "palette": [
+      "#040c0b",
+      "#18453d",
+      "#308a7a",
+      "#48d0b8"
+    ],
+    "raw_bytes": 36000,
+    "rle_bytes": 30884,
+    "unique_8x8_tiles": 2186,
+    "tile_plus_map_bytes": 37226,
+    "tile_plus_map_rle_bytes": 31690
+  }
+]

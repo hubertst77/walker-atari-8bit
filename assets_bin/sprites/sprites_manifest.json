@@ -1,0 +1,924 @@
+{
+  "sprites": [
+    {
+      "name": "walker_idle",
+      "src": "walker-v3/idle.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_0",
+      "src": "walker-v3/walk/00.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_1",
+      "src": "walker-v3/walk/01.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_2",
+      "src": "walker-v3/walk/02.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_3",
+      "src": "walker-v3/walk/03.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_4",
+      "src": "walker-v3/walk/04.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_5",
+      "src": "walker-v3/walk/05.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_6",
+      "src": "walker-v3/walk/06.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_walk_7",
+      "src": "walker-v3/walk/07.png",
+      "w_px": 28,
+      "w_bytes": 7,
+      "h": 53,
+      "data_bytes": 371,
+      "total_bytes": 742
+    },
+    {
+      "name": "walker_head_0",
+      "src": "walker-v3/head-0.png",
+      "w_px": 32,
+      "w_bytes": 8,
+      "h": 38,
+      "data_bytes": 304,
+      "total_bytes": 608
+    },
+    {
+      "name": "walker_head_1",
+      "src": "walker-v3/head-1.png",
+      "w_px": 32,
+      "w_bytes": 8,
+      "h": 38,
+      "data_bytes": 304,
+      "total_bytes": 608
+    },
+    {
+      "name": "walker_head_2",
+      "src": "walker-v3/head-2.png",
+      "w_px": 32,
+      "w_bytes": 8,
+      "h": 38,
+      "data_bytes": 304,
+      "total_bytes": 608
+    },
+    {
+      "name": "walker_head_3",
+      "src": "walker-v3/head-3.png",
+      "w_px": 32,
+      "w_bytes": 8,
+      "h": 38,
+      "data_bytes": 304,
+      "total_bytes": 608
+    },
+    {
+      "name": "walker_head_4",
+      "src": "walker-v3/head-4.png",
+      "w_px": 32,
+      "w_bytes": 8,
+      "h": 38,
+      "data_bytes": 304,
+      "total_bytes": 608
+    },
+    {
+      "name": "infantry_0",
+      "src": "enemies/infantry/00.png",
+      "w_px": 6,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "infantry_1",
+      "src": "enemies/infantry/01.png",
+      "w_px": 6,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "infantry_2",
+      "src": "enemies/infantry/02.png",
+      "w_px": 6,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "infantry_3",
+      "src": "enemies/infantry/03.png",
+      "w_px": 6,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "infantry_4",
+      "src": "enemies/infantry/04.png",
+      "w_px": 6,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "death_kneel",
+      "src": "enemies/death/kneel.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "death_fall",
+      "src": "enemies/death/fall.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "death_down",
+      "src": "enemies/death/down.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 10,
+      "data_bytes": 20,
+      "total_bytes": 40
+    },
+    {
+      "name": "corpse_0",
+      "src": "enemies/corpses/00.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "corpse_1",
+      "src": "enemies/corpses/01.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "corpse_2",
+      "src": "enemies/corpses/02.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "paratrooper_0",
+      "src": "enemies/paratrooper/00.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 16,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "name": "paratrooper_1",
+      "src": "enemies/paratrooper/01.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 16,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "name": "paratrooper_2",
+      "src": "enemies/paratrooper/02.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 16,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "name": "paratrooper_3",
+      "src": "enemies/paratrooper/03.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 16,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "name": "tank",
+      "src": "enemies/tank/00.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 13,
+      "data_bytes": 52,
+      "total_bytes": 104
+    },
+    {
+      "name": "tank_wreck",
+      "src": "enemies/tank-wreck.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 13,
+      "data_bytes": 52,
+      "total_bytes": 104
+    },
+    {
+      "name": "truck",
+      "src": "enemies/truck/00.png",
+      "w_px": 12,
+      "w_bytes": 3,
+      "h": 13,
+      "data_bytes": 39,
+      "total_bytes": 78
+    },
+    {
+      "name": "truck_wreck",
+      "src": "enemies/truck-wreck.png",
+      "w_px": 12,
+      "w_bytes": 3,
+      "h": 8,
+      "data_bytes": 24,
+      "total_bytes": 48
+    },
+    {
+      "name": "tower",
+      "src": "enemies/tower-v2.png",
+      "w_px": 14,
+      "w_bytes": 4,
+      "h": 38,
+      "data_bytes": 152,
+      "total_bytes": 304
+    },
+    {
+      "name": "tower_wreck",
+      "src": "enemies/tower-v2-wreck.png",
+      "w_px": 14,
+      "w_bytes": 4,
+      "h": 38,
+      "data_bytes": 152,
+      "total_bytes": 304
+    },
+    {
+      "name": "mine_0",
+      "src": "enemies/mine-0.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 5,
+      "data_bytes": 10,
+      "total_bytes": 20
+    },
+    {
+      "name": "mine_1",
+      "src": "enemies/mine-1.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 5,
+      "data_bytes": 10,
+      "total_bytes": 20
+    },
+    {
+      "name": "supply",
+      "src": "enemies/supply.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 20,
+      "data_bytes": 40,
+      "total_bytes": 80
+    },
+    {
+      "name": "bomb",
+      "src": "enemies/bomb.png",
+      "w_px": 4,
+      "w_bytes": 1,
+      "h": 8,
+      "data_bytes": 8,
+      "total_bytes": 16
+    },
+    {
+      "name": "heli_0",
+      "src": "enemies/helicopter-v2/00.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 16,
+      "data_bytes": 64,
+      "total_bytes": 128
+    },
+    {
+      "name": "heli_1",
+      "src": "enemies/helicopter-v2/01.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 16,
+      "data_bytes": 64,
+      "total_bytes": 128
+    },
+    {
+      "name": "heli_2",
+      "src": "enemies/helicopter-v2/02.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 16,
+      "data_bytes": 64,
+      "total_bytes": 128
+    },
+    {
+      "name": "heli_3",
+      "src": "enemies/helicopter-v2/03.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 16,
+      "data_bytes": 64,
+      "total_bytes": 128
+    },
+    {
+      "name": "heli_wreck",
+      "src": "enemies/helicopter-wreck.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 11,
+      "data_bytes": 44,
+      "total_bytes": 88
+    },
+    {
+      "name": "plane_0",
+      "src": "enemies/aircraft-v2/00.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 17,
+      "data_bytes": 85,
+      "total_bytes": 170
+    },
+    {
+      "name": "plane_1",
+      "src": "enemies/aircraft-v2/01.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 17,
+      "data_bytes": 85,
+      "total_bytes": 170
+    },
+    {
+      "name": "bomber_0",
+      "src": "enemies/bomber/00.png",
+      "w_px": 24,
+      "w_bytes": 6,
+      "h": 19,
+      "data_bytes": 114,
+      "total_bytes": 228
+    },
+    {
+      "name": "bomber_1",
+      "src": "enemies/bomber/01.png",
+      "w_px": 24,
+      "w_bytes": 6,
+      "h": 19,
+      "data_bytes": 114,
+      "total_bytes": 228
+    },
+    {
+      "name": "train_caboose",
+      "src": "enemies/train/caboose.png",
+      "w_px": 22,
+      "w_bytes": 6,
+      "h": 17,
+      "data_bytes": 102,
+      "total_bytes": 204
+    },
+    {
+      "name": "train_flatbed",
+      "src": "enemies/train/flatbed.png",
+      "w_px": 24,
+      "w_bytes": 6,
+      "h": 18,
+      "data_bytes": 108,
+      "total_bytes": 216
+    },
+    {
+      "name": "train_freight",
+      "src": "enemies/train/freight.png",
+      "w_px": 18,
+      "w_bytes": 5,
+      "h": 17,
+      "data_bytes": 85,
+      "total_bytes": 170
+    },
+    {
+      "name": "train_tender",
+      "src": "enemies/train/tender.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 13,
+      "data_bytes": 52,
+      "total_bytes": 104
+    },
+    {
+      "name": "train_engine",
+      "src": "enemies/train/engine.png",
+      "w_px": 21,
+      "w_bytes": 6,
+      "h": 17,
+      "data_bytes": 102,
+      "total_bytes": 204
+    },
+    {
+      "name": "train_caboose_w",
+      "src": "enemies/train/caboose-wreck.png",
+      "w_px": 22,
+      "w_bytes": 6,
+      "h": 17,
+      "data_bytes": 102,
+      "total_bytes": 204
+    },
+    {
+      "name": "train_flatbed_w",
+      "src": "enemies/train/flatbed-wreck.png",
+      "w_px": 24,
+      "w_bytes": 6,
+      "h": 18,
+      "data_bytes": 108,
+      "total_bytes": 216
+    },
+    {
+      "name": "train_freight_w",
+      "src": "enemies/train/freight-wreck.png",
+      "w_px": 18,
+      "w_bytes": 5,
+      "h": 17,
+      "data_bytes": 85,
+      "total_bytes": 170
+    },
+    {
+      "name": "train_tender_w",
+      "src": "enemies/train/tender-wreck.png",
+      "w_px": 16,
+      "w_bytes": 4,
+      "h": 13,
+      "data_bytes": 52,
+      "total_bytes": 104
+    },
+    {
+      "name": "train_engine_w",
+      "src": "enemies/train/engine-wreck.png",
+      "w_px": 21,
+      "w_bytes": 6,
+      "h": 17,
+      "data_bytes": 102,
+      "total_bytes": 204
+    },
+    {
+      "name": "explosion_0",
+      "src": "effects/explosion/00.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "explosion_1",
+      "src": "effects/explosion/01.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "explosion_2",
+      "src": "effects/explosion/02.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "explosion_3",
+      "src": "effects/explosion/03.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "explosion_4",
+      "src": "effects/explosion/04.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "explosion_5",
+      "src": "effects/explosion/05.png",
+      "w_px": 20,
+      "w_bytes": 5,
+      "h": 20,
+      "data_bytes": 100,
+      "total_bytes": 200
+    },
+    {
+      "name": "muzzle_0",
+      "src": "effects/muzzle/00.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "muzzle_1",
+      "src": "effects/muzzle/01.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "muzzle_2",
+      "src": "effects/muzzle/02.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 8,
+      "data_bytes": 16,
+      "total_bytes": 32
+    },
+    {
+      "name": "blood_0",
+      "src": "enemies/blood/00.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 6,
+      "data_bytes": 12,
+      "total_bytes": 24
+    },
+    {
+      "name": "blood_1",
+      "src": "enemies/blood/01.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 6,
+      "data_bytes": 12,
+      "total_bytes": 24
+    },
+    {
+      "name": "blood_2",
+      "src": "enemies/blood/02.png",
+      "w_px": 8,
+      "w_bytes": 2,
+      "h": 6,
+      "data_bytes": 12,
+      "total_bytes": 24
+    }
+  ],
+  "gun": [
+    {
+      "dir": 0,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 4,
+      "h": 8,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "dir": 1,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 4,
+      "h": 11,
+      "data_bytes": 44,
+      "total_bytes": 88
+    },
+    {
+      "dir": 2,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 14,
+      "data_bytes": 42,
+      "total_bytes": 84
+    },
+    {
+      "dir": 3,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 18,
+      "data_bytes": 54,
+      "total_bytes": 108
+    },
+    {
+      "dir": 4,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 21,
+      "data_bytes": 63,
+      "total_bytes": 126
+    },
+    {
+      "dir": 5,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 23,
+      "data_bytes": 69,
+      "total_bytes": 138
+    },
+    {
+      "dir": 6,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 2,
+      "h": 24,
+      "data_bytes": 48,
+      "total_bytes": 96
+    },
+    {
+      "dir": 7,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 2,
+      "h": 25,
+      "data_bytes": 50,
+      "total_bytes": 100
+    },
+    {
+      "dir": 8,
+      "ox": 9,
+      "oy": 18,
+      "w_bytes": 1,
+      "h": 25,
+      "data_bytes": 25,
+      "total_bytes": 50
+    },
+    {
+      "dir": 9,
+      "ox": 8,
+      "oy": 18,
+      "w_bytes": 2,
+      "h": 25,
+      "data_bytes": 50,
+      "total_bytes": 100
+    },
+    {
+      "dir": 10,
+      "ox": 6,
+      "oy": 18,
+      "w_bytes": 2,
+      "h": 24,
+      "data_bytes": 48,
+      "total_bytes": 96
+    },
+    {
+      "dir": 11,
+      "ox": 4,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 23,
+      "data_bytes": 69,
+      "total_bytes": 138
+    },
+    {
+      "dir": 12,
+      "ox": 3,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 21,
+      "data_bytes": 63,
+      "total_bytes": 126
+    },
+    {
+      "dir": 13,
+      "ox": 2,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 18,
+      "data_bytes": 54,
+      "total_bytes": 108
+    },
+    {
+      "dir": 14,
+      "ox": 1,
+      "oy": 18,
+      "w_bytes": 3,
+      "h": 14,
+      "data_bytes": 42,
+      "total_bytes": 84
+    },
+    {
+      "dir": 15,
+      "ox": 0,
+      "oy": 18,
+      "w_bytes": 4,
+      "h": 11,
+      "data_bytes": 44,
+      "total_bytes": 88
+    },
+    {
+      "dir": 16,
+      "ox": 0,
+      "oy": 18,
+      "w_bytes": 4,
+      "h": 8,
+      "data_bytes": 32,
+      "total_bytes": 64
+    },
+    {
+      "dir": 17,
+      "ox": 0,
+      "oy": 15,
+      "w_bytes": 4,
+      "h": 11,
+      "data_bytes": 44,
+      "total_bytes": 88
+    },
+    {
+      "dir": 18,
+      "ox": 1,
+      "oy": 12,
+      "w_bytes": 3,
+      "h": 14,
+      "data_bytes": 42,
+      "total_bytes": 84
+    },
+    {
+      "dir": 19,
+      "ox": 2,
+      "oy": 8,
+      "w_bytes": 3,
+      "h": 18,
+      "data_bytes": 54,
+      "total_bytes": 108
+    },
+    {
+      "dir": 20,
+      "ox": 3,
+      "oy": 5,
+      "w_bytes": 3,
+      "h": 21,
+      "data_bytes": 63,
+      "total_bytes": 126
+    },
+    {
+      "dir": 21,
+      "ox": 4,
+      "oy": 3,
+      "w_bytes": 3,
+      "h": 23,
+      "data_bytes": 69,
+      "total_bytes": 138
+    },
+    {
+      "dir": 22,
+      "ox": 6,
+      "oy": 2,
+      "w_bytes": 2,
+      "h": 24,
+      "data_bytes": 48,
+      "total_bytes": 96
+    },
+    {
+      "dir": 23,
+      "ox": 8,
+      "oy": 1,
+      "w_bytes": 2,
+      "h": 25,
+      "data_bytes": 50,
+      "total_bytes": 100
+    },
+    {
+      "dir": 24,
+      "ox": 9,
+      "oy": 1,
+      "w_bytes": 1,
+      "h": 25,
+      "data_bytes": 25,
+      "total_bytes": 50
+    },
+    {
+      "dir": 25,
+      "ox": 9,
+      "oy": 1,
+      "w_bytes": 2,
+      "h": 25,
+      "data_bytes": 50,
+      "total_bytes": 100
+    },
+    {
+      "dir": 26,
+      "ox": 9,
+      "oy": 2,
+      "w_bytes": 2,
+      "h": 24,
+      "data_bytes": 48,
+      "total_bytes": 96
+    },
+    {
+      "dir": 27,
+      "ox": 9,
+      "oy": 3,
+      "w_bytes": 3,
+      "h": 23,
+      "data_bytes": 69,
+      "total_bytes": 138
+    },
+    {
+      "dir": 28,
+      "ox": 9,
+      "oy": 5,
+      "w_bytes": 3,
+      "h": 21,
+      "data_bytes": 63,
+      "total_bytes": 126
+    },
+    {
+      "dir": 29,
+      "ox": 9,
+      "oy": 8,
+      "w_bytes": 3,
+      "h": 18,
+      "data_bytes": 54,
+      "total_bytes": 108
+    },
+    {
+      "dir": 30,
+      "ox": 9,
+      "oy": 12,
+      "w_bytes": 3,
+      "h": 14,
+      "data_bytes": 42,
+      "total_bytes": 84
+    },
+    {
+      "dir": 31,
+      "ox": 9,
+      "oy": 15,
+      "w_bytes": 4,
+      "h": 11,
+      "data_bytes": 44,
+      "total_bytes": 88
+    }
+  ]
+}
