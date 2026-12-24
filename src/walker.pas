@@ -276,7 +276,7 @@ begin
   begin
     for y := 0 to BG_H - 1 do
     begin
-      Move(BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y])^, SCR_WB);
+      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y]), SCR_WB);
       Inc(rowOff, BG_STRIDE);
     end;
   end
@@ -285,8 +285,8 @@ begin
     len1 := BG_STRIDE - scrollX;
     for y := 0 to BG_H - 1 do
     begin
-      Move(BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y])^, len1);
-      Move(BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[BG_TOP_Y + y] + len1)^, SCR_WB - len1);
+      Move(@BG_BERLIN_DATA[rowOff + scrollX], Pointer(ROW_ADDR[BG_TOP_Y + y]), len1);
+      Move(@BG_BERLIN_DATA[rowOff], Pointer(ROW_ADDR[BG_TOP_Y + y] + len1), SCR_WB - len1);
       Inc(rowOff, BG_STRIDE);
     end;
   end;
