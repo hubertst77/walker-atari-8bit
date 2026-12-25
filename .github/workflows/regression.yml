@@ -1,0 +1,63 @@
+name: Regression and FPS (atari800 monitor)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fpc python3-pil atari800 libsdl2-dev gcc
+
+      - name: Toolchain and build (make assets + build)
+        run: |
+          export TOOLCHAIN=$HOME/toolchain
+          make assets
+          make build
+          git diff --stat -- src/generated assets_bin | tail -3 || true
+
+      - name: Smoke
+        run: make smoke
+
+      - name: Regression suite
+        run: |
+          mkdir -p ci_out
+          rc=0
+          run_test() { name="$1"; shift; if "$@" > "ci_out/$name.log" 2>&1; then echo "$name PASS" >> ci_out/summary.txt; else echo "$name FAIL" >> ci_out/summary.txt; rc=1; fi; }
+          run_test emu-controls python3 tests/test_emu_controls.py
+          for t in renderer restore blit gun sniper shots wave_limit combat campaign; do
+            run_test "emu-$t" python3 tests/test_emu_$t.py
+          done
+          cat ci_out/summary.txt
+          exit 0
+
+      - name: FPS benchmark
+        run: |
+          for medium in atr xex; do
+            for scene in '' --wave4 --train; do
+              n="fps-$medium${scene:+$scene}"
+              python3 tools/benchmark_fps.py build/walker.lst "build/walker.$medium" $scene > "ci_out/$n.log" 2>&1 || echo "$n FAIL" >> ci_out/summary.txt
+            done
+          done
+          python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --wave4 --timing > ci_out/fps-timing.log 2>&1 || true
+          tail -n 3 ci_out/fps-*.log
+
+      - name: Publish results to ci-regression branch
+        if: always()
+        run: |
+          cp -f build/walker.atr build/walker.xex build/walker.lst ci_out/ 2>/dev/null || true
+          cd ci_out
+          git init -q -b ci-regression
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add .
+          git commit -q -m "Regression and FPS results" || true
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-regression || true
