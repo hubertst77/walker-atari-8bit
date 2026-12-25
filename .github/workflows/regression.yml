@@ -24,7 +24,7 @@ jobs:
           sudo apt-get install -y -qq autoconf automake libreadline-dev zlib1g-dev libpng-dev
           git clone -q --depth 1 https://github.com/atari800/atari800.git /tmp/a800
           cd /tmp/a800 && ./autogen.sh >/dev/null 2>&1
-          ./configure --target=sdl --disable-sound LDFLAGS=-rdynamic >/tmp/a800-conf.log 2>&1 || { tail -20 /tmp/a800-conf.log; exit 1; }
+          ./configure --disable-sound LDFLAGS=-rdynamic >/tmp/a800-conf.log 2>&1 || { tail -20 /tmp/a800-conf.log; exit 1; }
           make -j2 >/tmp/a800-make.log 2>&1 || { tail -20 /tmp/a800-make.log; exit 1; }
           sudo install -m755 src/atari800 /usr/local/bin/atari800
           hash -r; /usr/local/bin/atari800 -v | head -2
@@ -66,6 +66,7 @@ jobs:
       - name: Publish results to ci-regression branch
         if: always()
         run: |
+          mkdir -p ci_out
           cp -f build/walker.atr build/walker.xex build/walker.lst ci_out/ 2>/dev/null || true
           cd ci_out
           git init -q -b ci-regression
