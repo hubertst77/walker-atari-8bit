@@ -1,3 +1,72 @@
+# Walker 0.2.5-gr8.6
+
+## Co ograniczało szybkość
+
+Profil cykli (lokalna kopia Atari800 licząca cykle na adres, z DMA), wersja gr8.5, 60 kroków:
+
+| Scena | Praca na krok | Czekanie na VBL | FPS | FPS bez czekania |
+|---|---:|---:|---:|---:|
+| Zagęszczona, Z i ogień | 56 988 | 15 935 | 24,39 | 31,2 |
+| Fala 4, ogień | 75 417 | 20 625 | 18,52 | 23,6 |
+| Pociąg, Z i ogień | 67 340 | 16 843 | 21,13 | 26,4 |
+
+Kolumna bez czekania to przeliczenie, nie pomiar. Limit gry to 25 kroków/s.
+
+## Inne tryby obrazu
+
+Zmierzono sam wpływ DMA przez podmianę SDMCTL w gr8.5 (obraz jest wtedy niepoprawny, liczy się tylko czas).
+
+| Wariant, fala 4 z ogniem | FPS | Wniosek |
+|---|---:|---|
+| GR.8, 40 bajtów (obecny) | 18,52 | |
+| Wąski obraz, 32 bajty | 20,55 | utrata 20% szerokości planszy za około 5% cykli |
+| Bez DMA PMG | 20,55 | odpada, PMG rysuje celownik i pociski |
+| Bez obrazu, granica teoretyczna | 24,59 | |
+
+ANTIC E (GR.15, 160 pikseli, 4 kolory) ma tyle samo bajtów co GR.8, więc nie przyspiesza. ANTIC D (72 wiersze, 4 kolory) zmniejszyłby kopiowanie i odtwarzanie o połowę; z profilu wynika szacunkowo 27% mniej pracy, kosztem połowy szczegółów w pionie. Nie budowano prototypu. Pozostajemy przy GR.8.
+
+## Rozwiązanie
+
+InstallKernel wyłącza przerwania i ROM (PORTB = $FE), kopiuje litery fontu i BERLINB pod ROM i ustawia własny wektor NMI. KernelNMI zastępuje VBI systemu: zegar $12..$14, rejestry-cienie, joystick, zatrzask klawisza (CH). DLI nadal przez $0200. IRQ są wyłączone. RESET wymusza zimny start.
+
+Trzy bufory: jeden na ekranie, jeden gotowy, jeden rysowany. VBI przełącza najwyżej co drugi VBL, więc limit 25 kroków/s zostaje. Krok trwający 2 VBL lub dłużej nie czeka, krótszy czeka na przełączenie, żeby odczytać sterowanie możliwie późno. PMG rysuje VBI z migawki (SnapshotPMG) w chwili przełączenia klatki, do której należy.
+
+Mapa RAM pod ROM:
+
+| Zakres | Zawartość |
+|---|---|
+| $C000–$CFEF, $D800–$DE8F | bufor 2, podział w wierszu 102; przeskok to $810, nie 16 bajtów |
+| $DE90–$DFDF | listy prostokątów, 3 × 28 |
+| $E100–$E1FF | litery fontu |
+| $E400–$F7FF | nieużywana panorama |
+| $F800–$FB5F | ROW_ADDR, 432 adresy |
+| $FFFA–$FFFF | wektory |
+
+Wolne: $DFE0–$E0FF, $E200–$E3FF, $FB60–$FFF9 (łącznie ponad 1,9 KB) i $1E88–$1FFF (używane przez haki testów). DATA/BSS kończy się na $972C, czyli 212 bajtów przed PMG (gr8.5: 68).
+
+SelectPanorama zamienia obie panoramy miejscami. Usunięto ładowanie SIO i nieużywaną SIN_TAB. BERLINB jest dołączana do XEX jako segment $A000 (tools/append_panorama.py), a krótki kod INIT wyłącza wcześniej BASIC.
+
+## 128 KB
+
+Dodatkowe banki 130XE widać w oknie $4000–$7FFF, czyli w środku kodu gry, i nie przyspieszają procesora. Na etap Berlin nie są potrzebne. Sens miałyby przy kolejnych strefach lub muzyce, jako opcja obok wersji 64 KB.
+
+## Wyniki GR.8.6
+
+Atari800, 60 iteracji po 6 krokach rozgrzewki, RTCLOK PAL. ATR i XEX identyczne. Obie wersje mierzone tym samym narzędziem.
+
+| Próba | gr8.5 | gr8.6 |
+|---|---:|---:|
+| Start, wszystkie warianty | 25,00 | 25,00 |
+| Zagęszczona: ogień / Z / Z i ogień | 24,19 / 25,00 / 24,39 | 24,19 / 25,00 / 24,39 |
+| Fala 4: ogień / Z / Z i ogień | 18,52 / 24,79 / 19,74 | 22,90 / 24,79 / 23,81 |
+| Pociąg: ogień / Z / Z i ogień | 22,39 / 23,26 / 21,13 | 23,08 / 24,59 / 24,19 |
+
+Logika jest związana z liczbą kroków, więc ciężkie sceny biegną też szybciej w czasie rzeczywistym.
+
+Nowe testy: test_emu_machines.py (ATR i XEX na 800XL, 800XL z BASIC-iem, 130XE, XEGS), test_emu_playthrough.py (cała kampania bez usuwania wrogów; tarcza i życia odnawiane, więc to test postępu i stabilności, nie trudności). Test tempa w test_emu_controls.py zmieniono: krok może zacząć się 1 VBL po spóźnionym, ale dziesięć kroków trwa co najmniej 19 VBL.
+
+---
+
 # Walker 0.2.5-gr8.5
 
 Koniec gry. DamageWalker przy ostatnim życiu ustawia overTimer = 52. UpdateGame w stanie innym niż ST_PLAY woła UpdateEnd: wybuchy odliczają dalej, a dla ST_OVER co 8 kroków powstaje kolejny na robocie. Od overTimer < 14 rysowane są tylko nogi (ostatnie 24 wiersze SPR_WALKER_0) i DrawCaption. Napis korzysta z fontu OS ($E100), podwójna szerokość i wysokość, wiersze 3 i 22, bez wpisu na listę dirty, bo ResetGame i tak odświeża oba bufory. Pętla fal i warunek zwycięstwa nad pociągiem wymagają teraz ST_PLAY, więc śmierć w tej samej klatce nie zamieni się w wygraną.

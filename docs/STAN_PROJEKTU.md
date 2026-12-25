@@ -1,3 +1,9 @@
+# Walker 0.2.5-gr8.6
+
+Zamknięte: wydajność ciężkich scen, praca bez ROM-u systemu, cała kampania w ATR i XEX na 64 KB, przejście fal i pociągu bez usuwania wrogów (bot). Otwarte: czytelność małych celów, zróżnicowanie trafień, ostrzeżenie o snajperze, ocena trudności przez człowieka, VM, A8 Web, prawdziwy sprzęt i oryginalny ROM.
+
+---
+
 # Walker 0.2.5-gr8.5
 
 Zamknięte: fazy chodu i lufa (zadanie 1), jedno trafienie na pocisk (zadanie 2), czytelny koniec gry. Otwarte: czytelność małych celów, zróżnicowanie trafień i ostrzeżenie o snajperze (zadanie 3), zwykłe przejście fal, BERLINB i pociąg bez usuwania wrogów (zadanie 4), VM i A8 Web. Ograniczenie: 68 bajtów wolnej pamięci przed PMG.

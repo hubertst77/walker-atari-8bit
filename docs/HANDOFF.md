@@ -1,3 +1,17 @@
+# Przekazanie GR.8.6
+
+Wydanie w releases/0.2.5-gr8.6. Opis architektury, mapa pamięci i pomiary na początku GR8.md. Uwaga: opis pamięci w CLAUDE_CODE.md (dirty $1E88, ROW_ADDR $BD6A, dwa bufory, ładowanie BERLINB przez SIO) dotyczy gr8.3 i jest nieaktualny.
+
+Pułapki: ROM jest wyłączony, więc nie wolno wołać procedur OS (SIOV, CIOV). Nazwy parametrów procedur nie mogą dublować LEG i NUM, bo testy szukają pierwszego symbolu. Bufor 2 przeskakuje nad I/O.
+
+Nie uruchomiono: VM (wymaga macOS), A8 Web, prawdziwego Atari, oryginalnego ROM-u.
+
+Ręcznie na Macu z gałęzi gr8-claude: Makefile, .github/workflows/regression.yml i .github/workflows/build.yml (pliki chronione przed zdalnym zapisem).
+
+Najbliższy krok: czytelność walki (zadanie 3).
+
+---
+
 # Przekazanie GR.8.5
 
 Wydanie w releases/0.2.5-gr8.5 (XEX, ATR, ZIP źródeł, zrzuty, logi, SHA256SUMS). Zmiany i pomiary na początku GR8.md. Źródła: gałąź gr8-claude repozytorium hubertst77/walker-atari-8bit, main nietknięty.

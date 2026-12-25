@@ -1,3 +1,13 @@
+# Walker 0.2.5-gr8.6
+
+- Płynniej na zwykłym Atari 64 KB: fala 4 z ogniem 18,52 → 22,90 FPS, z chodem i ogniem 19,74 → 23,81, pociąg 21,13 → 24,19. Gra nie czeka już bezczynnie na synchronizację obrazu (trzeci bufor).
+- Po starcie wyłączany jest ROM systemu. Leżące pod nim 14 KB RAM mieści trzeci bufor i drugą panoramę, więc zmiana strefy nie czyta dyskietki, a XEX zawiera całą kampanię.
+- Działa na 800XL/65XE 64 KB, 130XE 128 KB i XEGS, także z włączonym BASIC-iem. 128 KB nie jest wymagane i nie zmienia działania gry.
+
+Sprawdzone w Atari800 na Linuksie: 16 testów regresji, w tym przejście całej kampanii bez usuwania wrogów (losowy bot z odnawianą tarczą). Nie uruchomiono VM, A8 Web, prawdziwego komputera ani oryginalnego ROM-u Atari (testy używają zamiennika Altirra OS). Szczegóły w docs/GR8.md.
+
+---
+
 # Walker 0.2.5-gr8.5
 
 - Śmierć jest widoczna. Po stracie ostatniego życia robot rozpada się w serii wybuchów, zostają same nogi, celownik znika, a na planszy pojawia się duży napis GAME OVER / PRESS RETURN. Wcześniej wybuch zamarzał w połowie i wyglądało to na zawieszenie gry. Po pociągu jest analogiczny napis STAGE CLEAR.
