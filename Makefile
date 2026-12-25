@@ -6,7 +6,7 @@ all: build test
 
 # Regenerate native GR.8 sprites and both Berlin strips.
 assets:
-	$(PYTHON) tools/gr8.py
+	$(PYTHON) tools/gr15.py
 
 # MADS + Mad-Pascal -> build/walker.xex, build/walker.atr (same as CI)
 build:

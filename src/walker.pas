@@ -27,9 +27,12 @@
     $C000 - $CFEF : Playfield Buffer 2 rows 0..101
     $D800 - $DE8F : Playfield Buffer 2 rows 102..143
     $DE90 - $DFDF : dirty rectangles, 28 per buffer
+    $DFE0 - $E0FF : addresses of the clean background rows
     $E100 - $E1FF : letters of the OS font
-    $E400 - $F7FF : spare Berlin panorama (5120 B)
-    $F800 - $FB5F : playfield row addresses for all three buffers
+    $E200 - $E4CF : walker players P1..P3
+    $E4D0 - $F9C7 : panorama rows 58..118 (88 bytes each)
+    $F9C8 - $FC97 : street rows
+    $FC98 - $FFF7 : playfield row addresses for all three buffers
     $FFFA - $FFFF : interrupt vectors
 }
 program Walker;
@@ -53,14 +56,17 @@ const
   { RAM under the OS ROM, available on every 64 KB XL/XE }
   BUF2_P1     = $C000;   { Buffer 2 rows 0..101:  4080 B ($C000..$CFEF) }
   BUF2_P2     = $D800;   { Buffer 2 rows 102..143: 1680 B ($D800..$DE8F) }
+  BG_LO       = $DFE0;   { address of each clean background row }
+  BG_HI       = $E070;
   FONT_PAGE   = $E100;   { letters copied from the OS font }
-  PANO_B      = $E400;   { the panorama that is not in use: 5120 B }
-  PANO_LOAD   = $A000;   { BERLINB arrives here with the program file }
-
+  PLAYERS     = $E200;   { walker: cab and 9 leg poses, 3 columns of 24 lines }
+  PANO_HIGH   = $E4D0;   { panorama rows 58..118 }
+  STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
+  HIGH_LOAD   = $A000;   { this block arrives with the program file }
   SCR_W       = 160;
   SCR_WB      = 40;
   SCR_H       = 144;
-  BG_TOP_Y    = 18;      { skyline drawn at rows 18..113 }
+  STREET_Y    = 115;     { from here colour 3 is green }
   GY          = 128;     { ground baseline (feet level) }
 
   ST_PLAY     = 0;
@@ -111,23 +117,19 @@ const
     %00010000
   );
 
-  { VCOUNT distinguishes the road (line 160) from the HUD (177).
-    ANTIC F uses PF1 luminance for set bits. The HUD stays in E. }
-  DLI_CODE: array[0..70] of Byte = (
-    $48, $AD,$0B,$D4,       { save A and read VCOUNT }
-    $C9,$30,$B0,$0A,        { bottom of air corridor }
-    $8D,$0A,$D4,$A9,$08,$8D,$17,$D0,$68,$40,
-    $C9,$44,$B0,$0A,        { ground actors }
-    $8D,$0A,$D4,$A9,$0E,$8D,$17,$D0,$68,$40,
-    $C9,$55, $B0,$0A, { PHA / VCOUNT >=85 -> HUD }
-    $8D,$0A,$D4, $A9,$04, $8D,$17,$D0, $68,$40, { road }
+  { ANTIC E everywhere. The first interrupt turns colour 3 green for
+    the soldiers on the street, the second one sets the HUD palette. }
+  DLI_CODE: array[0..45] of Byte = (
+    $48, $AD,$0B,$D4,        { save A and read VCOUNT }
+    $C9,$50, $B0,$0A,
+    $8D,$0A,$D4, $A9,$C8, $8D,$18,$D0, $68,$40,
     $8D, $0A, $D4,           { STA WSYNC              }
     $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
     $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0   }
     $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1   }
     $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2   }
     $68,                     { PLA                    }
-    $40                      { RTI                    }
+    $40, $00, $00, $00       { RTI                    }
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
@@ -142,7 +144,7 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   dlPtr: PByte;
-  ROW_ADDR: array[0..431] of Word absolute $F800;
+  ROW_ADDR: array[0..431] of Word absolute $FC98;
   curBuf: Byte;
   bufOff: Word;
   dirtyOff: Byte;
@@ -151,11 +153,12 @@ var
   readyBuf: Byte;          { finished buffer waiting for a VBL, or $FF }
   lastFlip: Byte;          { clock value of the last buffer change }
   lastKey:  Byte;
-  panoNow:  Byte;          { panorama held in BG_BERLIN_DATA }
+  drawPose: Byte;          { legs of the frame being drawn: 0 idle, 1..8 stride }
+  drawDrop: Byte;          { cab lines missing at the top, 24 for a wreck }
+  oldPose, oldDrop: Byte;  { what the players hold now }
   { State belonging to the finished buffer. PMG follows its flip. }
   pEshAct, pEshX, pEshY: array[0..3] of Byte;
-  pSnAct, pSnX, pSnY: array[0..1] of Byte;
-  pHpos0, pCy, pFire, pFlash, pWx, pGunX, pGunY: Byte;
+  pHpos0, pCy, pFlash, pCab, pPose, pDrop: Byte;
   dirtyX:     array[0..83] of Byte absolute $DE90;
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;
@@ -186,7 +189,7 @@ var
   walkMoved:   Byte;       { 1 if the walker actually moved this frame }
   stepTimer:   Byte;
   flashTimer:  Byte;
-  scrollX:     Byte;       { wave backdrop offset: 0, 8, 16, 24 bytes }
+  scrollX:     Byte;       { byte offset of the view in the panorama }
   frameCnt:    Byte;
   frameStart:  Byte;
   aliveCnt:    Byte;
@@ -196,7 +199,6 @@ var
   cx, cy:  Byte;           { Crosshair screen coords (6..152, 12..124) }
   prevP0Y, prevP3Y: Byte;
   oldShotY: array[0..3] of Byte;
-  markY: array[0..1] of Byte;
   gunPrevWX, gunPrevCX, gunPrevCY, gunPrevDrop: Byte;
   cabDrop: Byte;           { the cab sinks one line during weight transfer }
   gunX, gunY: array[0..7] of Byte;
@@ -292,12 +294,12 @@ var
 begin
   dlPtr := Pointer(dlAddr);
   DlEmit($70); DlEmit($70); DlEmit($70);   { 24 blank top lines }
-  DlEmit($4F); DlEmitWord(p1Addr);         { rows 0..splitRow-1 }
+  DlEmit($4E); DlEmitWord(p1Addr);         { rows 0..splitRow-1 }
   for i := 1 to splitRow - 1 do
-    if (i = 45) or (i = 79) then DlEmit($8F) else DlEmit($0F);
-  DlEmit($4F); DlEmitWord(p2Addr);         { rows splitRow..143 }
+    DlEmit($0E);
+  DlEmit($4E); DlEmitWord(p2Addr);         { rows splitRow..143 }
   for i := splitRow + 1 to 143 do
-    if (i = 79) or (i = 128) then DlEmit($8F) else DlEmit($0F);
+    if i = STREET_Y - 1 then DlEmit($8E) else DlEmit($0E);
   DlEmit($90);                             { 2 blank separator lines + DLI }
   DlEmit($4E); DlEmitWord(HUD_ADDR);       { HUD 24 lines Mode E }
   for i := 1 to 23 do
@@ -318,7 +320,7 @@ var
   i: Byte;
 begin
   dst := Pointer(DLI_ADDR);
-  for i := 0 to 70 do
+  for i := 0 to 45 do
   begin
     dst^ := DLI_CODE[i];
     Inc(dst);
@@ -397,8 +399,9 @@ begin
   pmbase := Hi(PMG_BASE);
   gractl := 3;
   pcolr0 := $1E;    { bright gold crosshair }
-  pcolr1 := $0E;
-  pcolr2 := $0E;
+  pcolr1 := $94;    { P1..P3 are the blue body of the walker }
+  pcolr2 := $94;
+  pcolr3 := $94;
   sizep1 := 0;
   sizep2 := 0;
   sizep0 := 0;
@@ -409,69 +412,7 @@ begin
   prevP0Y := 0;
   prevP3Y := 0;
   sizep3 := 0;
-  pcolr3 := $2E;
-  markY[0] := 0; markY[1] := 0;
-end;
-
-procedure CombatPMG;
-const
-  Sparks: array[0..26] of Byte = (
-    $00,$24,$18,$7E,$FF,$7E,$18,$24,$00,
-    $42,$00,$24,$18,$3C,$18,$24,$00,$42,
-    $81,$24,$42,$18,$24,$18,$42,$24,$81);
-begin
-  { P3 follows the same display flip as the gun. Clear the old
-    nine rows before changing its position, including on restart. }
-  asm {
-    lda #0
-    sta $D003
-    ldy prevP3Y
-    .rept 9
-      sta $9F00+#,y
-    .endr
-    txa
-    pha
-    lda pFire
-    cmp #3
-    bcc damage_fx
-    ldx #0
-    cmp #4
-    bcs bright_fx
-    ldx #9
-bright_fx:
-    lda #$2E
-    sta $D015
-    lda pGunX
-    clc
-    adc #45
-    sta $D003
-    lda pGunY
-    clc
-    adc #28
-    jmp paint_fx
-damage_fx:
-    lda pFlash
-    beq end_fx
-    ldx #18
-    lda #$3A
-    sta $D015
-    lda pWx
-    and #$FC
-    clc
-    adc #51
-    sta $D003
-    lda #134
-paint_fx:
-    sta prevP3Y
-    tay
-    .rept 9
-      lda adr.Sparks+#,x
-      sta $9F00+#,y
-    .endr
-end_fx:
-    pla
-    tax
-  };
+  oldPose := $FF;
 end;
 
 procedure UpdateCrosshairPMG;
@@ -518,7 +459,6 @@ next_m:
     pla
     tax
   };
-  CombatPMG;
   { P0 retains its nine rows until the vertical position changes. }
   asm {
     lda pHpos0
@@ -541,60 +481,103 @@ next_m:
     .endr
 cursor_same:
   };
-  { P1 and P2 identify active firing windows. Clear the old three
-    lines before moving a marker or retiring its sniper. }
+  { The walker: three players side by side, painted over the black
+    outline and highlights which the frame buffer already holds. }
   asm {
     txa
     pha
-    ldx #1
-mark_next:
-    lda #0
-    sta $D001,x
-    ldy adr.markY,x
-    bne mark_clear
-    jmp mark_test
-mark_clear:
-    cpx #0
-    beq mark_clear1
-    sta $9E00,y
-    sta $9E01,y
-    sta $9E02,y
-    jmp mark_test
-mark_clear1:
-    sta $9D00,y
-    sta $9D01,y
-    sta $9D02,y
-mark_test:
-    sta adr.markY,x
-    lda adr.pSnAct,x
-    beq mark_end
-    lda adr.pSnX,x
+    lda pCab
     clc
     adc #48
-    sta $D001,x
-    lda adr.pSnY,x
-    clc
-    adc #21
-    sta adr.markY,x
-    tay
-    lda #$42
-    cpx #0
-    beq mark_one
-    sta $9E00,y
-    lda #$24
-    sta $9E01,y
-    lda #$18
-    sta $9E02,y
-    jmp mark_end
-mark_one:
-    sta $9D00,y
-    lda #$24
-    sta $9D01,y
-    lda #$18
-    sta $9D02,y
-mark_end:
+    sta $D001
+    adc #8
+    sta $D002
+    adc #8
+    sta $D003
+    ldx #$94
+    lda pFlash
+    beq body_colour
+    ldx #$2A
+body_colour:
+    stx $02C1
+    stx $02C2
+    stx $02C3
+    lda pPose
+    cmp oldPose
+    bne body_paint
+    lda pDrop
+    cmp oldDrop
+    bne body_paint
+    jmp body_same
+body_paint:
+    ldx pDrop
+    stx oldDrop
+    beq body_cab
+    lda #0
+body_clear:
+    sta $9D00+112,x
+    sta $9E00+112,x
+    sta $9F00+112,x
     dex
-    bpl mark_next
+    bne body_clear
+body_cab:
+    ldy #0
+    ldx pDrop
+    cpx #24
+    bcs body_legs
+body_cab_line:
+    lda PLAYERS,y
+    sta $9D00+113,x
+    lda PLAYERS+24,y
+    sta $9E00+113,x
+    lda PLAYERS+48,y
+    sta $9F00+113,x
+    iny
+    inx
+    cpx #24
+    bne body_cab_line
+body_legs:
+    ldy pPose
+    sty oldPose
+    lda leg_lo,y
+    sta $F0
+    lda leg_hi,y
+    sta $F1
+    ldx #0
+    ldy #0
+body_leg1:
+    lda ($F0),y
+    sta $9D00+137,x
+    iny
+    inx
+    cpx #24
+    bne body_leg1
+    ldx #0
+body_leg2:
+    lda ($F0),y
+    sta $9E00+137,x
+    iny
+    inx
+    cpx #24
+    bne body_leg2
+    ldx #0
+body_leg3:
+    lda ($F0),y
+    sta $9F00+137,x
+    iny
+    inx
+    cpx #24
+    bne body_leg3
+    jmp body_same
+leg_lo:
+    .rept 9
+      .byte <(PLAYERS+72+72*#)
+    .endr
+leg_hi:
+    .rept 9
+      .byte >(PLAYERS+72+72*#)
+    .endr
+body_same:
     pla
     tax
   };
@@ -613,26 +596,17 @@ begin
       lda adr.eshY+#
       sta adr.pEshY+#
     .endr
-    .rept 2
-      lda adr.snAct+#
-      sta adr.pSnAct+#
-      lda adr.snX+#
-      sta adr.pSnX+#
-      lda adr.snY+#
-      sta adr.pSnY+#
-    .endr
     lda cy
     sta pCy
-    lda fireCool
-    sta pFire
     lda flashTimer
     sta pFlash
     lda wx
-    sta pWx
-    lda adr.gunX+7
-    sta pGunX
-    lda adr.gunY+7
-    sta pGunY
+    and #$FC
+    sta pCab
+    lda drawPose
+    sta pPose
+    lda drawDrop
+    sta pDrop
   };
 end;
 
@@ -644,7 +618,6 @@ begin
   readyBuf := $FF;
   lastFlip := 0;
   lastKey := $FF;
-  panoNow := 0;
   Poke($0244, 1);          { RESET restarts the machine, the OS RAM is gone }
   asm {
     lda #0
@@ -664,13 +637,13 @@ ker_font2:
     sta FONT_PAGE,y
     iny
     bne ker_font2
-    lda #<PANO_LOAD
+    lda #<HIGH_LOAD
     sta $E0
-    lda #>PANO_LOAD
+    lda #>HIGH_LOAD
     sta $E1
-    lda #<PANO_B
+    lda #<PLAYERS
     sta $E2
-    lda #>PANO_B
+    lda #>PLAYERS
     sta $E3
 ker_pano:
     lda ($E0),y
@@ -680,7 +653,7 @@ ker_pano:
     inc $E1
     inc $E3
     lda $E1
-    cmp #>PANO_LOAD+20
+    cmp #>HIGH_LOAD+27
     bne ker_pano
     lda #<ker_nmi
     sta $FFFA
@@ -841,371 +814,157 @@ dirty_done:
   };
 end;
 
-procedure RestoreRect(xb, yb, wb, hb: Byte; skipSky: Boolean);
-var
-  rowLimit, lastByte, skyX, splitY, splitGap: Byte;
-  blackRows, hasHorizon: Byte;
+{ Point every background row at the chosen part of the panorama. }
+procedure SetView(ofs: Byte);
 begin
-  { Walker always spans rows 81..128. Restore six columns using
-    absolute indexed stores. Y indexes screen bytes, X indexes Berlin.
-    During transitions the generic path skips the outgoing sky. }
-  if (xb <> 0) and (yb = 81) and (hb = 48) and (wb = 6) and (not skipSky) then
-  begin
-    asm {
-      txa
-      pha
-      lda xb
-      clc
-      adc #5
-      tay
-      clc
-      adc scrollX
-      tax
-      lda curBuf
-      bne body_not_first
-      jmp body_first
-body_not_first:
-      lsr
-      bne body_third
-      jmp body_other
-body_third:
-      .rept 17
-        lda adr.BG_BERLIN_DATA+64*(63+#),x
-        sta BUF2_P1+40*(81+#),y
-      .endr
-      lda #0
-      .rept 4
-        sta BUF2_P1+40*(98+#),y
-      .endr
-      .rept 27
-        sta BUF2_P2+40*#,y
-      .endr
-      dex
-      dey
-      cpy xb
-      bcc body_finish2
-      jmp body_third
-body_finish2:
-      jmp body_done
-body_first:
-      .rept 17
-        lda adr.BG_BERLIN_DATA+64*(63+#),x
-        sta $A000+40*(81+#),y
-      .endr
-      lda #0
-      .rept 4
-        sta $A000+40*(98+#),y
-      .endr
-      .rept 26
-        sta $B000+40*#,y
-      .endr
-      lda #0
-      sta $B000+40*26,y
-      dex
-      dey
-      cpy xb
-      bcc body_finish0
-      jmp body_first
-body_finish0:
-      jmp body_done
-body_other:
-      .rept 17
-        lda adr.BG_BERLIN_DATA+64*(63+#),x
-        sta $1000+40*(30+#),y
-      .endr
-      lda #0
-      .rept 30
-        sta $1000+40*(47+#),y
-      .endr
-      lda #0
-      sta $1000+40*77,y
-      dex
-      dey
-      cpy xb
-      bcc body_done
-      jmp body_other
-body_done:
-      pla
-      tax
-    };
-    Exit;
-  end;
-  { Most ground actors occupy only the black band and the horizon. Once
-    below row 102, both buffers have consecutive 40-byte scan lines. }
-  rowLimit := yb + hb;
-  if (yb >= 102) and (rowLimit <= GY + 1) then
-  begin
-    zpDst := ROW_ADDR[bufOff + yb] + xb;
-    lastByte := wb - 1;
-    blackRows := hb;
-    hasHorizon := 0;
-    if rowLimit = GY + 1 then
-    begin
-      Dec(blackRows);
-      hasHorizon := 1;
-    end;
-    asm {
-      txa
-      pha
-      ldx blackRows
-      beq restore_fast_horizon
-restore_fast_row:
-      ldy lastByte
-      lda #0
-restore_fast_byte:
-      sta ($E2),y
-      dey
-      bpl restore_fast_byte
-      clc
-      lda $E2
-      adc #40
-      sta $E2
-      bcc restore_fast_next
-      inc $E3
-restore_fast_next:
-      dex
-      bne restore_fast_row
-restore_fast_horizon:
-      lda hasHorizon
-      beq restore_fast_done
-      lda #0
-      ldy lastByte
-restore_fast_horizon_byte:
-      sta ($E2),y
-      dey
-      bpl restore_fast_horizon_byte
-restore_fast_done:
-      pla
-      tax
-    };
-    Exit;
-  end;
-  { A rectangle entirely inside the skyline has no fill transitions. }
-  if (yb >= BG_TOP_Y) and (rowLimit <= BG_TOP_Y + BG_H) then
-  begin
-    if skipSky then Exit;
-    zpDst := ROW_ADDR[bufOff + yb] + xb;
-    lastByte := wb - 1;
-    skyX := (scrollX + xb) and 63;
-    if curBuf = 1 then splitY := 51 else splitY := $FF;
-    asm {
-      lda yb
-      sec
-      sbc #BG_TOP_Y
-      lsr
-      ror $E0
-      lsr
-      ror $E0
-      sta $E1
-      lda $E0
-      and #$C0
-      clc
-      adc #<adr.BG_BERLIN_DATA
-      sta $E0
-      lda $E1
-      adc #>adr.BG_BERLIN_DATA
-      sta $E1
-      clc
-      lda $E0
-      adc skyX
-      sta $E0
-      bcc restore_fast_sky_setup
-      inc $E1
-restore_fast_sky_setup:
-      txa
-      pha
-      ldx hb
-restore_fast_sky_row:
-      ldy lastByte
-restore_fast_sky_byte:
+  scrollX := ofs;
+  asm {
+    txa
+    pha
+    clc
+    lda #<adr.BG_BERLIN_DATA
+    adc ofs
+    sta $E0
+    lda #>adr.BG_BERLIN_DATA
+    adc #0
+    sta $E1
+    ldx #0
+view_row:
+    lda $E0
+    sta BG_LO,x
+    lda $E1
+    sta BG_HI,x
+    lda #PANO_WB
+    cpx #PANO_ROWS
+    bcc view_step
+    lda #40
+view_step:
+    clc
+    adc $E0
+    sta $E0
+    bcc view_page
+    inc $E1
+view_page:
+    inx
+    cpx #PANO_LOW
+    bne view_not_high
+    clc
+    lda #<PANO_HIGH
+    adc ofs
+    sta $E0
+    lda #>PANO_HIGH
+    adc #0
+    sta $E1
+view_not_high:
+    cpx #PANO_ROWS
+    beq view_street
+    cpx #PANO_ROWS+STREET_ROWS
+    bne view_next
+view_street:
+    lda #<STREET
+    sta $E0
+    lda #>STREET
+    sta $E1
+view_next:
+    cpx #SCR_H
+    bne view_row
+    pla
+    tax
+  };
+end;
+
+{ Copy clean background. Up to seven bytes a row go through an unrolled
+  tail, wider rectangles only occur in full redraws. }
+procedure RestoreRect(xb, yb, wb, hb: Byte);
+var
+  lastByte, splitY: Byte;
+begin
+  zpDst := ROW_ADDR[bufOff + yb] + xb;
+  lastByte := wb - 1;
+  if curBuf = 1 then splitY := 51 else splitY := 102;
+  asm {
+    txa
+    pha
+    ldx lastByte
+    cpx #7
+    bcs rest_wide
+    lda rest_entry,x
+    bcc rest_mode
+rest_wide:
+    lda #rest_loop-rest_7
+rest_mode:
+    sta rest_jump+1
+    ldx yb
+rest_row:
+    clc
+    lda BG_LO,x
+    adc xb
+    sta $E0
+    lda BG_HI,x
+    adc #0
+    sta $E1
+    ldy lastByte
+    clv
+rest_jump:
+    bvc rest_7
+rest_7:
+    .rept 7
       lda ($E0),y
       sta ($E2),y
       dey
-      bpl restore_fast_sky_byte
-      dex
-      beq restore_fast_sky_done
-      clc
-      lda $E0
-      adc #64
-      sta $E0
-      bcc restore_fast_sky_src_ok
-      inc $E1
-restore_fast_sky_src_ok:
-      clc
-      lda $E2
-      adc #40
-      sta $E2
-      bcc restore_fast_sky_dst_ok
-      inc $E3
-restore_fast_sky_dst_ok:
-      inc yb
-      lda yb
-      cmp splitY
-      bne restore_fast_sky_row
-      clc
-      lda $E2
-      adc #8
-      sta $E2
-      bcc restore_fast_sky_row
-      inc $E3
-      jmp restore_fast_sky_row
-restore_fast_sky_done:
-      pla
-      tax
-    };
-    Exit;
-  end;
-  zpDst := ROW_ADDR[bufOff + yb] + xb;
-  if curBuf <> 1 then begin splitY := 102; splitGap := 16; end
-  else begin splitY := 51; splitGap := 8; end;
-  lastByte := wb - 1;
-  skyX := (scrollX + xb) and 63;
-  asm {
-    ; Every wave uses offsets 0, 8, 16 or 24, and rectangles are
-    ; clipped to 40 columns. Therefore no panorama row can wrap.
-    ; Calculate the first source row once, then advance by 64 bytes.
-    lda yb
-    sec
-    sbc #BG_TOP_Y
-    bcs restore_source_y
-    lda #0
-restore_source_y:
-    lsr
-    ror $E0
-    lsr
-    ror $E0
-    sta $E1
-    lda $E0
-    and #$C0
-    clc
-    adc #<adr.BG_BERLIN_DATA
-    sta $E0
-    lda $E1
-    adc #>adr.BG_BERLIN_DATA
-    sta $E1
-    clc
-    lda $E0
-    adc skyX
-    sta $E0
-    bcc restore_row
-    inc $E1
-restore_row:
-    lda yb
-    cmp #BG_TOP_Y
-    bcc restore_black
-    cmp #BG_TOP_Y+BG_H
-    bcc restore_sky
-    ; Hide WSYNC variance in a blank guard row after the road DLI.
-    cmp #GY+2
-    bcc restore_black
-    lda #$FF
-    bne restore_fill
-restore_black:
-    lda #0
-restore_fill:
-    ldy lastByte
-restore_fill_byte:
-    sta ($E2),y
-    dey
-    bpl restore_fill_byte
-    jmp restore_next
-restore_sky:
-    lda skipSky
-    bne restore_next
-    ldy lastByte
-restore_copy_byte:
+    .endr
+    jmp rest_next
+rest_loop:
     lda ($E0),y
     sta ($E2),y
     dey
-    bpl restore_copy_byte
-    clc
-    lda $E0
-    adc #64
-    sta $E0
-    bcc restore_next
-    inc $E1
-restore_next:
-    inc yb
-    lda yb
-    cmp rowLimit
-    beq restore_done
-    ; Rows are 40 bytes apart except at the ANTIC 4K split.
+    bpl rest_loop
+rest_next:
+    dec hb
+    beq rest_done
+    inx
     clc
     lda $E2
     adc #40
     sta $E2
-    bcc restore_stride_ok
+    bcc rest_same_page
     inc $E3
-restore_stride_ok:
-    lda yb
-    cmp splitY
-    bne restore_row
+rest_same_page:
+    cpx splitY
+    bne rest_row
+    ldy curBuf
     clc
     lda $E2
-    adc splitGap
+    adc rest_gap_lo,y
     sta $E2
-    bcc restore_gap_carry
-    inc $E3
-restore_gap_carry:
-    lda curBuf
-    lsr
-    beq restore_again
-    ; Buffer 2 continues at $D800, above the I/O area.
-    clc
     lda $E3
-    adc #8
+    adc rest_gap_hi,y
     sta $E3
-restore_again:
-    jmp restore_row
-restore_done:
+    jmp rest_row
+rest_entry:
+    .byte 30,25,20,15,10,5,0
+rest_gap_lo:
+    .byte 16,8,$10
+rest_gap_hi:
+    .byte 0,0,8
+rest_done:
+    pla
+    tax
   };
 end;
 
 procedure DrawBackground;
 var
   i, idx: Byte;
-  moved: Boolean;
 begin
-  moved := bufScrollX[curBuf] <> scrollX;
-  if bufScrollX[curBuf] = $FF then
-    RestoreRect(0, 0, SCR_WB, SCR_H, False)
-  else
-  begin
-    if dirtyCnt[curBuf] > 0 then
-      for i := 0 to dirtyCnt[curBuf] - 1 do
-      begin
-        idx := dirtyOff + i;
-        RestoreRect(dirtyX[idx], dirtyY[idx], dirtyW[idx], dirtyH[idx], moved);
-      end;
-    if moved then RestoreRect(0, BG_TOP_Y, SCR_WB, BG_H, False);
-  end;
-
-  if moved then
-    FastFillN(ROW_ADDR[bufOff + GY + 6], SCR_WB, $FF);
-  { All four screens advance in multiples of eight bytes. Restore
-    lane markings after objects have been erased from the road. }
-  asm {
-    lda curBuf
-    beq lane_first
-    lsr
-    beq lane_second
-    lda #0
-    .rept 10
-      sta BUF2_P2+32*40+4*#
-    .endr
-    jmp lane_done
-lane_first:
-    .rept 10
-      sta $B000+32*40+4*#
-    .endr
-    jmp lane_done
-lane_second:
-    lda #0
-    .rept 10
-      sta $1000+83*40+4*#
-    .endr
-lane_done:
-  };
+  if bufScrollX[curBuf] <> scrollX then
+    RestoreRect(0, 0, SCR_WB, SCR_H)
+  else if dirtyCnt[curBuf] > 0 then
+    for i := 0 to dirtyCnt[curBuf] - 1 do
+    begin
+      idx := dirtyOff + i;
+      RestoreRect(dirtyX[idx], dirtyY[idx], dirtyW[idx], dirtyH[idx]);
+    end;
   bufScrollX[curBuf] := scrollX;
   dirtyCnt[curBuf] := 0;
 end;
@@ -1496,17 +1255,14 @@ end;
 
 procedure DrawSniperWindow(sx, sy, flash: Byte);
 var
-  xb, splitGap: Byte;
+  xb: Byte;
 begin
   { SpawnWave places snipers on aligned, fully visible windows. }
   xb := sx shr 2;
   if flash = 0 then AddDirty(xb, sy - 6, 2, 11)
   else AddDirty(xb, sy - 6, 3, 11);
-  { SpawnWave uses y=54 or y=68. Only the y=54 window in buffer 1
-    crosses the row-51 gap. The recess is black, so masked sprite data
-    can be written directly after clearing the first row. }
-  splitGap := 0;
-  if (curBuf = 1) and (sy = 54) then splitGap := 8;
+  { SNIPER_Y keeps the window away from the row-51 gap of buffer 1.
+    The recess is black, so sprite data can be stored directly. }
   zpDst := ROW_ADDR[bufOff + sy - 6] + xb;
   asm {
     txa
@@ -1540,15 +1296,6 @@ sn_window_row:
     bcc sn_stride_done
     inc $E3
 sn_stride_done:
-    cpx #4
-    bne sn_split_done
-    clc
-    lda $E2
-    adc splitGap
-    sta $E2
-    bcc sn_split_done
-    inc $E3
-sn_split_done:
     cpx #18
     bne sn_window_row
     ldy #0
@@ -1765,8 +1512,13 @@ begin
   { Walker body }
   sxb := wx shr 2;
   cabDrop := 0;
+  drawPose := 0;
+  drawDrop := 0;
   if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
-    BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144])
+  begin
+    drawDrop := 24;
+    BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144]);
+  end
   else if walkMoved = 0 then
     BlitMasked(sxb, 81, 6, 48, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
   else
@@ -1775,6 +1527,8 @@ begin
     { Lower the cab one line during weight transfer. }
     r := Byte((wf and 2) shr 1);
     cabDrop := r;
+    drawDrop := r;
+    drawPose := wf + 1;
     BlitMasked(sxb, 81+r, 6, 24-r, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0]);
     if (wf and 1) = 0 then r := 0 else r := 144;
     case wf shr 1 of
@@ -1785,6 +1539,22 @@ begin
     end;
   end;
   if (gameState <> ST_OVER) or (overTimer >= WRECK_TICK) then DrawWalkerGun;
+  if fireCool >= 3 then
+  begin
+    { Muzzle flash }
+    r := gunX[7];
+    AddDirty(Byte(r - 2) shr 2, gunY[7] - 2, 2, 5);
+    for i := 0 to 2 do
+    begin
+      PlotPixel(r - 2 + i, gunY[7], 3);
+      PlotPixel(r - 1, gunY[7] - 1 + i, 3);
+    end;
+    if fireCool >= 4 then
+    begin
+      PlotPixel(r - 2, gunY[7] - 2, 3);
+      PlotPixel(r - 2, gunY[7] + 2, 3);
+    end;
+  end;
 
   { Climber & rope + attached bomb }
   if climberAct <> 0 then
@@ -2074,41 +1844,6 @@ begin
   DrawHud;
 end;
 
-{ Both panoramas stay in RAM. Exchange them when the leg changes. }
-procedure SelectPanorama(pano: Byte);
-begin
-  if pano <> panoNow then
-  begin
-    panoNow := pano;
-    zpSrc := Word(@BG_BERLIN_DATA[0]);
-    zpDst := PANO_B;
-    asm {
-      txa
-      pha
-      ldx #20
-      ldy #0
-pano_byte:
-      lda ($E0),y
-      pha
-      lda ($E2),y
-      sta ($E0),y
-      pla
-      sta ($E2),y
-      iny
-      bne pano_byte
-      inc $E1
-      inc $E3
-      dex
-      bne pano_byte
-      pla
-      tax
-    };
-  end;
-  bufScrollX[0] := $FF;
-  bufScrollX[1] := $FF;
-  bufScrollX[2] := $FF;
-end;
-
 { =========================================================================
   Gameplay Logic
   ========================================================================= }
@@ -2161,15 +1896,16 @@ begin
 
   { Window snipers (1 per wave, 2 in Leg 2 W3..W4) }
   snAct[0] := 1;
-  snX[0] := 28 + (num * 16);
-  snY[0] := 54 + ((num and 1) * 14);
+  i := (leg shl 2) + num - 1;
+  snX[0] := SNIPER_X0[i];
+  snY[0] := SNIPER_Y0[i];
   snCd[0] := 75;
   snFlash[0] := 0;
   if (leg = 1) and (num >= 3) then
   begin
     snAct[1] := 1;
-    snX[1] := 76;
-    snY[1] := 68;
+    snX[1] := SNIPER_X1[i];
+    snY[1] := SNIPER_Y1[i];
     snCd[1] := 110;
     snFlash[1] := 0;
   end;
@@ -2289,7 +2025,7 @@ begin
   walkerFrame := 0;
   stepTimer := 0;
   flashTimer := 0;
-  scrollX := 0;
+  SetView(VIEW_OFS[0]);
   gunPrevWX := $FF;
   cabDrop := 0;
   wx := 124;
@@ -2558,7 +2294,6 @@ begin
     if (latchKey and $3F) = KEY_RETURN then
       if gameState <> ST_PLAY then
       begin
-        SelectPanorama(0);
         ResetGame;
         Exit;
       end;
@@ -3273,7 +3008,7 @@ begin
       begin
         Inc(waveNum);
         { Advance the backdrop only when the previous wave is cleared. }
-        scrollX := (waveNum - 1) shl 3;
+        SetView(VIEW_OFS[(zoneLeg shl 2) + waveNum - 1]);
         SpawnWave(zoneLeg, waveNum);
         waveTimer := 20;
       end
@@ -3281,8 +3016,7 @@ begin
       begin
         zoneLeg := 1;
         waveNum := 1;
-        scrollX := 0;
-        SelectPanorama(1);
+        SetView(VIEW_OFS[4]);
         SpawnWave(1, 1);
         waveTimer := 20;
       end
@@ -3302,10 +3036,10 @@ begin
 
   InstallKernel;
 
-  color4 := ZONE_PAL_BERLIN[0];
-  color0 := ZONE_PAL_BERLIN[1];
-  color1 := $0E;
-  color2 := 0;
+  color4 := $00;     { four greys, as in the HTML version }
+  color0 := $04;
+  color1 := $08;
+  color2 := $0E;
 
   InitRowTable;
   ClearVideoRAM;
