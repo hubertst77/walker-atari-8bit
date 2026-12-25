@@ -22,6 +22,6 @@ if (mem(sym('GAMESTATE')) !== 2) throw Error('the game went on without the disk'
 m.insertDisk(disk);
 let t = 0;
 while (mem(sym('GAMESTATE')) !== 0) { frames(10); t += 10; if (t > 3000) throw Error('loading did not resume'); }
-const zone = new Uint8Array(fs.readFileSync(path.join(path.dirname(listing), '../assets_bin/campaign.bin'))).slice(45 * 256);
+const zone = new Uint8Array(fs.readFileSync(path.join(path.dirname(listing), '../assets_bin/campaign.bin'))).slice(48 * 256);
 for (let i = 0; i < 5104; i++) if (mem(sym('adr.BG_BERLIN_DATA') + i) !== zone[256 + i]) throw Error('art differs at ' + i);
 console.log(`[PASS] disk taken out for 8 s while loading; zone ${mem(sym('ZONENUM'))} intact ${(t / 50).toFixed(1)} s after its return`);

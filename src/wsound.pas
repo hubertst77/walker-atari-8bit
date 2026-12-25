@@ -43,8 +43,9 @@ const
 var
   chFrames, chPrio, chAudf, chStep, chDist, chVol, chDecay: array[0..3] of Byte;
 
-procedure PokeyInit; assembler;
-asm
+procedure PokeyInit;
+begin
+  asm {
     ldy #8
     lda #0
 pk_clear:
@@ -58,12 +59,14 @@ pk_idle:
     sta adr.chPrio,y
     dey
     bpl pk_idle
+  };
 end;
 
 { A channel keeps a sound of higher priority. Engines wait for the end of
   their own last pulse. chFrames goes last, the interrupt looks at it. }
-procedure PokeyPlay(cueId, prio: Byte); assembler;
-asm
+procedure PokeyPlay(cueId, prio: Byte);
+begin
+  asm {
     txa
     pha
     ldx cueId
@@ -95,11 +98,13 @@ pp_take:
 pp_done:
     pla
     tax
+  };
 end;
 
 { Called by the vertical blank only. Changes A, X and Y. }
-procedure PokeyTick; assembler;
-asm
+procedure PokeyTick;
+begin
+  asm {
     ldx #3
 pt_channel:
     lda adr.chFrames,x
@@ -135,6 +140,7 @@ pt_silence:
 pt_next:
     dex
     bpl pt_channel
+  };
 end;
 
 end.

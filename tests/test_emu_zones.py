@@ -12,7 +12,7 @@ from test_emu_renderer import INPUT_CALL, ROOT, change, row_addresses, sym
 from test_emu_machines import TARGET, loops
 
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
-SIZE = 45 * 256
+SIZE = 48 * 256
 
 
 def main():
@@ -25,7 +25,7 @@ def main():
                     f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f76', *loops(30)]
             for i, (state, _) in enumerate(steps):
                 cmds += [change('GAMESTATE', [state]), change('SCORE', [0x34, 0x12]), change('OVERTIMER', [0]), *loops(4),
-                         'c 02fc 0c', *loops(12), change('LIVES', [3]), f'write 0000 97ff {t}/{i}.low', f'write dfe0 ffff {t}/{i}.high']
+                         'c 02fc 0c', *loops(12), change('LIVES', [3]), f'write 0000 9aff {t}/{i}.low', f'write dfe0 ffff {t}/{i}.high']
             args = ['atari800', '-monitor', option, '-pal', '-nobasic', '-nosound', '-no-autosave-config', '-turbo',
                     *(['-run'] if media == 'xex' else []), str(ROOT / f'build/walker.{media}')]
             out = subprocess.run(args, input='\n'.join(cmds + ['quit']) + '\n', text=True, cwd=ROOT, timeout=90,
@@ -43,13 +43,15 @@ def main():
                 assert low[sym('GAMESTATE')] == 0, f'{where}: not playing'
                 assert low[sym('HUDMESSAGE')] != 255, f'{where}: LOADING left in the panel'
                 info = sym('adr.ZONE_INFO')
-                assert low[info:info + 51] == want[:51], f'{where}: zone table'
+                assert low[info:info + 71] == want[:71], f'{where}: zone table'
                 art = sym('adr.BG_BERLIN_DATA')
                 assert low[art:art + 5104] == want[256:256 + 5104], f'{where}: upper rows'
                 assert high[0xE4D0 - 0xDFE0:0xFC98 - 0xDFE0] == want[21 * 256:21 * 256 + 6088], f'{where}: lower rows'
                 assert high[0xE200 - 0xDFE0:0xE4D0 - 0xDFE0] == walker, f'{where}: walker players damaged'
                 rows = [high[y] + 256 * high[144 + y] for y in range(144)]
                 assert rows == row_addresses(low[sym('SCROLLX')]), f'{where}: row table'
+                size = 768 if zone else 140
+                assert low[0x9800:0x9800 + size] == want[45 * 256:45 * 256 + size], f'{where}: boss art'
                 shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x691], low[0x68C])
                 assert shades == tuple(want[40:45]), f'{where}: palette {shades}'
                 score = low[sym('SCORE')] + 256 * low[sym('SCORE') + 1]

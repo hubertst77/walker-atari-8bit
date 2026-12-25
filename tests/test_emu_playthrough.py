@@ -59,7 +59,7 @@ def main():
             for name in FIXED:
                 before, after = Path(t, name + '0').read_bytes(), Path(t, name + '1').read_bytes()
                 if name == 'art' and zone:      # the loader brought another panorama
-                    before = before[:720] + CAMPAIGN[(45 * zone + 21) * 256:][:6088]
+                    before = before[:720] + CAMPAIGN[(48 * zone + 21) * 256:][:6088]
                 assert before == after, f'{media}: {name} damaged'
             print(f'[PASS] {media.upper()} {option}: stage cleared after {(clear + 1) * TICKS} ticks, restarted, '
                   f'{ROUNDS * TICKS} ticks played, zone {zone} at the end, no enemy removed')
