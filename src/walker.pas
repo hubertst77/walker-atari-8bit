@@ -2454,15 +2454,16 @@ end;
   of colour 0 are transparent. All three buffers take the new part over. }
 procedure Decal(x, y, w, h: Byte; art: Word);
 var
-  keep: Byte;
+  keep, i: Byte;
 begin
   x := x shr 2;
   if x > SCR_WB - w then x := SCR_WB - w;
   zpSrc := art;
   zpDst := STREET + Word(y - PANO_ROWS) * 40 + x;
   keep := curBuf;
-  for curBuf := 0 to 2 do
+  for i := 0 to 2 do
   begin
+    curBuf := i;
     dirtyOff := curBuf * MAX_DIRTY;
     AddDirty(x, y, w, h);
   end;
