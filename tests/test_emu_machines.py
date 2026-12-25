@@ -20,7 +20,7 @@ def loops(n):
 
 
 def main():
-    high = (ROOT / 'assets_bin/high_ram.bin').read_bytes()
+    high = (ROOT / 'assets_bin/high_ram.bin').read_bytes()[:6808]
     for media in ('atr', 'xex'):
         for name, options in MACHINES.items():
             with tempfile.TemporaryDirectory() as t:

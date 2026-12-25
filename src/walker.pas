@@ -62,6 +62,7 @@ const
   PLAYERS     = $E200;   { walker: cab and 9 leg poses, 3 columns of 24 lines }
   PANO_HIGH   = $E4D0;   { panorama rows 58..118 }
   STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
+  TILT        = $1E88;   { players of the three tilted cabs, 72 bytes each }
   HIGH_LOAD   = $A000;   { this block arrives with the program file }
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -597,9 +598,9 @@ body_leg3:
     bne body_leg3
     jmp body_same
 cab_lo:
-    .byte <PLAYERS,<adr.SPR_TILT_P,<(adr.SPR_TILT_P+72),<(adr.SPR_TILT_P+144)
+    .byte <PLAYERS,<TILT,<(TILT+72),<(TILT+144)
 cab_hi:
-    .byte >PLAYERS,>adr.SPR_TILT_P,>(adr.SPR_TILT_P+72),>(adr.SPR_TILT_P+144)
+    .byte >PLAYERS,>TILT,>(TILT+72),>(TILT+144)
 leg_lo:
     .rept 9
       .byte <(PLAYERS+72+72*#)
@@ -688,6 +689,12 @@ ker_pano:
     lda $E1
     cmp #>HIGH_LOAD+27
     bne ker_pano
+ker_tilt:
+    lda HIGH_LOAD+6808,y
+    sta TILT,y
+    iny
+    cpy #216
+    bne ker_tilt
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
@@ -1169,10 +1176,14 @@ end;
 
 { Compose walker rows from the clean background, mask and data in one
   pass. Nothing has to be erased first, so it is drawn before the others. }
-procedure BlitWalker(xb, row, h: Byte; dataPtr, maskPtr: PByte);
+procedure BlitWalker(xb, row, h, part: Byte);
+var
+  ofs: Word;
 begin
-  zpSrc := Word(dataPtr);
-  zpMsk := Word(maskPtr);
+  { Parts of 144 bytes: four cabs, then nine leg poses }
+  ofs := part * 144;
+  zpSrc := Word(@SPR_WALKER_D[0]) + ofs;
+  zpMsk := Word(@SPR_WALKER_M[0]) + ofs;
   zpDst := ROW_ADDR[bufOff + row] + xb;
   asm {
     txa
@@ -1280,7 +1291,7 @@ procedure AimGun;
 var
   i: Byte;
   dx, dy, fx, fy, ox, oy: SmallInt;
-  cab: Byte;
+  cab, run, rise: Byte;
 begin
   { The cab is blitted on byte columns. Mount the gun on the drawn cab,
     not on wx, or the barrel slides in and out on every step. }
@@ -1311,15 +1322,21 @@ begin
     end;
     { A line is about half as high as a pixel is wide, so the head tilts
       9 degrees at a quarter of the run and 27 at nine tenths. }
-    if dx < 0 then dx := -dx;
-    if dy < 0 then
+    run := gunX[7];
+    if run < cab + 9 then run := cab + 9 - run else run := run - (cab + 9);
+    rise := gunY[7];
+    headPose := 0;
+    if rise > GY - 29 + cabDrop then
     begin
-      dy := -dy;
-      if dy * 4 <= dx then headPose := 0
-      else if dy <= dx then headPose := 1
-      else headPose := 2;
+      rise := (rise - (GY - 29 + cabDrop)) shl 2;
+      if rise > run then headPose := 3;
     end
-    else if dy * 4 <= dx then headPose := 0 else headPose := 3;
+    else
+    begin
+      rise := GY - 29 + cabDrop - rise;
+      if rise > run then headPose := 2
+      else if Byte(rise shl 2) > run then headPose := 1;
+    end;
   end;
 end;
 
@@ -1541,41 +1558,22 @@ begin
   begin
     drawDrop := 24;
     RestoreRect(sxb, 81, 6, 24);
-    BlitWalker(sxb, 105, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144]);
   end
   else
   begin
-    wf := walkerFrame and 7;
-    r := 0;
     if walkMoved <> 0 then
     begin
       { Lower the cab one line during weight transfer. }
-      r := Byte((wf and 2) shr 1);
-      cabDrop := r;
-      drawDrop := r;
+      wf := walkerFrame and 7;
+      cabDrop := Byte((wf and 2) shr 1);
       drawPose := wf + 1;
-      if r <> 0 then RestoreRect(sxb, 81, 6, 1);
+      if cabDrop <> 0 then RestoreRect(sxb, 81, 6, 1);
     end;
+    drawDrop := cabDrop;
     AimGun;
-    if headPose = 0 then
-      BlitWalker(sxb, 81 + r, 24 - r, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
-    else
-    begin
-      BlitWalker(sxb, 81 + r, 24 - r, @SPR_TILT_D[(headPose - 1) * 144], @SPR_TILT_M[(headPose - 1) * 144]);
-    end;
-    if walkMoved = 0 then
-      BlitWalker(sxb, 105, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144])
-    else
-    begin
-      if (wf and 1) = 0 then r := 0 else r := 144;
-      case wf shr 1 of
-        0: BlitWalker(sxb, 105, 24, @SPR_WALKER_1_D[r], @SPR_WALKER_1_M[r]);
-        1: BlitWalker(sxb, 105, 24, @SPR_WALKER_2_D[r], @SPR_WALKER_2_M[r]);
-        2: BlitWalker(sxb, 105, 24, @SPR_WALKER_3_D[r], @SPR_WALKER_3_M[r]);
-        3: BlitWalker(sxb, 105, 24, @SPR_WALKER_4_D[r], @SPR_WALKER_4_M[r]);
-      end;
-    end;
+    BlitWalker(sxb, 81 + cabDrop, 24 - cabDrop, headPose);
   end;
+  BlitWalker(sxb, 105, 24, 4 + drawPose);
 
   { Window snipers (drawn on ruins background before foreground entities) }
   for i := 0 to MAX_SNIPER - 1 do

@@ -19,7 +19,7 @@ def main():
         tmp = Path(name)
         commands = [f'bpc {INPUT_CALL:04x}', 'cont', f'write 2000 97ff {tmp}/ref',
                     f'c 1f68 20 {entry & 255:02x} {entry >> 8:02x} ea', 'bpc 1f6b']
-        data, mask = [sym('adr.SPR_WALKER_0_' + suffix) for suffix in ('D','M')]
+        data, mask = [sym('adr.SPR_WALKER_' + suffix) for suffix in ('D','M')]
         for i, (buf, x, y, w, h) in enumerate(cases):
             region = ('a000 b68f', '0800 1e87', 'c000 de8f')[buf]
             commands += [f'f {region} 96', change('CURBUF',[buf]),

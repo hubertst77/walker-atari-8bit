@@ -5,24 +5,32 @@ from PIL import Image
 from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run, sym
 
 # PMG is painted at the flip of the frame it belongs to, hence three loops.
-players = (ROOT / 'assets_bin/high_ram.bin').read_bytes()[:720]
+players = (ROOT / 'assets_bin/high_ram.bin').read_bytes()
+tilted = players[6808:]
+assert len(tilted) == 216
+heads = set()
 with TemporaryDirectory() as name:
-    for frame in range(8):
+    for frame, (cx, cy) in [(f, a) for f in range(8) for a in ((52, 120), (10, 99), (60, 60), (118, 20))]:
         # WALKDIR stays held because the input call is skipped.
         commands = initial_commands() + [change('GAMESTATE', [0]), change('WAVETIMER', [250]),
             change('WX', [120]), change('WALKDIR', [255, 255]), change('WALKERFRAME', [frame]),
+            change('CX', [cx]), change('CY', [cy]),
             f'c {INPUT_CALL:04x} ea ea ea', 'cont', 'cont', 'cont',
             f'write 9d00 9fff {name}/p', f'write 8000 97ff {name}/v']
         run(commands)
         shown, var = Path(name, 'p').read_bytes(), Path(name, 'v').read_bytes()
         pose, drop = var[sym('OLDPOSE') - 0x8000], var[sym('OLDDROP') - 0x8000]
+        head = var[sym('OLDHEAD') - 0x8000]
+        heads.add(head)
+        cab = players[:72] if head == 0 else tilted[72 * head - 72:72 * head]
         assert 1 <= pose <= 8 and drop == ((pose - 1) & 2) >> 1, (pose, drop)
         for c in range(3):
             want = bytearray(256)
-            want[113 + drop:137] = players[24 * c:24 * c + 24 - drop]
+            want[113 + drop:137] = cab[24 * c:24 * c + 24 - drop]
             want[137:161] = players[72 + 72 * pose + 24 * c:72 + 72 * pose + 24 * c + 24]
             assert shown[256 * c:256 * c + 256] == want, f'player {c + 1}, pose {pose}'
-print('[PASS] P1..P3 hold the drawn walker pose in all eight phases')
+assert heads == {0, 1, 2, 3}, heads
+print('[PASS] P1..P3 hold the drawn walker pose: eight strides, four head angles')
 for media in ('atr', 'xex'):
     im = Image.open(ROOT / f'build/headless-{media}-000.png').convert('RGB')
     assert im.size == (336, 240)

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     xex = Path(sys.argv[1])
     data = (ROOT / 'assets_bin/high_ram.bin').read_bytes()
-    assert len(data) == 6808, len(data)  # ends below the GR.0 screen at $BC20
+    assert len(data) == 7024, len(data)  # ends below the GR.0 screen at $BC20
     # LDA $D301 / ORA #2 / STA $D301 / LDA #1 / STA BASICF / RTS
     stub = bytes((0xAD, 0x01, 0xD3, 0x09, 0x02, 0x8D, 0x01, 0xD3, 0xA9, 0x01, 0x8D, 0xF8, 0x03, 0x60))
     segment = struct.pack('<HH', 0x0600, 0x0600 + len(stub) - 1) + stub

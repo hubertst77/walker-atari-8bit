@@ -235,33 +235,23 @@ def build():
     src = src.replace('@TABLES@', table('VIEW_OFS', VIEWS) + ''.join(
         table(f'SNIPER_{"XY"[k]}{i}', [s[i][k] for s in spots]) for i in (0, 1) for k in (0, 1)))
     grids = walker()
-    cab, legs, tilt = [], [], {'D': b'', 'M': b'', 'P': b''}
+    # One table: four cabs (level, 18 and 36 degrees up, 18 down), then nine leg poses.
+    cabs, legs = [], []
     for n, g in enumerate(grids):
         d, m, p = split_walker(g, 81)
-        if n > 8:
-            tilt['D'] += d[:24].tobytes()
-            tilt['M'] += m[:24].tobytes()
-            tilt['P'] += p[:24].T.tobytes()
-            continue
-        if n == 0:
-            assets['SPR_WALKER_0_D'], assets['SPR_WALKER_0_M'] = d.tobytes(), m.tobytes()
-            cab.append(p[:24].T.tobytes())
-        legs.append(p[24:].T.tobytes())
-        if n:
-            key = f'SPR_WALKER_{(n - 1) // 2 + 1}_'
-            half = (n - 1) % 2
-            for suffix, part in (('D', d), ('M', m)):
-                buf = bytearray(assets[key + suffix])
-                buf[half * 144:half * 144 + 144] = part[24:].tobytes()
-                assets[key + suffix] = bytes(buf)
-    src = src.rstrip() + '\n\n' + ''.join(
-        f'  SPR_TILT_{k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
-            ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n'
-        for k, v in tilt.items())
-    assets['SPR_TILT_D'], assets['SPR_TILT_M'] = tilt['D'], tilt['M']
+        if n == 0 or n > 8:
+            cabs.append((d[:24], m[:24], p[:24]))
+        if n <= 8:
+            legs.append((d[24:], m[24:], p[24:]))
+    parts = cabs + legs
+    src = re.sub(r'  SPR_WALKER_\d_[DM]:[^;]*;\n?', '', src).rstrip() + '\n\n'
+    for k, column in (('D', 0), ('M', 1)):
+        v = b''.join(part[column].tobytes() for part in parts)
+        assets[f'SPR_WALKER_{k}'] = v
+        src += f'  SPR_WALKER_{k}: array[0..{len(v) - 1}] of Byte = ($00);\n\n'
     drawn = sprites()
     for key in list(assets):
-        if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key or 'TILT' in key:
+        if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key:
             continue
         name = key[4:-2]
         wb = int(re.search(r'\b' + name.split('_')[0] + r'_WB\s*=\s*(\d+)', src)[1])
@@ -279,10 +269,13 @@ def build():
         lines = [', '.join(f'${v:02X}' for v in data[i:i + 16]) for i in range(0, len(data), 16)]
         return f'{m[1]}: array[0..{len(data) - 1}]{m[2]}= (\n    ' + ',\n    '.join(lines) + '\n  );'
     (ROOT / 'src/generated/stage1_assets.inc').write_text(re.sub(pat, emit, src, flags=re.S))
-    players = b''.join(cab + legs)
-    assert len(players) == 720
+    columns = lambda group: b''.join(part[2].T.tobytes() for part in group)
+    players = columns(cabs[:1] + legs)
+    tilted = columns(cabs[1:])
+    assert len(players) == 720 and len(tilted) == 216
     high = players + strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     assert len(high) == 720 + (SKY_ROWS - LOW_ROWS) * STRIP_WB + STREET_ROWS * 40 == 6808
+    high += tilted                   # goes to $1E88
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
     return assets, pano, players
 

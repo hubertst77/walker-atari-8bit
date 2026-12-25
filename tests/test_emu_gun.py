@@ -17,26 +17,38 @@ def half_towards_zero(value):
     return value // 2 if value >= 0 else -((-value) // 2)
 
 
+def head_pose(ox, oy, tip_x, tip_y):
+    """0 level, 1 and 2 raised by 18 and 36 degrees, 3 lowered by 18."""
+    run, rise = abs(tip_x - ox), oy - tip_y
+    if rise < 0:
+        return 3 if -rise * 4 > run else 0
+    return 2 if rise > run else 1 if rise * 4 > run else 0
+
+
 def expected(wx, cx, cy):
     bg = view(VIEW_OFS[0])
-    data, mask = sprite('SPR_WALKER_0_D'), sprite('SPR_WALKER_0_M')
+    data, mask = sprite('SPR_WALKER_D'), sprite('SPR_WALKER_M')
     pixels = {}
     xb = wx // 4
-    for y in range(81, 129):
-        for col in range(xb - 1, min(xb + 7, 40)):
-            value = bg[y][col]
-            if xb <= col < xb + 6:
-                i = (y - 81)*6 + col - xb
-                value = (value & mask[i]) | data[i]
-            pixels[y, col] = value
     ox = (wx & 0xFC) + 9  # the gun is mounted on the byte-aligned cab
     dx, dy = cx - ox, cy - 99
     while abs(dx) > 20 or abs(dy) > 20:
         dx, dy = half_towards_zero(dx), half_towards_zero(dy)
-    fx, fy = ox*16, 99*16
+    points, fx, fy = [], ox*16, 99*16
     for _ in range(8):
         fx, fy = fx + dx, fy + dy
-        x, y = fx // 16, fy // 16
+        points.append((fx // 16, fy // 16))
+    pose = head_pose(ox, 99, *points[-1])
+    for y in range(81, 129):
+        for col in range(xb - 1, min(xb + 7, 40)):
+            value = bg[y][col]
+            if xb <= col < xb + 6:
+                # Four cabs of 24 rows, then the leg poses; 4 is the idle stance.
+                part, row = (pose, y - 81) if y < 105 else (4, y - 105)
+                i = part*144 + row*6 + col - xb
+                value = (value & mask[i]) | data[i]
+            pixels[y, col] = value
+    for x, y in points:
         pixels[y, x // 4] |= 0xC0 >> ((x % 4)*2)
     return pixels
 
