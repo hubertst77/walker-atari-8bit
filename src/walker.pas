@@ -405,17 +405,6 @@ row_done:
   };
 end;
 
-procedure ClearVideoRAM;
-begin
-  FillChar(Pointer(SCREEN_ADDR), 102 * 40, 0);
-  FillChar(Pointer(SCREEN_P2), 42 * 40, 0);
-  FillChar(Pointer(BUF1_P1), 51 * 40, 0);
-  FillChar(Pointer(BUF1_P2), 93 * 40, 0);
-  FillChar(Pointer(BUF2_P1), 102 * 40, 0);
-  FillChar(Pointer(BUF2_P2), 42 * 40, 0);
-  FillChar(Pointer(HUD_ADDR), 24 * 40, 0);
-end;
-
 procedure InitPMG;
 begin
   FillChar(Pointer(PMG_BASE + $300), $0500, 0);
@@ -1667,6 +1656,12 @@ cap_skip:
   };
 end;
 
+{ Shape followed by its mask, x in pixels. }
+procedure Sprite(x, y, w, h: Byte; shape: Word);
+begin
+  BlitMasked(x shr 2, y, w, h, Pointer(shape), Pointer(shape + w * h));
+end;
+
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
@@ -1713,78 +1708,61 @@ begin
 
   { Gun Tower }
   if towerAct <> 0 then
-    BlitMasked(towerX shr 2, GY - TOWER_H + 1, TOWER_WB, TOWER_H,
-               @SPR_TOWER_D[0], @SPR_TOWER_M[0]);
+    Sprite(towerX, GY - TOWER_H + 1, TOWER_WB, TOWER_H, Word(@SPR_TOWER_D));
 
   { Mines }
   for i := 0 to MAX_MINE - 1 do
     if mineAct[i] <> 0 then
-      BlitMasked(mineX[i] shr 2, GY - MINE_H + 1, MINE_WB, MINE_H,
-                 @SPR_MINE_D[0], @SPR_MINE_M[0]);
+      Sprite(mineX[i], GY - MINE_H + 1, MINE_WB, MINE_H, Word(@SPR_MINE_D));
 
   { Supply crate }
   if crateAct <> 0 then
-    BlitMasked(crateX shr 2, crateY - CRATE_H, CRATE_WB, CRATE_H,
-               @SPR_CRATE_D[0], @SPR_CRATE_M[0]);
+    Sprite(crateX, crateY - CRATE_H, CRATE_WB, CRATE_H, Word(@SPR_CRATE_D));
 
   { Plane }
   if planeAct <> 0 then
   begin
-    if (frameCnt and 2) = 0 then
-      BlitMasked(planeX shr 2, planeY, PLANE_WB, PLANE_H, @SPR_PLANE_0_D[0], @SPR_PLANE_0_M[0])
-    else
-      BlitMasked(planeX shr 2, planeY, PLANE_WB, PLANE_H, @SPR_PLANE_1_D[0], @SPR_PLANE_1_M[0]);
+    if (frameCnt and 2) = 0 then bossPtr := 0 else bossPtr := 2 * PLANE_WB * PLANE_H;
+    Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D) + bossPtr);
   end;
 
   { Bomber }
   if bomberAct <> 0 then
   begin
-    if (frameCnt and 2) = 0 then
-      BlitMasked(bomberX shr 2, bomberY, BOMBER_WB, BOMBER_H, @SPR_BOMBER_0_D[0], @SPR_BOMBER_0_M[0])
-    else
-      BlitMasked(bomberX shr 2, bomberY, BOMBER_WB, BOMBER_H, @SPR_BOMBER_1_D[0], @SPR_BOMBER_1_M[0]);
+    if (frameCnt and 2) = 0 then bossPtr := 0 else bossPtr := 2 * BOMBER_WB * BOMBER_H;
+    Sprite(bomberX, bomberY, BOMBER_WB, BOMBER_H, Word(@SPR_BOMBER_0_D) + bossPtr);
   end;
 
   { Paratroopers }
   for i := 0 to MAX_PARA - 1 do
     if paraAct[i] <> 0 then
     begin
-      if ((frameCnt + i * 4) and 8) = 0 then
-        BlitMasked(paraX[i] shr 2, paraY[i], PARA_WB, PARA_H, @SPR_PARA_0_D[0], @SPR_PARA_0_M[0])
-      else
-        BlitMasked(paraX[i] shr 2, paraY[i], PARA_WB, PARA_H, @SPR_PARA_1_D[0], @SPR_PARA_1_M[0]);
+      if ((frameCnt + i * 4) and 8) = 0 then bossPtr := 0 else bossPtr := 2 * PARA_WB * PARA_H;
+      Sprite(paraX[i], paraY[i], PARA_WB, PARA_H, Word(@SPR_PARA_0_D) + bossPtr);
     end;
 
   { Helicopter }
   if heliAct <> 0 then
   begin
-    if (frameCnt and 4) = 0 then
-      BlitMasked(heliX shr 2, heliY, HELI_WB, HELI_H, @SPR_HELI_0_D[0], @SPR_HELI_0_M[0])
-    else
-      BlitMasked(heliX shr 2, heliY, HELI_WB, HELI_H, @SPR_HELI_1_D[0], @SPR_HELI_1_M[0]);
+    if (frameCnt and 4) = 0 then bossPtr := 0 else bossPtr := 2 * HELI_WB * HELI_H;
+    Sprite(heliX, heliY, HELI_WB, HELI_H, Word(@SPR_HELI_0_D) + bossPtr);
   end;
 
   { Truck }
   if truckAct <> 0 then
-    BlitMasked(truckX shr 2, GY - TRUCK_H + 1, TRUCK_WB, TRUCK_H,
-               @SPR_TRUCK_D[0], @SPR_TRUCK_M[0]);
+    Sprite(truckX, GY - TRUCK_H + 1, TRUCK_WB, TRUCK_H, Word(@SPR_TRUCK_D));
 
   { Tanks }
   for i := 0 to MAX_TANK - 1 do
     if tankAct[i] <> 0 then
-      BlitMasked(tankX[i] shr 2, GY - TANK_H + 1, TANK_WB, TANK_H,
-                 @SPR_TANK_D[0], @SPR_TANK_M[0]);
+      Sprite(tankX[i], GY - TANK_H + 1, TANK_WB, TANK_H, Word(@SPR_TANK_D));
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do
     if solAct[i] <> 0 then
     begin
-      if ((frameCnt + i) and 4) = 0 then
-        BlitMasked(solX[i] shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
-                   @SPR_SOL_0_D[0], @SPR_SOL_0_M[0])
-      else
-        BlitMasked(solX[i] shr 2, GY - SOL_H + 1, SOL_WB, SOL_H,
-                   @SPR_SOL_1_D[0], @SPR_SOL_1_M[0]);
+      if ((frameCnt + i) and 4) = 0 then bossPtr := 0 else bossPtr := 2 * SOL_WB * SOL_H;
+      Sprite(solX[i], GY - SOL_H + 1, SOL_WB, SOL_H, Word(@SPR_SOL_0_D) + bossPtr);
     end;
 
   { Armored Train Boss (5 cars) }
@@ -1856,7 +1834,7 @@ begin
         Inc(ry, 2);
       end;
     end;
-    BlitMasked(climberX shr 2, climberY, SOL_WB, SOL_H, @SPR_SOL_FLIP_D[0], @SPR_SOL_FLIP_M[0]);
+    Sprite(climberX, climberY, SOL_WB, SOL_H, Word(@SPR_SOL_FLIP_D));
   end;
 
   if bombTimer > 0 then
@@ -2329,9 +2307,15 @@ end;
 procedure LimitActiveEnemies; forward;
 
 procedure SpawnWave(leg, num: Byte);
+const
+  { Bits: crate, truck, plane, climber, bomber, second tank, helicopter, tower }
+  WaveUnits: array[0..7] of Byte = (0, 3, 76, 82, 12, 19, 200, 62);
 var
-  i, solCnt: Byte;
+  i, solCnt, units: Byte;
 begin
+  i := (leg shl 2) + num - 1;
+  units := WaveUnits[i];
+  if (zoneNum >= 2) and (i = 1) then units := units or 128;
   solCnt := 2 + num + leg + zoneNum;
   if solCnt > MAX_SOL then solCnt := MAX_SOL;
   for i := 0 to solCnt - 1 do
@@ -2358,7 +2342,7 @@ begin
   end;
 
   { Supply crate on W2 of each leg }
-  if num = 2 then
+  if units and 1 <> 0 then
   begin
     crateAct := 1;
     crateX := 104;
@@ -2366,7 +2350,7 @@ begin
   end;
 
   { Truck unloading infantry on W2 & W4 of each leg }
-  if (num = 2) or (num = 4) then
+  if units and 2 <> 0 then
   begin
     truckAct := 1;
     truckX := 0;
@@ -2380,7 +2364,7 @@ begin
   end;
 
   { Plane + paratroopers on Leg 1 W3, Leg 2 W1 & W4 }
-  if ((leg = 0) and (num = 3)) or ((leg = 1) and ((num = 1) or (num = 4))) then
+  if units and 4 <> 0 then
   begin
     planeAct := 1;
     planeX := 0;
@@ -2390,7 +2374,7 @@ begin
   end;
 
   { Climber with bomb on Leg 1 W3, Leg 2 W1/W3/W4 }
-  if ((leg = 0) and (num = 3)) or ((leg = 1) and (num <> 2)) then
+  if units and 8 <> 0 then
   begin
     climberAct := 1;
     climberPhase := 0;
@@ -2402,7 +2386,7 @@ begin
   end;
 
   { Bomber on Leg 1 W4, Leg 2 W2 & W4 }
-  if ((leg = 0) and (num = 4)) or ((leg = 1) and ((num = 2) or (num = 4))) then
+  if units and 16 <> 0 then
   begin
     bomberAct := 1;
     bomberX := 0;
@@ -2421,7 +2405,7 @@ begin
     mineAct[0] := 1;
     mineX[0] := 84 + (num * 6);
   end;
-  if (leg = 1) and (num = 4) then
+  if units and 32 <> 0 then
   begin
     tankAct[1] := 1;
     tankX[1] := 72;
@@ -2430,7 +2414,7 @@ begin
   end;
 
   { Helicopter on Leg 1 W3..W4, Leg 2 W3 }
-  if ((leg = 0) and (num >= 3)) or ((leg = 1) and (num = 3)) then
+  if units and 64 <> 0 then
   begin
     heliAct := 1;
     heliX := 10;
@@ -2440,7 +2424,7 @@ begin
   end;
 
   { Gun Tower on Leg 2 W3, later zones have one on Leg 1 W2 too }
-  if ((leg = 1) and (num = 3)) or ((zoneNum >= 2) and (leg = 0) and (num = 2)) then
+  if units and 128 <> 0 then
   begin
     towerAct := 1;
     towerX := 20;
@@ -3578,7 +3562,6 @@ begin
   color2 := $0E;
 
   InitRowTable;
-  ClearVideoRAM;
   BuildDisplayList;
   sdlstl := DL_ADDR;
   InitPMG;
