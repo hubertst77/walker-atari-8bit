@@ -175,7 +175,8 @@ var
   prevP0Y, prevP3Y: Byte;
   oldShotY: array[0..3] of Byte;
   markY: array[0..1] of Byte;
-  gunPrevWX, gunPrevCX, gunPrevCY: Byte;
+  gunPrevWX, gunPrevCX, gunPrevCY, gunPrevDrop: Byte;
+  cabDrop: Byte;           { the cab sinks one line during weight transfer }
   gunX, gunY: array[0..7] of Byte;
 
   { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
@@ -1121,14 +1122,19 @@ procedure AimGun;
 var
   i: Byte;
   dx, dy, fx, fy, ox, oy: SmallInt;
+  cab: Byte;
 begin
-  if (gunPrevWX <> wx) or (gunPrevCX <> cx) or (gunPrevCY <> cy) then
+  { The cab is blitted on byte columns. Mount the gun on the drawn cab,
+    not on wx, or the barrel slides in and out on every step. }
+  cab := wx and $FC;
+  if (gunPrevWX <> cab) or (gunPrevCX <> cx) or (gunPrevCY <> cy) or (gunPrevDrop <> cabDrop) then
   begin
-    gunPrevWX := wx;
+    gunPrevWX := cab;
+    gunPrevDrop := cabDrop;
     gunPrevCX := cx;
     gunPrevCY := cy;
-    ox := SmallInt(wx) + 9;
-    oy := GY - 29;
+    ox := cab + 9;
+    oy := GY - 29 + cabDrop;
     dx := SmallInt(cx) - ox;
     dy := SmallInt(cy) - oy;
     while (dx > 20) or (dx < -20) or (dy > 20) or (dy < -20) do
@@ -1415,6 +1421,7 @@ begin
 
   { Walker body }
   sxb := wx shr 2;
+  cabDrop := 0;
   if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
     BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144])
   else if walkMoved = 0 then
@@ -1424,6 +1431,7 @@ begin
     wf := walkerFrame and 7;
     { Lower the cab one line during weight transfer. }
     r := Byte((wf and 2) shr 1);
+    cabDrop := r;
     BlitMasked(sxb, 81+r, 6, 24-r, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0]);
     if (wf and 1) = 0 then r := 0 else r := 144;
     case wf shr 1 of
@@ -1978,6 +1986,7 @@ begin
   flashTimer := 0;
   scrollX := 0;
   gunPrevWX := $FF;
+  cabDrop := 0;
   wx := 124;
   cx := 52;
   cy := 120;

@@ -29,10 +29,11 @@ def expected(wx, cx, cy):
                 i = (y - 81)*6 + col - xb
                 value = (value & mask[i]) | data[i]
             pixels[y, col] = value
-    dx, dy = cx - (wx + 9), cy - 99
+    ox = (wx & 0xFC) + 9  # the gun is mounted on the byte-aligned cab
+    dx, dy = cx - ox, cy - 99
     while abs(dx) > 20 or abs(dy) > 20:
         dx, dy = half_towards_zero(dx), half_towards_zero(dy)
-    fx, fy = (wx + 9)*16, 99*16
+    fx, fy = ox*16, 99*16
     for _ in range(8):
         fx, fy = fx + dx, fy + dy
         x, y = fx // 16, fy // 16
@@ -43,7 +44,7 @@ def expected(wx, cx, cy):
 def main():
     with tempfile.TemporaryDirectory(prefix='walker-gun-') as name:
         tmp = Path(name)
-        for wx in (88, 124, 136):
+        for wx in (88, 124, 126, 136):
             for cx in (6, 52, 152):
                 for cy in (12, 80, 124):
                     cmds = initial_commands() + [
@@ -65,7 +66,7 @@ def main():
                             actual = data[off + col]
                             assert actual == value, (f'buf={buf} wx={wx} cx={cx} cy={cy} '
                                                      f'y={y} xbyte={col}: ${actual:02X} != ${value:02X}')
-        print('[PASS] Atari800: Walker gun and body match reference for 27 aim/position combinations')
+        print('[PASS] Atari800: Walker gun and body match reference for 36 aim/position combinations')
 
 
 if __name__ == '__main__':

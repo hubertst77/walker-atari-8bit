@@ -27,6 +27,9 @@ emu-regression:
 	$(PYTHON) tests/test_emu_shots.py
 	$(PYTHON) tests/test_emu_wave_limit.py
 	$(PYTHON) tests/test_emu_walk_limit.py
+	$(PYTHON) tests/test_emu_gun_walk.py
+	$(PYTHON) tests/test_emu_multihit.py
+	$(PYTHON) tests/test_emu_game_over.py
 	$(PYTHON) tests/test_emu_combat.py
 	$(PYTHON) tests/test_emu_campaign.py
 

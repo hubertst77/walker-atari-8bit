@@ -46,7 +46,7 @@ jobs:
           rc=0
           run_test() { name="$1"; shift; if "$@" > "ci_out/$name.log" 2>&1; then echo "$name PASS" >> ci_out/summary.txt; else echo "$name FAIL" >> ci_out/summary.txt; rc=1; fi; }
           run_test emu-controls python3 tests/test_emu_controls.py
-          for t in renderer restore blit gun sniper shots wave_limit walk_limit combat campaign; do
+          for t in renderer restore blit gun sniper shots wave_limit walk_limit gun_walk multihit game_over combat campaign; do
             run_test "emu-$t" python3 tests/test_emu_$t.py
           done
           cat ci_out/summary.txt
