@@ -46,7 +46,45 @@ ZONES = (
     ('EAST  ', 'me', (0x12, 0x18, 0x1C), 0x1A, 0x0C, 2),
     ('WAR   ', 'war', (0x94, 0x98, 0x9C), 0x9A, 0x2A, 1),
 )
-ZONE_SECTORS = 45                # 1 table, 20 upper rows, 24 lower rows and street
+ZONE_SECTORS = 48                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss
+# art box, half width in bytes, height, shades, hp, ticks between shots, muzzle x, y, name
+BOSSES = (
+    (None, 0, 0, (), 0, 0, 0, 0, 'ARMORED TRAIN '),
+    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 25, 46, 42, 4, 'SIEGE DOZER   '),
+    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 28, 62, 26, 6, 'ROCKET CARRIER'),
+    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 34, 42, 44, 18, 'ASSAULT SHIP  '),
+)
+
+
+def boss_sprite(n):
+    """Left and right half: data, data, mask, mask. The train car sits there in Berlin."""
+    box, half, h, cuts = BOSSES[n][:4]
+    im = Image.open(HTML / 'enemies/zone-bosses.png').convert('RGBA').crop(box)
+    px = np.asarray(im).astype(int)
+    lum_ = .3 * px[..., 0] + .59 * px[..., 1] + .11 * px[..., 2]
+    on = px[..., 3] > 127
+    cuts = np.percentile(lum_[on], cuts)
+    w = half * 8
+    q, solid = np.zeros((h, w), int), np.zeros((h, w), bool)
+    for r in range(h - 1):
+        for c in range(w - 2):
+            cell = (slice(int(r * px.shape[0] / (h - 1)), int(np.ceil((r + 1) * px.shape[0] / (h - 1)))),
+                    slice(int(c * px.shape[1] / (w - 2)), int(np.ceil((c + 1) * px.shape[1] / (w - 2)))))
+            if on[cell].mean() < .45:
+                continue
+            votes = np.bincount(np.digitize(lum_[cell][on[cell]], cuts), minlength=4) * [1.15, 1, 1, 1.3]
+            q[r + 1, c + 1], solid[r + 1, c + 1] = votes.argmax(), True
+    if n < 3:                    # stands on the street, where colour 3 belongs to the soldiers
+        q[115 - (129 - h):] = np.minimum(q[115 - (129 - h):], 2)
+    key = np.asarray(Image.fromarray((solid * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
+    d, m = pack(q), pack(np.where(key, 0, 3))
+    return b''.join(a.tobytes() for a in (d[:, :half], d[:, half:], m[:, :half], m[:, half:]))
+
+
+def train_car():
+    car = sprites()['CAR']
+    solid = SOLID[FILES['CAR']]
+    return pack(car).tobytes() + pack(np.where(keyline(car + solid), 0, 3)).tobytes()
 
 
 def zone_panorama(art):
@@ -77,13 +115,14 @@ def zone_pano(n):
 
 
 def zone_info(n, pano):
-    """51 bytes: views, sniper windows (x0, y0, x1, y1), five colours, name."""
+    """71 bytes: views, sniper windows (x0, y0, x1, y1), five colours, name, boss."""
     name, _, shades, road, men, wall = ZONES[n]
     spots = sniper_spots(pano, wall)
     info = list(VIEWS) + [s[i][k] for i in (0, 1) for k in (0, 1) for s in spots]
     info = bytes(info + [*shades, road, men]) + name.encode()
     assert len(info) == 51
-    return info
+    _, half, h, _, hp, wait, mx, my, title = BOSSES[n]
+    return info + bytes((half, h, hp, wait, mx, my)) + title.encode()
 
 
 def zone_blob(n):
@@ -91,6 +130,7 @@ def zone_blob(n):
     strip = pack(pano)[:SKY_ROWS]
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
+    blob += (boss_sprite(n) if n else train_car()).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
     return blob
 
@@ -277,6 +317,7 @@ def build():
                  f'  PANO_ROWS = {SKY_ROWS};\n  PANO_LOW  = {LOW_ROWS};   {{ rows kept in the program, the rest is under the ROM }}\n'
                  f'  STREET_ROWS = {STREET_ROWS};\n@TABLES@', src)
     # One table per blast colour set, six phases of 36 bytes each.
+    src = re.sub(r'  SPR_CAR_[DM]:[^;]*;\n?', '', src)
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
     phases = [explosion(n, 12, 12) for n in range(6)]
     exp = {'SPR_EXPA_D': phases}     # the game derives the street set, see StreetBlasts
@@ -294,8 +335,8 @@ def build():
     assets['BG_BERLIN_DATA'] = strip[:LOW_ROWS].tobytes()
     info = ', '.join(map(str, zone_info(0, pano)))
     src = src.replace('@TABLES@', f'  ZONE_SECTORS = {ZONE_SECTORS};\n'
-                      '  { eight views, sniper windows, five colours, name; the disk loader replaces it }\n'
-                      f'  ZONE_INFO: array[0..50] of Byte = ({info});\n')
+                      '  { eight views, sniper windows, five colours, name, boss; the disk loader replaces it }\n'
+                      f'  ZONE_INFO: array[0..70] of Byte = ({info});\n')
     grids = walker()
     # One table: four cabs (level, 18 and 36 degrees up, 18 down), then nine leg poses.
     cabs, legs = [], []
@@ -338,6 +379,7 @@ def build():
     high = players + strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     assert len(high) == 720 + (SKY_ROWS - LOW_ROWS) * STRIP_WB + STREET_ROWS * 40 == 6808
     high += tilted                   # goes to $1E88
+    high += train_car()              # goes to $9800, below the missiles
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
     (ROOT / 'assets_bin/campaign.bin').write_bytes(b''.join(map(zone_blob, range(len(ZONES)))))
     return assets, pano, players

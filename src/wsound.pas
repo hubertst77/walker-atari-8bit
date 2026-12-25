@@ -1,7 +1,7 @@
 {
-  Walker Atari 8-bit - 4-Channel POKEY SFX Engine (Mad-Pascal)
-  Faithful port of the 14 cues from walker_src/sound.js.
-  Call PokeyTick once per VBLANK (50 Hz PAL / 60 Hz NTSC).
+  Walker Atari 8-bit - 4-channel POKEY effects.
+  Frequencies and lengths follow sound.js of the HTML version. PokeyTick
+  runs in the vertical blank, 50 times a second whatever the frame rate.
 }
 unit wsound;
 
@@ -16,123 +16,125 @@ const
   SFX_HIT        = 5;
   SFX_OVERHEAT   = 6;
   SFX_CHARGE     = 7;
-  SFX_GRENADE    = 8;
-  SFX_RIFLE      = 9;
-  SFX_CANNON     = 10;
-  SFX_TRUCK      = 11;
-  SFX_HELI       = 12;
-  SFX_TRAIN      = 13;
+  SFX_RIFLE      = 8;
+  SFX_CANNON     = 9;
+  SFX_TRUCK      = 10;    { from here on engines: short pulses, repeated }
+  SFX_HELI       = 11;
+  SFX_TRAIN      = 12;
 
 procedure PokeyInit;
 procedure PokeyPlay(cueId, prio: Byte);
 procedure PokeyTick;
-procedure PokeyMute(m: Boolean);
 
 implementation
 
 const
-  { Hardware POKEY registers }
-  AUDF1  = $D200;
-  AUDCTL = $D208;
-  SKCTL  = $D20F;
-
-  { Flat parallel arrays for fast 6502 indexed access & Mad-Pascal compatibility }
-  { Indices: 0=step, 1=gun, 2=blast, 3=soldier, 4=ricochet, 5=hit, 6=overheat,
-             7=charge, 8=grenade, 9=rifle, 10=cannon, 11=truck, 12=heli, 13=train }
-  SFX_CHAN:   array[0..13] of Byte     = (  1,   0,   0,   2,   2,   1,   1,   1,   2,   2,   2,   3,   3,   3);
-  SFX_FRAMES: array[0..13] of Byte     = (  8,   7,  20,  10,   5,  10,  14,  10,   5,   4,  12,  24,  20,  32);
-  SFX_AUDF:   array[0..13] of Byte     = (180,  22,  30,  90,  18, 150,  80, 110, 120,  28,  60, 220, 160, 240);
-  SFX_STEP_D: array[0..13] of ShortInt = (  8,   6,   9,  10,   7,   9,   4,  -6,  -8,   8,   8,   0,   0,   0);
-  SFX_DIST:   array[0..13] of Byte     = ($A0, $80, $80, $A0, $80, $C0, $A0, $A0, $A0, $80, $80, $C0, $80, $C0);
-  SFX_VOL:    array[0..13] of Byte     = (  9,  12,  15,   8,   7,  12,  10,   9,   7,   8,  11,   4,   4,   5);
-  SFX_DECAY:  array[0..13] of Byte     = (  1,   2,   1,   1,   2,   1,   1,   1,   1,   2,   1,   0,   0,   0);
+  { step, gun, blast, soldier, ricochet, hit, overheat, charge, rifle,
+    cannon, truck, helicopter, train }
+  SFX_CHAN:   array[0..12] of Byte = (  1,   0,   0,   2,   2,   1,   1,   1,   2,   2,   3,   3,   3);
+  SFX_FRAMES: array[0..12] of Byte = (  8,   8,  20,  10,   5,   8,  13,   9,   5,  10,   6,   5,   8);
+  SFX_AUDF:   array[0..12] of Byte = ( 36,  13,  21,  40,  36,  36,  59,  57,  27,  57,  64,  60,  79);
+  SFX_STEP_D: array[0..12] of Byte = (  6,   8,  11,  11,  18,   4,   2, 253,  26,  20,   0,   0,   0);
+  SFX_DIST:   array[0..12] of Byte = ($C0, $80, $80, $A0, $80, $C0, $A0, $A0, $80, $80, $C0, $80, $C0);
+  { Volume in sixteenths, so slow fades are possible }
+  SFX_VOL:    array[0..12] of Byte = (160, 208, 255, 144, 128, 208, 160, 144, 144, 224,  96,  96, 112);
+  SFX_DECAY:  array[0..12] of Byte = ( 18,  24,  12,  12,  24,  24,  10,  12,  28,  20,  14,  16,  12);
 
 var
-  chActive:   array[0..3] of Boolean;
-  chPrio:     array[0..3] of Byte;
-  chFrames:   array[0..3] of Byte;
-  chAudf:     array[0..3] of Byte;
-  chAudfStep: array[0..3] of ShortInt;
-  chAudcDist: array[0..3] of Byte;
-  chVol:      array[0..3] of Byte;
-  chVolDecay: array[0..3] of Byte;
-  muted:      Boolean;
+  chFrames, chPrio, chAudf, chStep, chDist, chVol, chDecay: array[0..3] of Byte;
 
-procedure SetHW(i, f, c: Byte);
-var
-  p: PByte;
-begin
-  p := Pointer(AUDF1 + (i shl 1));
-  p^ := f;
-  Inc(p);
-  p^ := c;
+procedure PokeyInit; assembler;
+asm
+    ldy #8
+    lda #0
+pk_clear:
+    sta $D200,y
+    dey
+    bpl pk_clear
+    ldy #3
+    sty $D20F
+pk_idle:
+    sta adr.chFrames,y
+    sta adr.chPrio,y
+    dey
+    bpl pk_idle
 end;
 
-procedure PokeyInit;
-var
-  i: Byte;
-begin
-  Poke(AUDCTL, 0);
-  Poke(SKCTL, 3);
-  muted := False;
-  for i := 0 to 3 do
-  begin
-    chActive[i] := False;
-    chPrio[i] := 0;
-    chFrames[i] := 0;
-    SetHW(i, 0, 0);
-  end;
+{ A channel keeps a sound of higher priority. Engines wait for the end of
+  their own last pulse. chFrames goes last, the interrupt looks at it. }
+procedure PokeyPlay(cueId, prio: Byte); assembler;
+asm
+    txa
+    pha
+    ldx cueId
+    ldy adr.SFX_CHAN,x
+    lda adr.chFrames,y
+    beq pp_take
+    cpx #SFX_TRUCK
+    bcs pp_done
+    lda prio
+    cmp adr.chPrio,y
+    bcc pp_done
+pp_take:
+    lda #0
+    sta adr.chFrames,y
+    lda prio
+    sta adr.chPrio,y
+    lda adr.SFX_AUDF,x
+    sta adr.chAudf,y
+    lda adr.SFX_STEP_D,x
+    sta adr.chStep,y
+    lda adr.SFX_DIST,x
+    sta adr.chDist,y
+    lda adr.SFX_VOL,x
+    sta adr.chVol,y
+    lda adr.SFX_DECAY,x
+    sta adr.chDecay,y
+    lda adr.SFX_FRAMES,x
+    sta adr.chFrames,y
+pp_done:
+    pla
+    tax
 end;
 
-procedure PokeyMute(m: Boolean);
-var
-  i: Byte;
-begin
-  muted := m;
-  if muted then
-    for i := 0 to 3 do
-      SetHW(i, 0, 0);
-end;
-
-procedure PokeyPlay(cueId, prio: Byte);
-var
-  c: Byte;
-begin
-  if cueId > 13 then Exit;
-  c := SFX_CHAN[cueId];
-  if chActive[c] and (chPrio[c] > prio) then Exit;
-  chActive[c]   := True;
-  chPrio[c]     := prio;
-  chFrames[c]   := SFX_FRAMES[cueId];
-  chAudf[c]     := SFX_AUDF[cueId];
-  chAudfStep[c] := SFX_STEP_D[cueId];
-  chAudcDist[c] := SFX_DIST[cueId];
-  chVol[c]      := SFX_VOL[cueId];
-  chVolDecay[c] := SFX_DECAY[cueId];
-end;
-
-procedure PokeyTick;
-var
-  i: Byte;
-  v: ShortInt;
-begin
-  if muted then Exit;
-  for i := 0 to 3 do
-  begin
-    if not chActive[i] then Continue;
-    SetHW(i, chAudf[i], chAudcDist[i] or (chVol[i] and $0F));
-    chAudf[i] := Byte(ShortInt(chAudf[i]) + chAudfStep[i]);
-    v := ShortInt(chVol[i]) - ShortInt(chVolDecay[i]);
-    if v < 0 then v := 0;
-    chVol[i] := Byte(v);
-    Dec(chFrames[i]);
-    if (chFrames[i] = 0) or (chVol[i] = 0) then
-    begin
-      chActive[i] := False;
-      chPrio[i] := 0;
-      SetHW(i, 0, 0);
-    end;
-  end;
+{ Called by the vertical blank only. Changes A, X and Y. }
+procedure PokeyTick; assembler;
+asm
+    ldx #3
+pt_channel:
+    lda adr.chFrames,x
+    beq pt_next
+    txa
+    asl
+    tay
+    dec adr.chFrames,x
+    beq pt_silence
+    lda adr.chAudf,x
+    sta $D200,y
+    clc
+    adc adr.chStep,x
+    sta adr.chAudf,x
+    lda adr.chVol,x
+    lsr
+    lsr
+    lsr
+    lsr
+    ora adr.chDist,x
+    sta $D201,y
+    sec
+    lda adr.chVol,x
+    sbc adr.chDecay,x
+    bcs pt_volume
+    lda #0
+pt_volume:
+    sta adr.chVol,x
+    jmp pt_next
+pt_silence:
+    lda #0
+    sta $D201,y
+pt_next:
+    dex
+    bpl pt_channel
 end;
 
 end.

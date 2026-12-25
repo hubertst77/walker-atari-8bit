@@ -18,7 +18,8 @@
     $1000 - $1E87 : Playfield Buffer 1 rows 51..143 (93 * 40 = 3720 B)
     $1E88 - $1F67 : Dirty rectangles for both playfield buffers
     $2000 - $97FF : Program code, Stage 1 assets and BSS
-    $9800 - $9FFF : PMG Base (2 KB aligned, single-line PMG)
+    $9800 - $9AFF : boss of the zone, PMG does not use this part
+    $9B00 - $9FFF : missiles and players (base $9800, single line)
     $A000 - $AFEF : Playfield Buffer 0 rows 0..101  (102 * 40 = 4080 B)
     $B000 - $B68F : Playfield Buffer 0 rows 102..143 (42 * 40 = 1680 B)
     $B800 - $BBBF : HUD ANTIC Mode E        ( 24 * 40 =  960 B)
@@ -38,6 +39,8 @@
     $FFFA - $FFFF : interrupt vectors
 }
 program Walker;
+
+{$define TRAINER}   { test keys: E no damage, 1..4 the boss of each zone }
 
 uses atari, wsound;
 
@@ -65,6 +68,7 @@ const
   PANO_HIGH   = $E4D0;   { panorama rows 58..118 }
   STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
   TILT        = $1E88;   { players of the three tilted cabs, 72 bytes each }
+  BOSS        = $9800;   { 768 bytes below the missiles: boss halves or a train car }
   HIGH_LOAD   = $A000;   { this block arrives with the program file }
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -179,6 +183,13 @@ var
   zoneNum:     Byte;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
   zoneSec:     Word;       { next disk sector of the zone being loaded }
   zoneBase:    Word;       { first sector of the zones, 0 = not started from our disk }
+  trainer:     Byte;       { E: shots do no harm, for tests }
+  jumpBoss:    Byte;       { keys 1..4: start just before the boss }
+  bossCol:     Byte;       { byte column + 16 }
+  bossRow:     Byte;       { top line }
+  bossDir, bossTick, bossHp, hudBoss: Byte;
+  blitCut:     Byte;       { columns hidden behind the left edge }
+  pCoreX, pCoreY, pCore, oldCore: Byte;  { orange heart of a blast, made of M2 and M3 }
   palNew:      Byte;       { 1 = take the zone palette with the next picture }
   zoneLeg:     Byte;       { 0 = 1/2, 1 = 2/2 }
   waveNum:     Byte;       { 0..4 }
@@ -407,7 +418,7 @@ end;
 
 procedure InitPMG;
 begin
-  FillChar(Pointer(PMG_BASE), $0800, 0);
+  FillChar(Pointer(PMG_BASE + $300), $0500, 0);
   pmbase := Hi(PMG_BASE);
   gractl := 3;
   pcolr0 := $1E;    { bright gold crosshair }
@@ -447,6 +458,15 @@ erase_m:
     sta adr.oldShotY,x
     dex
     bpl erase_m
+    ldy oldCore
+    beq core_erased
+    ldx #11
+core_erase:
+    sta $9B00,y
+    iny
+    dex
+    bpl core_erase
+core_erased:
     ldx #3
 draw_m:
     lda adr.pEshAct,x
@@ -468,8 +488,41 @@ draw_m:
 next_m:
     dex
     bpl draw_m
+    ; Heart of a blast: M2 and M3 side by side, two pixels per bit.
+    ldx #0
+    lda #$3C
+    ldy pCoreY
+    sty oldCore
+    beq core_size
+    lda pCoreX
+    sta $D007
+    adc #4
+    sta $D006
+    ldx pCore
+core_line:
+    lda core_bits,x
+    ora $9B00,y
+    sta $9B00,y
+    iny
+    inx
+    txa
+    and #15
+    cmp #12
+    bne core_line
+    ldx #$50
+    lda #$2A
+core_size:
+    stx $D00C
+    sta $02C7
     pla
     tax
+    jmp core_end
+core_bits:
+    .byte 0,0,0,0,$60,$F0,$F0,$60,0,0,0,0,0,0,0,0
+    .byte 0,0,$60,$F0,$F0,$F0,$F0,$F0,$F0,$60,0,0,0,0,0,0
+    .byte 0,$60,$F0,$F0,$90,$90,$90,$90,$F0,$F0,$60,0,0,0,0,0
+    .byte 0,$90,0,$60,$90,0,0,$90,$60,0,$90,0
+core_end:
   };
   { P0 retains its nine rows until the vertical position changes. }
   asm {
@@ -626,7 +679,20 @@ end;
 
 { Copy what PMG shows, so the game may go on while the frame waits. }
 procedure SnapshotPMG;
+var
+  i, t: Byte;
 begin
+  pCoreY := 0;
+  t := 4;
+  if (eshAct[2] or eshAct[3]) = 0 then
+    for i := 0 to MAX_EXP - 1 do
+      if (expAct[i] <> 0) and (expTimer[i] > t) then
+      begin
+        t := expTimer[i];
+        pCoreX := (expX[i] and $FC) + 50;
+        pCoreY := expY[i] + 32;
+        pCore := Byte(5 - Byte((t - 1) shr 1)) shl 4;
+      end;
   if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
   asm {
     .rept 4
@@ -728,6 +794,13 @@ ker_tilt:
     iny
     cpy #216
     bne ker_tilt
+    ldy #139
+ker_car:
+    lda HIGH_LOAD+7024,y
+    sta BOSS,y
+    dey
+    cpy #$FF
+    bne ker_car
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
@@ -797,6 +870,7 @@ ker_no_palette:
     lda #$FF
     sta readyBuf
 ker_shadow:
+    jsr WSOUND.POKEYTICK
     lda $0230
     sta $D402
     lda $0231
@@ -1074,6 +1148,7 @@ begin
   if rows > h then rows := h;
   lastByte := SCR_WB - xByte;
   if lastByte > wb then lastByte := wb;
+  lastByte := lastByte - blitCut;
   AddDirty(xByte, topY, lastByte, rows);
   zpSrc := Word(dataPtr);
   zpMsk := Word(maskPtr);
@@ -1597,6 +1672,7 @@ const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
 var
   i, wf, sxb, r: Byte;
+  bossPtr: Word;
   ry: SmallInt;
 begin
   { Walker first: its box is composed from the background. Restore only
@@ -1712,7 +1788,26 @@ begin
     end;
 
   { Armored Train Boss (5 cars) }
-  if trainAct <> 0 then
+  if (trainAct <> 0) and (zoneNum <> 0) then
+  begin
+    { Two halves, cut at the left edge while the boss drives in. }
+    r := ZONE_INFO[51];
+    for i := 0 to 1 do
+    begin
+      sxb := bossCol + i * r;
+      bossPtr := BOSS + i * r * ZONE_INFO[52];
+      if sxb < 16 then
+      begin
+        blitCut := 16 - sxb;
+        sxb := 16;
+      end;
+      if blitCut < r then
+        BlitMasked(sxb - 16, bossRow, r, ZONE_INFO[52],
+                   Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + 2 * r * ZONE_INFO[52]));
+      blitCut := 0;
+    end;
+  end
+  else if trainAct <> 0 then
   begin
     for i := 0 to MAX_CAR - 1 do
       if carHp[i] > 0 then
@@ -1720,7 +1815,7 @@ begin
         sxb := carSx[i] shr 2;
         if sxb < SCR_WB then
           BlitMasked(sxb, GY - CAR_H + 1, CAR_WB, CAR_H,
-                     @SPR_CAR_D[0], @SPR_CAR_M[0]);
+                     Pointer(BOSS), Pointer(BOSS + 70));
         if (carArmed[i] <> 0) and (carSx[i] < SCR_W - 8) then
         begin
           AddDirty((carSx[i] + 8) shr 2, GY - CAR_H - 1, 1, 1);
@@ -1946,6 +2041,7 @@ end;
 
 procedure DrawHud;
 var
+  i: Byte;
   messageId: Byte;
 begin
   if hudLeg <> zoneLeg then
@@ -1969,7 +2065,7 @@ begin
   if hudLives <> lives then
   begin
     ClearHudField(30, 3, 2);
-    HudChar(Chr(48 + lives), 122, 3);
+    if trainer <> 0 then HudChar('T', 122, 3) else HudChar(Chr(48 + lives), 122, 3);
     hudLives := lives;
   end;
 
@@ -2000,10 +2096,20 @@ begin
       1: HudText('ZONE CLEAR-RETURN', 3, 17);
       2: HudText('GAME OVER-RET', 3, 17);
       3: HudText('SHAKE Z/X-BOMB!', 3, 17);
-      4: HudText('ARMORED TRAIN', 3, 17);
+      4: begin
+           for i := 0 to 13 do HudChar(Chr(ZONE_INFO[57 + i]), 3 + i shl 2, 17);
+           hudBoss := 255;
+         end;
       5: HudText('OVERHEATED', 3, 17);
     end;
     hudMessage := messageId;
+  end;
+  if (messageId = 4) and (hudBoss <> bossHp) then
+  begin
+    ClearHudField(15, 17, 3);
+    HudChar(Chr(48 + bossHp div 10), 62, 17);
+    HudChar(Chr(48 + bossHp mod 10), 66, 17);
+    hudBoss := bossHp;
   end;
   if hudScore <> score then
   begin
@@ -2132,9 +2238,10 @@ load_flip:
     Inc(zoneSec, ZONE_SECTORS);
     Dec(n);
   end;
-  LoadBlock(Word(@ZONE_INFO), 51);
+  LoadBlock(Word(@ZONE_INFO), 71);
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
+  LoadBlock(BOSS, 768);
   if curBuf = 0 then sdlstl := DL2_ADDR;
   Pause;
   PokeyInit;
@@ -2163,6 +2270,34 @@ begin
     end;
 end;
 
+{ A machine is gone: points (in 25s), blast and noise. }
+procedure Destroyed(ex, ey, pts: Byte);
+begin
+  Inc(score, Word(pts) * 25);
+  hudDirty := 1;
+  SpawnExplosion(ex, ey);
+  PokeyPlay(SFX_BLAST, 10);
+end;
+
+procedure SoldierDown;
+begin
+  Inc(score, 100);
+  hudDirty := 1;
+  PokeyPlay(SFX_SOLDIER, 6);
+end;
+
+procedure Supplies;
+begin
+  crateAct := 0;
+  Inc(score, 100);
+  shield := shield + 40;
+  if shield > 100 then shield := 100;
+  heat := 0;
+  overheated := 0;
+  hudDirty := 1;
+  PokeyPlay(SFX_CHARGE, 8);
+end;
+
 procedure SpawnTrain;
 var
   i: Byte;
@@ -2174,6 +2309,18 @@ begin
     if i < 3 then carArmed[i] := 1 else carArmed[i] := 0;
     carCd[i] := 35 + i * 14;
     carSx[i] := 4 + i * 20;
+    if zoneNum <> 0 then carHp[i] := 0;
+  end;
+  if zoneNum <> 0 then
+  begin
+    { One big machine instead of the train; it enters from the left. }
+    carHp[0] := ZONE_INFO[53];
+    carCd[0] := 40;
+    bossCol := 4;
+    bossRow := 129 - ZONE_INFO[52];
+    if zoneNum = 3 then bossRow := 20;
+    bossDir := 0;
+    bossTick := 0;
   end;
   hudDirty := 1;
   PokeyPlay(SFX_TRAIN, 5);
@@ -2369,8 +2516,15 @@ begin
 
   hudLeg := 255;
 
-  { Immediately deploy Wave 1 so action begins right on boot! }
-  SpawnWave(0, 1);
+  if jumpBoss = 0 then
+    SpawnWave(0, 1)       { action begins right on boot }
+  else
+  begin
+    jumpBoss := 0;
+    zoneLeg := 1;
+    waveNum := 4;
+    SetView(ZONE_INFO[7]);
+  end;
   hudDirty := 1;
 end;
 
@@ -2485,7 +2639,7 @@ end;
 
 procedure DamageWalker(dmg: Byte);
 begin
-  shield := shield - SmallInt(dmg);
+  if trainer = 0 then shield := shield - SmallInt(dmg);
   flashTimer := 6;
   hudDirty := 1;
   PokeyPlay(SFX_HIT, 8);
@@ -2595,6 +2749,28 @@ begin
   if latchKey <> KEY_NONE then
   begin
     CH := KEY_NONE;
+{$ifdef TRAINER}
+    if latchKey = 42 then       { E }
+    begin
+      trainer := trainer xor 1;
+      hudLives := $FF;
+      hudDirty := 1;
+    end;
+    heldKey := 255;
+    case latchKey of            { 1 2 3 4 }
+      31: heldKey := 0;
+      30: heldKey := 1;
+      26: heldKey := 2;
+      24: heldKey := 3;
+    end;
+    if (heldKey = 0) or ((heldKey < 4) and (zoneBase <> 0)) then
+    begin
+      if heldKey <> zoneNum then LoadZone(heldKey);
+      jumpBoss := 1;
+      ResetGame;
+      Exit;
+    end;
+{$endif}
     if (latchKey and $3F) = KEY_RETURN then
       if gameState <> ST_PLAY then
       begin
@@ -2637,10 +2813,22 @@ const
   OverDX: array[0..3] of Byte = (4, 16, 10, 7);
   OverDY: array[0..3] of Byte = (40, 26, 33, 12);
 var
-  i: Byte;
+  i, bossX: Byte;
 begin
   TickExplosions;
-  if (gameState <> ST_OVER) or (overTimer = 0) then Exit;
+  if bossCol > 16 then bossX := Byte(bossCol - 16) shl 2 else bossX := 0;
+  if overTimer = 0 then Exit;
+  if gameState = ST_CLEAR then
+  begin
+    Dec(overTimer);
+    if overTimer < WRECK_TICK then trainAct := 0
+    else if (overTimer and 7) = 0 then
+    begin
+      SpawnExplosion(bossX + 4 + (overTimer and 24), bossRow + 8 + (overTimer and 8));
+      PokeyPlay(SFX_BLAST, 10);
+    end;
+    Exit;
+  end;
   if overTimer = OVER_TICKS then
   begin
     for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
@@ -2660,6 +2848,56 @@ begin
     flashTimer := 7;   { blasts are behind the players, so flash the hull }
     PokeyPlay(SFX_BLAST, 10);
   end;
+end;
+
+{ Dozer: drives on until it rams the walker, then backs off.
+  Rocket carrier: keeps its distance, fires pairs. Ship: circles above. }
+procedure UpdateBoss;
+var
+  right, bx: Byte;
+begin
+  Inc(bossTick);
+  if bossCol < 16 then
+  begin
+    Inc(bossCol);
+    Exit;
+  end;
+  bx := Byte(bossCol - 16) shl 2;
+  right := bx + ZONE_INFO[51] shl 3;
+  case zoneNum of
+    1: if bossDir = 0 then
+       begin
+         if bossTick and 7 = 0 then Inc(bossCol);
+         if right > wx + 4 then
+         begin
+           bossDir := 1;
+           DamageWalker(15);
+         end;
+       end
+       else if bossCol > 17 then Dec(bossCol, 2)
+       else bossDir := 0;
+    2: if bossTick and 15 = 0 then
+         if bossTick and 64 = 0 then Inc(bossCol) else Dec(bossCol);
+    3: begin
+         if bossDir = 0 then Inc(bossRow) else Dec(bossRow);
+         if bossRow > 62 then bossDir := 1;
+         if bossRow < 18 then bossDir := 0;
+         if bossTick and 15 = 0 then
+           if bossTick and 128 = 0 then Inc(bossCol) else Dec(bossCol);
+       end;
+  end;
+  if carCd[0] = 0 then
+  begin
+    SpawnEnemyShot(bx + ZONE_INFO[55], bossRow + ZONE_INFO[56]);
+    if zoneNum > 1 then SpawnEnemyShot(bx + ZONE_INFO[55] - 8, bossRow + ZONE_INFO[56] + 6);
+    PokeyPlay(SFX_CANNON, 6);
+    carCd[0] := ZONE_INFO[54];
+  end
+  else
+    carCd[0] := carCd[0] - 1;
+  { Half beaten: it burns. }
+  if (carHp[0] <= 13) and (bossTick and 15 = 0) then
+    SpawnExplosion(bx + 6 + (bossTick and 48) shr 1, bossRow + 8);
 end;
 
 procedure UpdateGame;
@@ -2710,9 +2948,7 @@ begin
         if (Byte(solX[i] + 11 - (wx + 8)) < 23) then
       begin
         solAct[i] := 0;
-        Inc(score, 100);
-        hudDirty := 1;
-        PokeyPlay(SFX_SOLDIER, 6);
+        SoldierDown;
       end;
 
     for i := 0 to MAX_MINE - 1 do
@@ -2770,10 +3006,8 @@ begin
         if climberShakes >= 2 then
         begin
           climberAct := 0;
-          Inc(score, 100);
-          hudDirty := 1;
           SpawnExplosion(climberX, climberY);
-          PokeyPlay(SFX_SOLDIER, 6);
+          SoldierDown;
         end;
       end;
       if climberAct <> 0 then
@@ -2796,14 +3030,7 @@ begin
     if crateY < GY then Inc(crateY);
     if (Byte(crateX + 13 - (wx + 8)) < 27) then
     begin
-      crateAct := 0;
-      Inc(score, 100);
-      shield := shield + 40;
-      if shield > 100 then shield := 100;
-      heat := 0;
-      overheated := 0;
-      hudDirty := 1;
-      PokeyPlay(SFX_CHARGE, 8);
+      Supplies;
     end;
   end;
 
@@ -3017,8 +3244,16 @@ begin
   if trainAct <> 0 then
   begin
     deadCars := 0;
-    for i := 0 to MAX_CAR - 1 do
+    bossHp := 0;
+    if zoneNum <> 0 then
     begin
+      UpdateBoss;
+      bossHp := carHp[0];
+      if bossHp = 0 then deadCars := MAX_CAR;
+    end
+    else for i := 0 to MAX_CAR - 1 do
+    begin
+      bossHp := bossHp + carHp[i];
       if carHp[i] = 0 then
         Inc(deadCars)
       else if carArmed[i] <> 0 then
@@ -3033,9 +3268,10 @@ begin
           carCd[i] := carCd[i] - 1;
       end;
     end;
+    if hudBoss <> bossHp then hudDirty := 1;
     if (deadCars = MAX_CAR) and (gameState = ST_PLAY) then
     begin
-      trainAct := 0;
+      overTimer := 44;     { blasts first, see UpdateEnd }
       Inc(score, 1000);
       hudDirty := 1;
       PokeyPlay(SFX_BLAST, 10);
@@ -3068,9 +3304,7 @@ begin
               begin
                 solAct[j] := 0;
                 pshAct[i] := 0;
-                Inc(score, 100);
-                hudDirty := 1;
-                PokeyPlay(SFX_SOLDIER, 6);
+                SoldierDown;
                 Break;
               end;
 
@@ -3096,10 +3330,8 @@ begin
         begin
           climberAct := 0;
           pshAct[i] := 0;
-          Inc(score, 100);
-          hudDirty := 1;
           SpawnExplosion(climberX + 4, climberY + 4);
-          PokeyPlay(SFX_SOLDIER, 6);
+          SoldierDown;
         end;
 
         { Hit paratroopers }
@@ -3111,9 +3343,7 @@ begin
             begin
               paraAct[j] := 0;
               pshAct[i] := 0;
-              Inc(score, 100);
-              hudDirty := 1;
-              PokeyPlay(SFX_SOLDIER, 6);
+              SoldierDown;
               Break;
             end;
 
@@ -3127,10 +3357,7 @@ begin
           if planeHp = 0 then
           begin
             planeAct := 0;
-            Inc(score, 300);
-            hudDirty := 1;
-            SpawnExplosion(planeX + 10, planeY + 4);
-            PokeyPlay(SFX_BLAST, 10);
+            Destroyed(planeX + 10, planeY + 4, 12);
           end
           else
             PokeyPlay(SFX_HIT, 6);
@@ -3146,10 +3373,7 @@ begin
           if bomberHp = 0 then
           begin
             bomberAct := 0;
-            Inc(score, 500);
-            hudDirty := 1;
-            SpawnExplosion(bomberX + 14, bomberY + 6);
-            PokeyPlay(SFX_BLAST, 10);
+            Destroyed(bomberX + 14, bomberY + 6, 20);
           end
           else
             PokeyPlay(SFX_HIT, 6);
@@ -3165,10 +3389,7 @@ begin
           if heliHp = 0 then
           begin
             heliAct := 0;
-            Inc(score, 400);
-            hudDirty := 1;
-            SpawnExplosion(heliX + 8, heliY + 6);
-            PokeyPlay(SFX_BLAST, 10);
+            Destroyed(heliX + 8, heliY + 6, 16);
           end
           else
             PokeyPlay(SFX_HIT, 6);
@@ -3184,10 +3405,7 @@ begin
           if truckHp = 0 then
           begin
             truckAct := 0;
-            Inc(score, 200);
-            hudDirty := 1;
-            SpawnExplosion(truckX + 12, GY - 6);
-            PokeyPlay(SFX_BLAST, 10);
+            Destroyed(truckX + 12, GY - 6, 8);
           end
           else
             PokeyPlay(SFX_HIT, 6);
@@ -3203,10 +3421,7 @@ begin
           if towerHp = 0 then
           begin
             towerAct := 0;
-            Inc(score, 400);
-            hudDirty := 1;
-            SpawnExplosion(towerX + 8, GY - 14);
-            PokeyPlay(SFX_BLAST, 10);
+            Destroyed(towerX + 8, GY - 14, 16);
           end
           else
             PokeyPlay(SFX_HIT, 6);
@@ -3223,10 +3438,7 @@ begin
               if tankHp[j] = 0 then
               begin
                 tankAct[j] := 0;
-                Inc(score, 500);
-                hudDirty := 1;
-                SpawnExplosion(tankX[j] + 8, GY - 6);
-                PokeyPlay(SFX_BLAST, 10);
+                Destroyed(tankX[j] + 8, GY - 6, 20);
               end
               else
                 PokeyPlay(SFX_HIT, 6);
@@ -3241,10 +3453,7 @@ begin
             begin
               mineAct[j] := 0;
               pshAct[i] := 0;
-              Inc(score, 25);
-              hudDirty := 1;
-              SpawnExplosion(mineX[j] + 4, GY - 4);
-              PokeyPlay(SFX_BLAST, 8);
+              Destroyed(mineX[j] + 4, GY - 4, 1);
               Break;
             end;
 
@@ -3253,20 +3462,28 @@ begin
           if ((Byte(shotX + 9 - (crateX + 4)) < 19))
            and ((Byte(shotY + 11 - (crateY - 6)) < 23)) then
         begin
-          crateAct := 0;
           pshAct[i] := 0;
-          Inc(score, 100);
-          shield := shield + 40;
-          if shield > 100 then shield := 100;
-          heat := 0;
-          overheated := 0;
-          hudDirty := 1;
-          PokeyPlay(SFX_CHARGE, 8);
+          Supplies;
         end;
 
         { Hit train boss cars }
         if (pshAct[i] <> 0) and (trainAct <> 0) then
-          for j := 0 to MAX_CAR - 1 do
+          if zoneNum <> 0 then
+          begin
+            { The left edge may still be outside, so compare biased columns. }
+            if (Byte((shotX shr 2) + 16 - bossCol) < ZONE_INFO[51] shl 1)
+               and (Byte(shotY - bossRow - 2) < ZONE_INFO[52] - 2) then
+            begin
+              pshAct[i] := 0;
+              carHp[0] := carHp[0] - 1;
+              hudDirty := 1;
+              { Hits hold the dozer back. }
+              if (zoneNum = 1) and ((carHp[0] and 3) = 0) and (bossCol > 17) then Dec(bossCol, 2);
+              if carHp[0] = 0 then Destroyed(shotX, shotY, 10)
+              else PokeyPlay(SFX_RICOCHET, 5);
+            end;
+          end
+          else for j := 0 to MAX_CAR - 1 do
             if (carHp[j] > 0)
                and (shotX >= carSx[j])
                and (shotX < carSx[j] + 20)
@@ -3276,10 +3493,7 @@ begin
               carHp[j] := carHp[j] - 1;
               if carHp[j] = 0 then
               begin
-                Inc(score, 250);
-                hudDirty := 1;
-                SpawnExplosion(carSx[j] + 10, GY - 8);
-                PokeyPlay(SFX_BLAST, 10);
+                Destroyed(carSx[j] + 10, GY - 8, 10);
               end
               else
                 PokeyPlay(SFX_RICOCHET, 5);
@@ -3351,6 +3565,10 @@ begin
   InstallKernel;
   zoneNum := 0;
   palNew := 0;
+  trainer := 0;
+  jumpBoss := 0;
+  blitCut := 0;
+  oldCore := 0;
   FillChar(Pointer($0480), $00C0, 0);
   StreetBlasts;
 
@@ -3366,6 +3584,7 @@ begin
   InitPMG;
   InstallDLI;
   PokeyInit;
+  PokeyTick;
   ResetGame;
 
   curBuf := 0;
@@ -3388,9 +3607,15 @@ begin
   repeat
     frameStart := Peek($14);
     Inc(frameCnt);
-    PokeyTick;
     UpdateInput;
     UpdateGame;
+    if gameState = ST_PLAY then
+      if (heliAct or planeAct or bomberAct) <> 0 then PokeyPlay(SFX_HELI, 0)
+      else if trainAct <> 0 then
+      begin
+        if zoneNum = 3 then PokeyPlay(SFX_HELI, 0) else PokeyPlay(SFX_TRAIN, 0);
+      end
+      else if (truckAct or tankAct[0] or tankAct[1]) <> 0 then PokeyPlay(SFX_TRUCK, 0);
 
     DrawBackground;
     DrawEntities;
