@@ -9,12 +9,11 @@ import sys
 RESERVED = [
     ("DLI/SIO", 0x0680, 0x07FF),
     ("BUF1",   0x0800, 0x1E87),
-    ("DIRTY",  0x1E88, 0x1F67),
     ("PMG",    0x9800, 0x9FFF),
     ("SCREEN", 0xA000, 0xB68F),
     ("HUD",    0xB800, 0xBBBF),
-    ("DL",     0xBC00, 0xBD69),
-    ("ROWS",   0xBD6A, 0xBFA9),
+    ("DL",     0xBC00, 0xBE1E),
+    ("KERNEL", 0xC000, 0xFFFF),
 ]
 
 
@@ -50,11 +49,14 @@ def main():
         print(f"  SEG ${s:04X}..${e:04X} ({ln:5d} B)")
         if s in (0x02E0, 0x02E2):
             continue
+        if (s, e) == (0xA000, 0xB3FF):
+            continue  # BERLINB, moved under the OS ROM before the screen is cleared
         for name, rs, re_ in RESERVED:
             if not (e < rs or s > re_):
                 raise AssertionError(
                     f"MEMORY OVERLAP: segment ${s:04X}..${e:04X} collides with {name} ${rs:04X}..${re_:04X}!"
                 )
+    assert (0xA000, 0xB3FF, 5120) in segs, "Missing BERLINB segment"
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"

@@ -65,6 +65,7 @@ jobs:
 
       - name: Build DS/DD ATR image
         run: |
+          python3 tools/append_panorama.py build/walker.xex
           python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
           ls -lh build/walker.xex build/walker.atr
 

@@ -22,7 +22,15 @@
     $B800 - $BBBF : HUD ANTIC Mode E        ( 24 * 40 =  960 B)
     $BC00 - $BCB4 : Display List 0 (Buffer 0)
     $BCB5 - $BD69 : Display List 1 (Buffer 1)
-    $BD6A - $BFA9 : Playfield row addresses for both buffers
+    $BD6A - $BE1E : Display List 2 (Buffer 2)
+    The OS ROM is switched off, KernelNMI replaces its interrupts:
+    $C000 - $CFEF : Playfield Buffer 2 rows 0..101
+    $D800 - $DE8F : Playfield Buffer 2 rows 102..143
+    $DE90 - $DFDF : dirty rectangles, 28 per buffer
+    $E100 - $E1FF : letters of the OS font
+    $E400 - $F7FF : spare Berlin panorama (5120 B)
+    $F800 - $FB5F : playfield row addresses for all three buffers
+    $FFFA - $FFFF : interrupt vectors
 }
 program Walker;
 
@@ -41,6 +49,13 @@ const
   HUD_ADDR    = $B800;   { 24 * 40 = 960 B ($B800..$BBBF) }
   DL_ADDR     = $BC00;
   DL1_ADDR    = $BCB5;
+  DL2_ADDR    = $BD6A;
+  { RAM under the OS ROM, available on every 64 KB XL/XE }
+  BUF2_P1     = $C000;   { Buffer 2 rows 0..101:  4080 B ($C000..$CFEF) }
+  BUF2_P2     = $D800;   { Buffer 2 rows 102..143: 1680 B ($D800..$DE8F) }
+  FONT_PAGE   = $E100;   { letters copied from the OS font }
+  PANO_B      = $E400;   { the panorama that is not in use: 5120 B }
+  PANO_LOAD   = $A000;   { BERLINB arrives here with the program file }
 
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -67,7 +82,6 @@ const
   MAX_DIRTY   = 28;
   MAX_ENEMIES = 6;        { active enemies/vehicles; projectiles are separate }
   MAX_PENDING = 16;
-  SIO_DIR     = $0700;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
   KEY_L       = 0;
@@ -128,16 +142,24 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   dlPtr: PByte;
-  ROW_ADDR: array[0..287] of Word absolute $BD6A;
+  ROW_ADDR: array[0..431] of Word absolute $F800;
   curBuf: Byte;
   bufOff: Word;
   dirtyOff: Byte;
-  bufScrollX: array[0..1] of Byte;
-  dirtyCnt:   array[0..1] of Byte;
-  dirtyX:     array[0..55] of Byte absolute $1E88;
-  dirtyY:     array[0..55] of Byte absolute $1EC0;
-  dirtyW:     array[0..55] of Byte absolute $1EF8;
-  dirtyH:     array[0..55] of Byte absolute $1F30;
+  bufScrollX: array[0..2] of Byte;
+  dirtyCnt:   array[0..2] of Byte;
+  readyBuf: Byte;          { finished buffer waiting for a VBL, or $FF }
+  lastFlip: Byte;          { clock value of the last buffer change }
+  lastKey:  Byte;
+  panoNow:  Byte;          { panorama held in BG_BERLIN_DATA }
+  { State belonging to the finished buffer. PMG follows its flip. }
+  pEshAct, pEshX, pEshY: array[0..3] of Byte;
+  pSnAct, pSnX, pSnY: array[0..1] of Byte;
+  pHpos0, pCy, pFire, pFlash, pWx, pGunX, pGunY: Byte;
+  dirtyX:     array[0..83] of Byte absolute $DE90;
+  dirtyY:     array[0..83] of Byte absolute $DEE4;
+  dirtyW:     array[0..83] of Byte absolute $DF38;
+  dirtyH:     array[0..83] of Byte absolute $DF8C;
   zpSrc: Word absolute $E0;
   zpDst: Word absolute $E2;
   zpMsk: Word absolute $E4;
@@ -287,6 +309,7 @@ procedure BuildDisplayList;
 begin
   BuildOneDL(DL_ADDR, SCREEN_ADDR, SCREEN_P2, 102);
   BuildOneDL(DL1_ADDR, BUF1_P1, BUF1_P2, 51);
+  BuildOneDL(DL2_ADDR, BUF2_P1, BUF2_P2, 102);
 end;
 
 procedure InstallDLI;
@@ -309,9 +332,15 @@ var
   y: Byte;
 begin
   for y := 0 to 101 do
+  begin
     ROW_ADDR[y] := SCREEN_ADDR + Word(y) * SCR_WB;
+    ROW_ADDR[288 + y] := BUF2_P1 + Word(y) * SCR_WB;
+  end;
   for y := 102 to 143 do
+  begin
     ROW_ADDR[y] := SCREEN_P2 + Word(y - 102) * SCR_WB;
+    ROW_ADDR[288 + y] := BUF2_P2 + Word(y - 102) * SCR_WB;
+  end;
   for y := 0 to 50 do
     ROW_ADDR[144 + y] := BUF1_P1 + Word(y) * SCR_WB;
   for y := 51 to 143 do
@@ -324,6 +353,8 @@ begin
   FillChar(Pointer(SCREEN_P2), 42 * 40, 0);
   FillChar(Pointer(BUF1_P1), 51 * 40, 0);
   FillChar(Pointer(BUF1_P2), 93 * 40, 0);
+  FillChar(Pointer(BUF2_P1), 102 * 40, 0);
+  FillChar(Pointer(BUF2_P2), 42 * 40, 0);
   FillChar(Pointer(HUD_ADDR), 24 * 40, 0);
 end;
 
@@ -367,7 +398,7 @@ begin
     .endr
     txa
     pha
-    lda fireCool
+    lda pFire
     cmp #3
     bcc damage_fx
     ldx #0
@@ -377,21 +408,21 @@ begin
 bright_fx:
     lda #$2E
     sta $D015
-    lda adr.gunX+7
+    lda pGunX
     clc
     adc #45
     sta $D003
-    lda adr.gunY+7
+    lda pGunY
     clc
     adc #28
     jmp paint_fx
 damage_fx:
-    lda flashTimer
+    lda pFlash
     beq end_fx
     ldx #18
     lda #$3A
     sta $D015
-    lda wx
+    lda pWx
     and #$FC
     clc
     adc #51
@@ -432,13 +463,13 @@ erase_m:
     bpl erase_m
     ldx #3
 draw_m:
-    lda adr.eshAct,x
+    lda adr.pEshAct,x
     beq next_m
-    lda adr.eshX,x
+    lda adr.pEshX,x
     clc
     adc #48
     sta $D004,x
-    lda adr.eshY,x
+    lda adr.pEshY,x
     clc
     adc #31
     sta adr.oldShotY,x
@@ -457,7 +488,9 @@ next_m:
   CombatPMG;
   { P0 retains its nine rows until the vertical position changes. }
   asm {
-    lda cy
+    lda pHpos0
+    sta $D000
+    lda pCy
     clc
     adc #28
     ldy prevP0Y
@@ -475,7 +508,6 @@ next_m:
     .endr
 cursor_same:
   };
-  if gameState = ST_OVER then hposp0 := 0 else hposp0 := cx + 45;
   { P1 and P2 identify active firing windows. Clear the old three
     lines before moving a marker or retiring its sniper. }
   asm {
@@ -501,13 +533,13 @@ mark_clear1:
     sta $9D02,y
 mark_test:
     sta adr.markY,x
-    lda adr.snAct,x
+    lda adr.pSnAct,x
     beq mark_end
-    lda adr.snX,x
+    lda adr.pSnX,x
     clc
     adc #48
     sta $D001,x
-    lda adr.snY,x
+    lda adr.pSnY,x
     clc
     adc #21
     sta adr.markY,x
@@ -534,6 +566,171 @@ mark_end:
     tax
   };
 end;
+
+{ Copy what PMG shows, so the game may go on while the frame waits. }
+procedure SnapshotPMG;
+begin
+  if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
+  asm {
+    .rept 4
+      lda adr.eshAct+#
+      sta adr.pEshAct+#
+      lda adr.eshX+#
+      sta adr.pEshX+#
+      lda adr.eshY+#
+      sta adr.pEshY+#
+    .endr
+    .rept 2
+      lda adr.snAct+#
+      sta adr.pSnAct+#
+      lda adr.snX+#
+      sta adr.pSnX+#
+      lda adr.snY+#
+      sta adr.pSnY+#
+    .endr
+    lda cy
+    sta pCy
+    lda fireCool
+    sta pFire
+    lda flashTimer
+    sta pFlash
+    lda wx
+    sta pWx
+    lda adr.gunX+7
+    sta pGunX
+    lda adr.gunY+7
+    sta pGunY
+  };
+end;
+
+{ Take the machine over from the OS and use the RAM under its ROM.
+  The VBI keeps the clock, shadows, joystick and key latch the game
+  reads, and shows a finished buffer at most every second VBL. }
+procedure InstallKernel;
+begin
+  readyBuf := $FF;
+  lastFlip := 0;
+  lastKey := $FF;
+  panoNow := 0;
+  Poke($0244, 1);          { RESET restarts the machine, the OS RAM is gone }
+  asm {
+    lda #0
+    sta $D40E
+    sei
+    sta $D20E
+    tay
+ker_font1:
+    lda FONT_PAGE,y
+    sta $0700,y
+    iny
+    bne ker_font1
+    lda #$FE
+    sta $D301
+ker_font2:
+    lda $0700,y
+    sta FONT_PAGE,y
+    .rept 20
+      lda PANO_LOAD+$100*#,y
+      sta PANO_B+$100*#,y
+    .endr
+    iny
+    beq ker_vectors
+    jmp ker_font2
+ker_vectors:
+    lda #<ker_nmi
+    sta $FFFA
+    lda #>ker_nmi
+    sta $FFFB
+    lda #<ker_irq
+    sta $FFFE
+    lda #>ker_irq
+    sta $FFFF
+    lda #$40
+    sta $D40E
+    jmp ker_done
+
+ker_nmi:
+    bit $D40F
+    bpl ker_vbi
+    jmp ($0200)
+ker_vbi:
+    pha
+    txa
+    pha
+    tya
+    pha
+    cld
+    sta $D40F
+    inc $14
+    bne ker_clock
+    inc $13
+    bne ker_clock
+    inc $12
+ker_clock:
+    ldy readyBuf
+    bmi ker_shadow
+    lda $14
+    sec
+    sbc lastFlip
+    cmp #2
+    bcc ker_shadow
+    lda $14
+    sta lastFlip
+    lda ker_dl_lo,y
+    sta $0230
+    lda ker_dl_hi,y
+    sta $0231
+    jsr UPDATECROSSHAIRPMG
+    lda #$FF
+    sta readyBuf
+ker_shadow:
+    lda $0230
+    sta $D402
+    lda $0231
+    sta $D403
+    lda $022F
+    sta $D400
+    lda $026F
+    sta $D01B
+    ldx #8
+ker_colour:
+    lda $02C0,x
+    sta $D012,x
+    dex
+    bpl ker_colour
+    lda $D300
+    and #15
+    sta $0278
+    lda $D010
+    sta $0284
+    lda $D20F
+    and #4
+    beq ker_key
+    lda #$FF
+    bne ker_key_new
+ker_key:
+    lda $D209
+    cmp lastKey
+    beq ker_exit
+    sta $02FC
+ker_key_new:
+    sta lastKey
+ker_exit:
+    pla
+    tay
+    pla
+    tax
+    pla
+ker_irq:
+    rti
+ker_dl_lo:
+    .byte <DL_ADDR,<DL1_ADDR,<DL2_ADDR
+ker_dl_hi:
+    .byte >DL_ADDR,>DL1_ADDR,>DL2_ADDR
+ker_done:
+  };
+end;
+
 
 { =========================================================================
   Fast 6502 ASM 1bpp Rendering + Dirty-Rect Restore
@@ -621,7 +818,26 @@ begin
       tax
       lda curBuf
       beq body_first
+      lsr
+      bne body_third
       jmp body_other
+body_third:
+      .rept 17
+        lda adr.BG_BERLIN_DATA+64*(63+#),x
+        sta BUF2_P1+40*(81+#),y
+      .endr
+      lda #0
+      .rept 4
+        sta BUF2_P1+40*(98+#),y
+      .endr
+      .rept 27
+        sta BUF2_P2+40*#,y
+      .endr
+      dex
+      dey
+      cpy xb
+      bcc body_finish0
+      jmp body_third
 body_first:
       .rept 17
         lda adr.BG_BERLIN_DATA+64*(63+#),x
@@ -791,7 +1007,7 @@ restore_fast_sky_done:
     Exit;
   end;
   zpDst := ROW_ADDR[bufOff + yb] + xb;
-  if curBuf = 0 then begin splitY := 102; splitGap := 16; end
+  if curBuf <> 1 then begin splitY := 102; splitGap := 16; end
   else begin splitY := 51; splitGap := 8; end;
   lastByte := wb - 1;
   skyX := (scrollX + xb) and 63;
@@ -911,8 +1127,15 @@ begin
     lane markings after objects have been erased from the road. }
   asm {
     lda curBuf
-    bne lane_second
+    beq lane_first
+    lsr
+    beq lane_second
     lda #0
+    .rept 10
+      sta BUF2_P2+32*40+4*#
+    .endr
+    jmp lane_done
+lane_first:
     .rept 10
       sta $B000+32*40+4*#
     .endr
@@ -961,7 +1184,8 @@ begin
     sta blit_jump+1
     lda #102
     ldx curBuf
-    beq blit_split
+    dex
+    bne blit_split
     lda #51
 blit_split:
     sec
@@ -1027,7 +1251,8 @@ blit_stride_ok:
     dec topY
     bne blit_skip
     lda curBuf
-    beq blit_gap16
+    cmp #1
+    bne blit_gap16
     lda #8
     bne blit_gap
 blit_gap16:
@@ -1781,72 +2006,39 @@ begin
   DrawHud;
 end;
 
-{ =========================================================================
-  SIOV Disk Loader (reads BERLINB 256x96 strip from ATR WLK1 catalog)
-  ========================================================================= }
-
-function ReadSector256(sec, bufAddr: Word): Boolean;
+{ Both panoramas stay in RAM. Exchange them when the leg changes. }
+procedure SelectPanorama(leg: Byte);
 begin
-  Poke($0300, $31);          { DDEVIC = D1: }
-  Poke($0301, $01);          { DUNIT = 1 }
-  Poke($0302, $52);          { DCOMND = 'R' }
-  Poke($0303, $40);          { DSTATS = read }
-  Poke($0304, Lo(bufAddr));  { DBUFLO }
-  Poke($0305, Hi(bufAddr));  { DBUFHI }
-  Poke($0306, $07);          { DTIMLO }
-  Poke($0308, $00);          { DBYTLO }
-  Poke($0309, $01);          { DBYTHI = 256 bytes }
-  Poke($030A, Lo(sec));      { DAUX1 }
-  Poke($030B, Hi(sec));      { DAUX2 }
-  asm { jsr $E459 };
-  Result := Peek($0303) < $80;
-end;
-
-procedure LoadZoneStripFromATR(tag7: string[7]);
-var
-  cnt, i, k, scnt: Byte;
-  entOff, startSec, dstAddr: Word;
-  matched: Boolean;
-begin
-  NMIEN_HW := $40;
-  sdmctl := 0;
-  if ReadSector256(4, SIO_DIR) then
+  if leg <> panoNow then
   begin
-    if (Peek(SIO_DIR) = Ord('W')) and (Peek(SIO_DIR + 1) = Ord('L'))
-       and (Peek(SIO_DIR + 2) = Ord('K')) and (Peek(SIO_DIR + 3) = Ord('1')) then
-    begin
-      cnt := Peek(SIO_DIR + 4);
-      if cnt > 15 then cnt := 15;
-      if cnt > 0 then
-      begin
-        for i := 0 to cnt - 1 do
-        begin
-          entOff := SIO_DIR + 8 + Word(i) * 16;
-          matched := True;
-          for k := 1 to 7 do
-            if Peek(entOff + k - 1) <> Ord(tag7[k]) then
-              matched := False;
-          if matched then
-          begin
-            startSec := Peek(entOff + 8) + (Word(Peek(entOff + 9)) shl 8);
-            scnt := Peek(entOff + 10);
-            if scnt <> (BG_H * BG_STRIDE) div 256 then Break;
-            dstAddr := Word(@BG_BERLIN_DATA[0]);
-            for k := 0 to scnt - 1 do
-            begin
-              if not ReadSector256(startSec + k, dstAddr) then Break;
-              Inc(dstAddr, 256);
-            end;
-            Break;
-          end;
-        end;
-      end;
-    end;
+    panoNow := leg;
+    zpSrc := Word(@BG_BERLIN_DATA[0]);
+    zpDst := PANO_B;
+    asm {
+      txa
+      pha
+      ldx #20
+      ldy #0
+pano_byte:
+      lda ($E0),y
+      pha
+      lda ($E2),y
+      sta ($E0),y
+      pla
+      sta ($E2),y
+      iny
+      bne pano_byte
+      inc $E1
+      inc $E3
+      dex
+      bne pano_byte
+      pla
+      tax
+    };
   end;
-  sdmctl := $3E;
-  NMIEN_HW := $C0;
   bufScrollX[0] := $FF;
   bufScrollX[1] := $FF;
+  bufScrollX[2] := $FF;
 end;
 
 { =========================================================================
@@ -2064,10 +2256,11 @@ begin
   for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
   for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
 
-  bufScrollX[0] := $FF;
-  bufScrollX[1] := $FF;
-  dirtyCnt[0] := 0;
-  dirtyCnt[1] := 0;
+  for i := 0 to 2 do
+  begin
+    bufScrollX[i] := $FF;
+    dirtyCnt[i] := 0;
+  end;
 
   { Immediately deploy Wave 1 so action begins right on boot! }
   SpawnWave(0, 1);
@@ -2297,7 +2490,7 @@ begin
     if (latchKey and $3F) = KEY_RETURN then
       if gameState <> ST_PLAY then
       begin
-        if zoneLeg <> 0 then LoadZoneStripFromATR('BERLINA');
+        SelectPanorama(0);
         ResetGame;
         Exit;
       end;
@@ -3021,7 +3214,7 @@ begin
         zoneLeg := 1;
         waveNum := 1;
         scrollX := 0;
-        LoadZoneStripFromATR('BERLINB');
+        SelectPanorama(1);
         SpawnWave(1, 1);
         waveTimer := 20;
       end
@@ -3029,16 +3222,6 @@ begin
         SpawnTrain;
     end;
   end;
-end;
-
-procedure WaitForVBlank;
-begin
-  asm {
-    lda $14
-wait_vbl:
-    cmp $14
-    beq wait_vbl
-  };
 end;
 
 { =========================================================================
@@ -3049,10 +3232,7 @@ begin
   sdmctl := 0;
   Pause;
 
-  { Disable internal Atari BASIC ROM ($A000..$BFFF becomes RAM!) }
-  Poke($D301, Peek($D301) or $02);
-  Poke($03F8, 1);
-  Poke($0244, 0);
+  InstallKernel;
 
   color4 := ZONE_PAL_BERLIN[0];
   color0 := ZONE_PAL_BERLIN[1];
@@ -3074,6 +3254,7 @@ begin
   DrawBackground;
   DrawEntities;
   InitHud;
+  SnapshotPMG;
   UpdateCrosshairPMG;
 
   sdlstl := DL_ADDR;
@@ -3094,29 +3275,40 @@ begin
     DrawBackground;
     DrawEntities;
     if hudDirty <> 0 then DrawHud;
-    { Movement and timers advance per game tick. On sparse screens
-      hold the old display list until one PAL tick has elapsed, then
-      present on the following VBL. Busy scenes already passed it. }
+    { Three buffers: one is on screen, one may wait for its VBL and
+      one is free. The VBI flips no more often than every second VBL,
+      which keeps the 25 ticks/s limit. A busy tick starts the next one
+      at once instead of idling until the beam returns. A light tick
+      waits for the flip, so input is read as late as possible. }
     asm {
-      lda frameStart
-pace_frame:
-      cmp $14
-      beq pace_frame
+submit_wait:
+      lda readyBuf
+      bpl submit_wait
     };
-    if curBuf = 0 then sdlstl := DL_ADDR else sdlstl := DL1_ADDR;
-    WaitForVBlank;
-    UpdateCrosshairPMG;
-    if curBuf = 0 then
-    begin
-      curBuf := 1;
-      bufOff := 144;
-      dirtyOff := MAX_DIRTY;
-    end
-    else
+    SnapshotPMG;
+    readyBuf := curBuf;
+    asm {
+      lda $14
+      sec
+      sbc frameStart
+      cmp #2
+      bcs tick_go
+flip_wait:
+      lda readyBuf
+      bpl flip_wait
+tick_go:
+    };
+    if curBuf = 2 then
     begin
       curBuf := 0;
       bufOff := 0;
       dirtyOff := 0;
+    end
+    else
+    begin
+      Inc(curBuf);
+      bufOff := bufOff + 144;
+      Inc(dirtyOff, MAX_DIRTY);
     end;
   until False;
 end.

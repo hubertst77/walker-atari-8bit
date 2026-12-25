@@ -26,5 +26,6 @@ sed "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_a
 
 "$MP" "$LIB/walker_build.pas" -o:build/walker.a65 -ipath:"$LIB" | tail -5
 "$MADS" build/walker.a65 -x -l:build/walker.lst -i:"$MP_DIR/base" -i:"$LIB" -o:build/walker.xex | tail -3
+python3 tools/append_panorama.py build/walker.xex
 python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
 ls -l build/walker.xex build/walker.atr
