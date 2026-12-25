@@ -2,6 +2,7 @@
 """Automated tests validating all converted 2bpp zone, sprite, and boss assets."""
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,10 +68,28 @@ def test_bosses():
     print(f"[PASS] bosses: {len(bosses)} frames validated ({total} B)")
 
 
+def test_stage1_masked_sprites():
+    # BlitMasked skips fully transparent bytes; those bytes must contain no ink.
+    text = open(os.path.join(ROOT, "src", "generated", "stage1_assets.inc")).read()
+    arrays = {
+        m.group(1): bytes(int(value, 16) for value in re.findall(r"\$([0-9A-Fa-f]{2})", m.group(2)))
+        for m in re.finditer(r"\b(SPR_\w+_[DM]):\s*array[^=]*=\s*\((.*?)\);", text, re.S)
+    }
+    masks = [name for name in arrays if name.endswith("_M")]
+    assert masks, "No Stage 1 masked sprites found"
+    for name in masks:
+        data = arrays[name[:-1] + "D"]
+        mask = arrays[name]
+        assert len(data) == len(mask), f"{name}: mask/data lengths differ"
+        assert all(not (d & m) for d, m in zip(data, mask)), f"{name}: ink under transparent mask"
+    print(f"[PASS] stage1 masks: {len(masks)} sprite pairs preserve transparent pixels")
+
+
 def main():
     test_zones()
     test_sprites()
     test_bosses()
+    test_stage1_masked_sprites()
 
 
 if __name__ == "__main__":

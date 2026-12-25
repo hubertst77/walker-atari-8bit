@@ -1,0 +1,112 @@
+# Walker 0.2.5-gr8.3
+
+Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.
+
+## Wyniki GR.8.3
+
+Atari800 na macOS, 60 iteracji, pomiar RTCLOK PAL. Wyniki ATR i XEX są zgodne. Wejście w benchmarku jest wymuszane w RAM. Zmieniła się celność, więc przebieg starcia może się różnić. Fala 4 i pociąg używają tła BERLINA i pomijają ładowanie SIO.
+
+| Próba | Ogień | Z | Z i ogień |
+|---|---:|---:|---:|
+| Zagęszczona | 24,19 | 25,00 | 23,62 |
+| Fala 4 | 18,63 | 24,79 | 18,07 |
+| Pociąg | 22,39 | 24,19 | 19,48 |
+
+Start, strzał, Z i X osobno dały 24,39 FPS. Testy SDL wykazały 1–3 VBL do zmiany stanu klawiaturą i 1–2 VBL joystickiem. Smoke, start, PMG, renderowanie, kolizje, kolejka i wymuszone przejście kampanii przeszły. Test kampanii usuwa wrogów w RAM. Nie wykonano pełnego przejścia ręcznego. XEX zajmuje 29 380 B, ATR 368 272 B, koniec BSS $9541.
+
+W tymczasowej VM Linux ARM64 z libatari800 7.2.1, XL PAL, oba nośniki dały 60 kroków na 123 VBL podczas ruchu Z/X z triggerem. Przed dodaniem czarnego wiersza próbny build wykazał 19/119 ramek z jasnością 14 zamiast 4 na pierwszym wierszu drogi. Po zmianie 0 odchyleń w 952 parach pikseli na plik. Pomiar obejmuje osiem kolumn po lewej, a nie cały ekran. Logi build/vm-before.log i build/vm3.log, instrukcja w tests/vm/README.md.
+
+W Chrome na https://a8.aygun.me/a8/emu sprawdzono XL/XE 64K PAL. XEX reagował na Z i spację, wynik wzrósł do 100. ATR z D1 reagował na X i spację, widoczny błysk P3 i zmiana HEAT. Przywrócono początkowe 128K. Licznik strony nie służył do pomiaru FPS gry.
+
+---
+
+# WALKER 0.2.5-gr8.2
+
+Plansza nadal pracuje w ANTIC F. Tło przesuwa się po fali. W jednej chwili walczy do sześciu jednostek. W czwartej fali drugiego odcinka test kolejki potwierdził wejście wszystkich 14 zaplanowanych jednostek.
+
+## Zmiany w walce
+
+- Pięć nowych bitmap robota obejmuje postój i cztery fazy kroku. Przeguby nóg, stopy, kabina i punkt obrotu działa mieszczą się w dotychczasowym prostokącie 48 × 48. Generator to `tools/gr8.py`.
+- Pociski przeciwników mają po 4 × 3 piksele GR.8. M0–M3 korzystają z trybu piątego gracza, GPRIOR $11 i COLOR3 $3C. Po VBL kod czyści poprzednie linie strony $9B00 przed połączeniem nowych par bitów. Nie wymaga to dodatkowych prostokątów do odtworzenia. P0 zachowuje celownik, P1 i P2 wskazują snajperów. Bomby pozostają w bitmapie.
+- Ciężarówka jedzie od 0 do 20, pierwszy czołg w konwoju od 28 do 52, drugi zajmuje pozycję 72. Współrzędne są logiczne. Test przez 32 kroki sprawdza przerwy po wyrównaniu do bajtów. Piechota nadal może przebiec przed innym obiektem.
+- Porównania odległości dla współrzędnych ekranowych wykorzystują zawijanie liczb 8-bitowych. Dla a,b od 0 do 175 oraz promienia r od 1 do 16 warunek `Byte(a+r-1-b)<2*r-1` obejmuje dokładnie odległości mniejsze od r. Licznik sumuje binarne flagi aktywności w ASM. Zapalnik jest liczony osobno. Koniec BSS $930A, XEX 28 822 B, ATR DS/DD 368 272 B.
+
+## Pomiary w Atari800 XL PAL
+
+60 iteracji, FPS = 3000 / przyrost RTCLOK. Identyczne wyniki ATR i XEX. Te same polecenia w RAM i scenariusze co w gr8.1. Zmiana szyku zmienia przebieg trafień. Próba fali 4 i pociągu używa BERLINA i pomija czas SIO.
+
+| Próba | gr8.1 FPS | gr8.2 FPS |
+|---|---:|---:|
+| Postój, ogień, Z, X osobno | 24,39 | 24,39 |
+| Zagęszczona, ogień | 23,81 | 23,81 |
+| Zagęszczona, Z | 25,00 | 25,00 |
+| Zagęszczona, Z i ogień | 24,00 | 24,19 |
+| Fala 4, ogień | 18,75 | 18,75 |
+| Fala 4, Z | 25,00 | 25,00 |
+| Fala 4, Z i ogień | 20,83 | 20,41 |
+| Pociąg, ogień | 21,74 | 21,90 |
+| Pociąg, Z | 24,79 | 25,00 |
+| Pociąg, Z i ogień | 22,56 | 22,73 |
+
+Fala 4, Z i ogień, po zmianie szyku przed optymalizacją kolizji 156 VBL, po optymalizacji 147 VBL. Osobny pomiar odstępów dał 34 kroki po 40 ms, 25 po 60 ms i jeden 80 ms. Test SDL wykazał od 1 do 3 VBL od klawiatury do zmiany stanu gry i 1 VBL przy emulowanym joysticku. Nie obejmuje opóźnienia monitora. Kampania w teście automatycznym wymusza usuwanie wrogów.
+
+Galeria `build/rozwoj-gr8.html` zestawia po dziewięć próbek trzech scen z poprzednią wersją. Odtworzenie z zapisanych zrzutów i logów wymaga `python3 tools/gallery.py --previous`. Poniższe wyniki historyczne dotyczą gr8.1.
+
+---
+
+# WALKER 0.2.5-gr8.1 · prototyp Atari XL PAL
+
+Wersja porównawcza korzysta z mechaniki 0.2.5-stage1. Plansza ma 320 × 144 piksele w ANTIC F, 1 bit na piksel. Pozostało 160 jednostek logiki w poziomie. Jeden krok współrzędnej odpowiada dwóm pikselom GR.8. Przy celowaniu, kolizjach i ruchu zachowano ten sam zakres. Sprite’y nadal wyrównują się do bajtu. Po zakończeniu fali przesunięcie wynosi 8 bajtów, czyli 64 piksele GR.8. Tło w trakcie fali pozostaje nieruchome. Obowiązuje limit sześciu aktywnych jednostek i kolejka.
+
+## Czytelność
+
+Piechota ma dwie klatki z hełmem i karabinem, w rozdzielczości 16 × 10. Czołg ma lufę i gąsienice, ciężarówka skrzynię ładunkową i koła. Zmieniono też samoloty, spadochron, helikopter, minę i wagony. Jednopikselowa czarna krawędź oddziela sprite od tła w granicach maski. Kontur i detale Walkera bazują na dotychczasowych klatkach. Obie panoramy wykorzystują rysowane kontury budynków i fragmenty tekstur z materiałów projektu. Różnice wynikają z trybu ekranu oraz nowej grafiki.
+
+Na zrzucie dense-000 w wycinku x=16..103, y=143..151 obejmującym czołg i piechotę liczba jasnych pikseli RGB (211,211,211) wzrosła z 16 do 221. To miara ilości jasnego rysunku przy tych samych ustawieniach emulatora. Ocenę kształtów ułatwia galeria. W tłoku czołg i ciężarówka czasem nadal na siebie zachodzą. Snajper korzysta z szarości swojej strefy. Jego pozycję wskazuje jasny znacznik.
+
+## Sprzęt
+
+- Dwie listy ANTIC mają po 181 bajtów. Linie 45, 79 i 128 wyzwalają DLI przed kolejnymi obszarami obrazu. Czwarte DLI przy separatorze przywraca paletę HUD w ANTIC E. Procedura 71 B w $0680 używa VCOUNT i WSYNC. Test na zrzutach Atari800 wykazał poziomy szarości 51 dla drogi, 104 dla zabudowy i 211 dla piechoty.
+- P0 obsługuje złoty celownik. P1 i P2 wskazują dwóch snajperów niezależnie, także na tej samej wysokości. P3 pozostaje wolny. HUD i celownik zachowały kolor. Plansza jest monochromatyczna.
+- Oba tryby wymagają 40 bajtów na wiersz. Bufor gry zajmuje 5760 B. Koniec BSS wypada na $94BA, poniżej PMG $9800. XEX zajmuje 29 312 B, o 200 B więcej od wersji 0.2.5. Obraz ATR DS/DD ma 368 272 B z nagłówkiem.
+
+## Pomiar porównawczy
+
+Atari800, XL PAL, Altirra OS, 60 iteracji na scenę, FPS = 3000 / przyrost RTCLOK w VBL. Tabela zawiera pomiary bez dodatkowego zapisu odstępów. Wyniki GR.8 dla ATR i XEX były zgodne. Wejście w benchmarku jest wymuszane w RAM. Testy SDL sterowania uruchamiano oddzielnie. Pomiar fali 4 drugiego odcinka i pociągu uruchamia ich procedury na tle BERLINA i pomija czas SIO. W próbie Z ze strzałem dla fali 4 na początku i na końcu jest sześciu wrogów, kolejka maleje z 8 do 2. Scena zagęszczona zaczyna z sześcioma, kończy z dwoma. Pociąg zaczyna z 5 wagonami i 43 HP, kończy z 4 i 32 HP.
+
+| Scena | ANTIC E FPS | GR.8 FPS | VBL E / F |
+|---|---:|---:|---:|
+| Postój, strzał, Z, X osobno | 24,39 | 24,39 | 123 / 123 |
+| Zagęszczona, strzał | 24,00 | 23,81 | 125 / 126 |
+| Zagęszczona, Z | 25,00 | 25,00 | 120 / 120 |
+| Zagęszczona, Z i strzał | 24,19 | 24,00 | 124 / 125 |
+| Fala 4, strzał | 18,99 | 18,75 | 158 / 160 |
+| Fala 4, Z | 25,00 | 25,00 | 120 / 120 |
+| Fala 4, Z i strzał | 21,28 | 20,83 | 141 / 144 |
+| Pociąg, strzał | 22,22 | 21,74 | 135 / 138 |
+| Pociąg, Z | 25,00 | 24,79 | 120 / 121 |
+| Pociąg, Z i strzał | 23,08 | 22,56 | 130 / 133 |
+
+Dodatkowy przebieg z rejestracją każdej iteracji (10 cykli narzutu) w fali 4 przy Z ze strzałem dał 37 odstępów po 40 ms, 22 po 60 ms i jeden 80 ms. Test klawiatury pokazał 1–3 VBL do zmiany stanu, emulowany joystick 1–2 VBL. Testy nie mierzą opóźnienia fizycznego monitora i kontrolera. Test kampanii usuwa przeciwników w pamięci, aby zweryfikować przejścia.
+
+## Odtwarzanie
+
+W katalogu prototypu z zainstalowanymi Atari800, Pillow, SDL2 i kompilatorem C wykonaj poniższe polecenia. Generator ma własne źródła w art/. Do galerii potrzebna jest też sąsiednia wersja walker-antigravity-audit z jej plikami build/walker.lst i walker.atr.
+
+```sh
+make assets
+TOOLCHAIN=/tmp/walker-toolchain make build
+make smoke
+make emu-pmg
+make emu-controls
+make emu-regression
+for scene in '' --wave4 --train; do
+  python3 tools/benchmark_fps.py build/walker.lst build/walker.atr $scene >"build/gr8-atr$scene.log"
+  python3 tools/benchmark_fps.py ../walker-antigravity-audit/build/walker.lst ../walker-antigravity-audit/build/walker.atr $scene >"build/color$scene.log"
+done
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --wave4 --timing
+python3 tools/compare_scenes.py
+python3 tools/gallery.py
+```
+
+Galeria zawiera 54 oryginalne zrzuty emulatora. Próbki F10 są wyzwalane przy tych samych wartościach licznika iteracji. Faza odświeżenia może się nieznacznie różnić.

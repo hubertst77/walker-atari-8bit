@@ -1,4 +1,113 @@
-# Stan projektu i analiza — Walker Atari 8-bit (v0.2.0-stage1, 2026-12-24)
+# Walker 0.2.5-gr8.3
+
+Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.
+
+Pomiary i szczegóły w GR8.md. W czwartej fali z chodem i ogniem 18,07 FPS. ATR i XEX sprawdzone w Atari800 na Macu, w VM Linux i w A8 Web.
+
+---
+
+# Walker · 0.2.5-gr8.2
+
+Nowy Walker ma pięć klatek. M0–M3 pokazują wrogi ostrzał w kolorze. Ciężarówka i czołgi zachowują odstępy. Przyspieszono sprawdzanie trafień i liczenie aktywnych jednostek. W pomiarze chodu z ogniem w czwartej fali na Atari800 XL PAL uzyskano 20,41 FPS. [Pomiary i ograniczenia](GR8.md).
+
+---
+
+# Walker · 0.2.5-gr8.1
+
+Osobny prototyp GR.8 z PMG i czterema DLI na ramkę. [Opis, testy i pomiary](GR8.md). Plansza 320 × 144, dwie monochromatyczne panoramy, nowe sylwetki. HUD w ANTIC E i celownik P0 zachowują kolor. Pliki kompilacji są lokalne. Poniżej zachowano dokumentację bazowej wersji 0.2.5.
+
+---
+
+# Stan projektu i analiza — Walker Atari 8-bit (v0.2.5-stage1, 2026-12-25)
+
+## Aktualizacja 0.2.5 — czas klatek w walce
+
+Zostaje kolorowy ANTIC E, dwa bufory, celownik P0 i DLI palety HUD. Tło przeskakuje o 32 piksele dopiero po fali. Zachowano sześć miejsc i kolejkę. Nowy kod 6502 odtwarza obszar Walkera kolumnami, korzysta z rozwiniętej pętli maskowania dla 1–7 bajtów i aktualizuje pamięć P0 przy zmianie wysokości. Krok symulacji trwa co najmniej dwa VBL, dzięki czemu po zniknięciu przeciwników ruch i zegary nie przyspieszają do 50 Hz. BSS kończy się na $93EA.
+
+Atari800 XL PAL, Altirra OS, 60 iteracji na scenę. Wartości w FPS z RTCLOK, liczone jako 3000 / liczba VBL. Pomiar powtórzono na zachowanych plikach 0.2.4. Dla 0.2.5 wyniki ATR i XEX są zgodne.
+
+| Scena | 0.2.4 | 0.2.5 |
+|---|---:|---:|
+| Postój i chód Z lub X | 24,39 | 24,39 |
+| Strzał | 24,00 | 24,39 |
+| Zagęszczona, strzał | 20,27 | 24,00 |
+| Zagęszczona, Z | 24,59 | 25,00 |
+| Zagęszczona, Z i strzał | 21,28 | 24,19 |
+| Drugi odcinek, fala 4, strzał | 16,30 | 18,99 |
+| Drugi odcinek, fala 4, Z | 21,58 | 25,00 |
+| Drugi odcinek, fala 4, Z i strzał | 16,48 | 21,28 |
+| Pociąg, strzał | 16,67 | 22,22 |
+| Pociąg, Z | 16,67 | 25,00 |
+| Pociąg, Z i strzał | 16,67 | 23,08 |
+
+Benchmark podmienia wywołanie wejścia w RAM emulatora. Scena zagęszczona zaczyna z sześcioma wrogami i kończy z dwoma przy chodzie ze strzałem. Próba fali 4 wywołuje SpawnWave(1,4) na tle BERLINA i pomija czas SIO. Przy chodzie ze strzałem na obu końcach pomiaru jest sześciu aktywnych, liczba oczekujących spada z ośmiu do dwóch. Próba pociągu wywołuje SpawnTrain, zaczyna z pięcioma wagonami i 43 HP, kończy przy Z ze strzałem z czterema wagonami i 32 HP.
+
+Dodatkowy zapis odstępów kosztuje 10 cykli na iterację. W fali 4 dla Z ze strzałem wystąpiło 40 klatek po 40 ms, 19 po 60 ms i jedna po 80 ms. Przy strzale w miejscu odpowiednio 22, 37 i jedna (18,87 FPS z rejestracją). W próbie startowej jedna klatka zajęła 100 ms. Nie są to gwarantowane minima. Pomiary samego wywołania rysowania korpusu w trzeciej iteracji bez ruchu dały ok. 126 i 127 linii PAL. Zysk dotyczy całej klatki, szczególnie odtwarzania i obsługi wielu obiektów.
+
+Test SDL mierzy czas od zdarzenia do zmiany stanu gry. Klawiatura dała 1–3 VBL, emulowany joystick 1 VBL. Oba testy zwykłej sceny miały 224 odstępy po dwa VBL. W scenie zagęszczonej klawiatura dała 222 odstępy po dwa i jeden po trzy VBL, joystick 216 po dwa i pięć po trzy. Nie mierzono latencji fizycznego sprzętu ani monitora.
+
+```sh
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --wave4
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --train
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --wave4 --timing
+```
+
+## Aktualizacja 0.2.4: walka i sterowanie
+
+Zachowano statyczne ekrany i limit sześciu aktywnych przeciwników/pojazdów. Na początku zatłoczonej fali gra pozostawia bardziej różnorodny zestaw, w tym piechotę; odłożone jednostki nadal wchodzą z kolejki. Przyspieszono rysowanie snajperów i pocisków oraz przywracanie prostokątów panoramy.
+
+Atari800 7.2.1, PAL, Altirra OS, 60 pełnych iteracji RTCLOK (`50 * klatki / VBL`), ATR:
+
+| Scenariusz | 0.2.3 | 0.2.4 |
+| --- | ---: | ---: |
+| Postój | 24,39 FPS | 24,39 FPS |
+| Strzał | 23,62 FPS | 24,00 FPS |
+| Chód Z/X | 24,39 FPS | 24,39 FPS |
+| Zagęszczona scena, strzał | 17,65 FPS | 20,27 FPS |
+| Zagęszczona scena, chód Z | 18,07 FPS | 24,59 FPS |
+| Zagęszczona scena, chód Z + strzał | 18,07 FPS | 21,28 FPS |
+| Odcinek 2, fala 4, strzał | 16,22 FPS | 16,30 FPS |
+| Odcinek 2, fala 4, chód Z | 16,67 FPS | 21,58 FPS |
+| Odcinek 2, fala 4, chód Z + strzał | 16,48 FPS | 16,48 FPS |
+
+W scenach zagęszczonych zmienił się początkowy dobór sześciu wrogów, co wpływa zarówno na przebieg walki, jak i czas renderowania. Wyniki to średnie emulowanego czasu, a nie gwarantowane minimum. W próbie fali 4 nadal występuje około 16,5 FPS przy jednoczesnym chodzie i strzelaniu.
+
+Test `make emu-controls` obejmuje klawiaturę oraz emulowany port joysticka; sprawdza także jednoczesny Z/X i przycisk strzału. Mierzy czas od zdarzenia emulatora do zmiany stanu gry, bez czasu wyświetlenia i bez fizycznego joysticka. Testy regresyjne sprawdzają oba bufory, granice 4 KB, okna snajperów z błyskiem i ich odtwarzanie, pociski na granicach bajtów i ekranu, limit i kolejkę fali oraz wymuszoną progresję etapu. `make emu` przy braku Xvfb korzysta z wariantu SDL headless: uruchamia ATR i XEX, steruje ruchem oraz strzałem i weryfikuje zrzuty Atari800. Wariant ten wymaga dynamicznego Atari800 eksportującego `MEMORY_mem`, nagłówków SDL2, kompilatora C i Pillow.
+
+## Aktualizacja 0.2.3: wydajność i sterowanie
+
+Tło pozostaje statyczne w trakcie fali i przeskakuje o 32 piksele gry po jej pokonaniu. Na ekranie może być jednocześnie sześciu aktywnych przeciwników i pojazdów; pozostali z fali czekają w kolejce na zwolnienie miejsca. Zrzuceni spadochroniarze też mogą czekać w kolejce, a ciężarówka nie traci żołnierza przy braku miejsca. Miny, bomby lotnicze i pociski zachowują własne limity i nie są wliczane do szóstki; bomba przyczepiona przez wspinacza zajmuje miejsce po nim aż do wybuchu. Poprzedni układ fal i tempo pojawiania się wrogów uległy zmianie, ale przeciwnicy nie są usuwani z zaplanowanej fali.
+
+Optymalizacja obejmuje przywracanie fragmentów tła, maskowanie sprite'ów, buforowanie lufy, rysowanie snajperów oraz bajtowe porównania odległości przy trafieniach. Poprzednia mapa pamięci błędnie podawała długość list ANTIC: każda ma 181 bajtów, więc poprzedni układ nadpisywał bajt końcowego skoku każdej listy. Poprawiona mapa jest w `ARCHITEKTURA_ATARI8BIT.md`; wszystkie trzy obszary pozostają w `$BC00..$BFA9`.
+
+Pomiary Atari800 7.2.1, PAL, Altirra OS, 60 pełnych iteracji na RTCLOK (`50 * klatki / VBL`); ATR i XEX dały te same wyniki. Odniesienie to 0.2.2 z samą naprawą nakładania list, skompilowane osobno; obie wersje zmierzono poprawionym skryptem, ustawiającym oba bajty `walkDir`.
+
+| Scenariusz | Odniesienie 0.2.2 | 0.2.3 |
+| --- | ---: | ---: |
+| Postój | 16,39 FPS | 24,39 FPS |
+| Strzał | 15,38 FPS | 23,62 FPS |
+| Chód Z / X | 16,39 FPS | 24,39 FPS |
+| Zagęszczona scena, strzał | 12,61 FPS | 17,65 FPS |
+| Zagęszczona scena, chód Z | 12,45 FPS | 18,07 FPS |
+| Zagęszczona scena, chód Z i strzał | 12,93 FPS | 18,07 FPS |
+| Odcinek 2, fala 4, strzał | 9,62 FPS | 16,22 FPS |
+| Odcinek 2, fala 4, chód Z | 10,03 FPS | 16,67 FPS |
+| Odcinek 2, fala 4, chód Z i strzał | 9,74 FPS | 16,48 FPS |
+
+Zagęszczona próba zgłasza początkowo 6 żołnierzy, 2 czołgi i 2 snajperów; w 0.2.3 limit pozostawia aktywnych 2/2/2, a 4 żołnierzy czeka w kolejce. W próbie końcowej fali benchmark wywołuje w emulatorze prawdziwe `SpawnWave(1, 4)` na pierwszej panoramie, bez wliczania czasu ładowania dysku. Wersja odniesienia zaczyna z 14 aktywnymi jednostkami, a nowa z 6 aktywnymi i 8 w kolejce; podczas pomiaru mogą pojawić się dodatkowi spadochroniarze. Przy chodzie ze strzałem po 60 iteracjach nowa wersja miała 6 aktywnych i 6 oczekujących. Zmiana liczby jednostek jest częścią porównania, nie optymalizacją tej samej sceny. Wymuszenie jednoczesnego chodu i strzału w benchmarku nie dowodzi obsługi dowolnych jednoczesnych klawiszy. Wyniki są średnimi z emulowanych VBL, nie minimalnym FPS ani pomiarem fizycznego sprzętu.
+
+`make emu-controls` wysyła zdarzenia SDL Z/X, SPACE, IJKL i strzałek w normalnej i zagęszczonej scenie, mierząc czas do zmiany stanu gry. Zaobserwowano 1–3 VBL w obu scenach; jest to pomiar od zdarzenia SDL do stanu gry, bez czasu wyświetlenia i fizycznego joysticka. Odstępy obserwowanych iteracji w 450 VBL: normalna scena 216 razy po 2 i 5 razy po 3 VBL; zagęszczona 57 razy po 2 i 111 razy po 3 VBL. Test strzałek wyłącza przypisanie ich do emulowanego joysticka (`-no-kbdjoy0 -no-kbdjoy1`); fizycznego joysticka nie testowano.
+
+`make build`, `make smoke`, `make emu-regression` i `make emu-controls` przeszły. Test regresyjny sprawdza realne listy ANTIC i wszystkie wiersze, oba bufory dla czterech położeń tła, 27 zestawów pozycji i celowania lufy, granice trafień 12 typów celów, kolejkę i limit fali, zmianę fali i zawartość BERLINB po załadowaniu z ATR. Osobny test przeszedł w emulatorze osiem fal i pociąg, wymuszając usuwanie aktywnych przeciwników w pamięci; sprawdza progresję, a nie umiejętność gry. ATR i XEX uruchomiono w Atari800 i obejrzano zrzuty. Standardowe `make emu` nie wystartowało na tym Macu z powodu braku `xvfb-run`; zastosowano osobny przechwyt SDL. Test bota jest symulacją modelu.
+
+## Aktualizacja 0.2.2: walka na statycznych ekranach
+
+Podczas chodu i walki panorama jest nieruchoma. Po usunięciu wrogów zaliczanych do fali i upływie licznika przejścia następna fala pojawia się na fragmencie przesuniętym o 8 bajtów (32 piksele gry). Kolejne fale korzystają z przesunięć 0, 8, 16 i 24 bajtów. Przy ładowaniu drugiego odcinka przesunięcie wraca do zera. Ciągłe przewijanie ANTIC odłożono; mechanika walki i podwójne buforowanie pozostają aktywne.
+
+W historycznym benchmarku 0.2.2 chód był wymuszany przez zapis tylko jednego bajtu 16-bitowego `walkDir`; wcześniejszy wynik jednoczesnego Z i strzału 12,35 FPS nie jest miarodajny. Skorygowane porównanie zamieszczono wyżej.
+
+`make build` i `make smoke` przeszły. `make emu` na tym Macu nie uruchamia się bez `xvfb-run`; obraz ATR uruchomiono osobno w Atari800 z przechwyceniem zrzutów. W monitorze emulatora wymuszono koniec fali i koniec pierwszego odcinka, sprawdzając odpowiednio przejścia do fali 2/przesunięcia 8 oraz odcinka 2/przesunięcia 0.
 
 ## 1. Cel
 Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspiracja Amiga) na **Atari 8-bit 64 KB (800XL/65XE), PAL**, jako bootowalny **`.atr` DS/DD 360 KB** + `.xex`. Język: **Mad-Pascal + MADS**. Gra ma 4 strefy (BERLIN 1944, LA 2019, MIDDLE EAST, WAR 2420), każda 2 odcinki + boss.
@@ -13,7 +122,7 @@ Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspir
 | Najnowsze binarki | `build/walker.xex`, `build/walker.atr` (lokalnie) lub `ci-artifacts` |
 
 ## 3. Struktura repo
-- `src/walker.pas` (~1500 l.) — cała gra: Display List, DLI, PMG, blitter z maską (`BlitMasked`), HUD, fale `BERLIN_WAVES`, ładowanie odcinka 2/2 przez `SIOV`, encje (płaskie tablice równoległe), pętla.
+- `src/walker.pas` — cała gra: Display List, DLI, PMG, blitter z maską (`BlitMasked`), HUD, fale `BERLIN_WAVES`, ładowanie odcinka 2/2 przez `SIOV`, encje (płaskie tablice równoległe), pętla.
 - `src/wsound.pas` — 14 efektów POKEY (port `sound.js`), `PokeyTick` raz na ramkę.
 - `src/boot/bootloader.asm` — boot SIO, wyłącza BASIC, czyta katalog `WLK1` z sektora 4, `jmp (RUNAD)`.
 - `src/generated/*.inc` — wygenerowane tabele i grafika etapu 1 (z `tools/`).
@@ -56,10 +165,30 @@ Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspir
 2. Bossowie stref 2–4 (`Siege Dozer`, `Rocket Carrier`, `Assault Ship`) + ekran zwycięstwa.
 3. Ekran tytułowy, NTSC, test na prawdziwym sprzęcie (SIO2SD / FujiNet).
 
-## 9. Ostatnie wyniki testów (v0.2.0-stage1, 2026-12-24)
-| Test | Wynik |
-| --- | --- |
-| `make build` (`walker.xex` 29 222 B, `walker.atr` 368 272 B, 13 wpisów / 1368 z 1440 sektorów) | PASS |
-| `make smoke` (`test_assets`, `test_stage1_sim` w tym wspinacze/bomba, `test_atr`, `test_xex_memmap`) | PASS (zero kolizji pamięci, `RUNAD=$50CA`) |
-| `make emu` (`atari800 -xl -pal`: `xex_screen`, `xex_action`, `xex_long`, `atr_screen`) | PASS — ruiny, snajper w oknie, Walker, piechota, celownik, HUD; `PTS` rośnie `000000→000100`; `walker.atr` bootuje czysto |
+## 9. Audyt wydajności i wyniki v0.2.1-stage1
 
+Punktem odniesienia był `main` z commitu `65bf66f`. Pomiar wykonano w Atari800 7.2.1 (800XL, PAL, Altirra OS) na 60 pełnych iteracjach pętli pierwszej fali. Monitor odczytuje `RTCLOK` (bajty `$12–$14`) na granicach próby. Przypadki strzału i chodu wymuszają wejście w RAM emulatora. Turbo skraca czas oczekiwania na pomiar, a wynik wynika z emulowanych VBL.
+
+| Scenariusz | `65bf66f` XEX | v0.2.1 ATR i XEX | Starszy `walker_native` XEX |
+| --- | ---: | ---: | ---: |
+| Postój | 8,31 | 16,39 | 50,00 |
+| Ciągły strzał | 3,59 | 15,15 | 50,00 |
+| Chód Z | 6,07 | 9,01 | 41,10 |
+| Chód X | 6,07 | 9,01 | 46,88 |
+
+Wartości w klatkach gry na sekundę. Starszy port ma inną scenę, limity encji oraz tempo animacji chodu. Używa LMS i HSCROL w podejściu, a X cofa Walkera bez cofania kamery. Wyniki nie opisują obciążenia późniejszych fal ani prawdziwego Atari. Zgłoszonych 0,5 FPS nie odtworzono w tej próbie.
+
+- Pełny HUD kosztował najwięcej przy strzelaniu. Pomiar między zakończeniem rysowania encji a początkiem kolejnej iteracji dawał średnio około 9,6 VBL na iterację. Po zmianie etykiety pozostają w buforze, a heat, osłona, cyfry i komunikat aktualizują się niezależnie.
+- Podczas chodu sama panorama wymaga 3200 bajtów kopiowania na każdą klatkę. Poprawka eliminuje większość pracy per wiersz oraz ponowne wypełnianie statycznych pasów przy każdej zmianie kamery. Sprzętowe przewijanie pozostaje głównym kierunkiem dalszej pracy.
+- Listing bazowego buildu ujawnił BSS do `$99FB`, co przecina przydział PMG od `$9800`. Nowy BSS kończy się na `$9549`. Granica jest teraz weryfikowana w `make smoke`.
+
+Zgodnie z aktualną decyzją użytkownika ciągłe przewijanie LMS/HSCROL odłożono: walka odbywa się na statycznym tle, a widok zmienia się po fali. Kolejne optymalizacje należy oceniać przez reakcję i równomierność rozgrywki, szczególnie w zatłoczonych scenach i podczas walki z pociągiem; około 20 FPS jest kierunkiem, a nie sztywnym warunkiem.
+
+```sh
+make build
+make smoke
+python3 tools/benchmark_fps.py build/walker.lst build/walker.xex
+python3 tools/benchmark_fps.py build/walker.lst build/walker.atr
+```
+
+Lokalnie kompilacja i komplet smoke przeszły. Na macOS cel `make emu` zatrzymał się na braku `xvfb-run`. Osobny przebieg na Atari800 800XL PAL uruchomił XEX oraz ATR i wykonał zrzuty po Z i strzale z rzeczywistej obsługi SDL. Test z monitora wywołał ten sam kod SIOV używany przy zmianie odcinka i restarcie i potwierdził zgodność obu pasków po 5120 B z danymi dysku.

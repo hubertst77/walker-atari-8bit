@@ -1,3 +1,23 @@
+# Walker 0.2.5-gr8.3
+
+Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.
+
+Pomiary i szczegóły w docs/GR8.md. W czwartej fali z chodem i ogniem 18,07 FPS. ATR i XEX sprawdzone w Atari800 na Macu, w VM Linux i w A8 Web.
+
+---
+
+# Walker · 0.2.5-gr8.2
+
+Nowy Walker ma pięć klatek. M0–M3 pokazują wrogi ostrzał w kolorze. Ciężarówka i czołgi zachowują odstępy. Przyspieszono sprawdzanie trafień i liczenie aktywnych jednostek. W pomiarze chodu z ogniem w czwartej fali na Atari800 XL PAL uzyskano 20,41 FPS. [Pomiary i ograniczenia](docs/GR8.md).
+
+---
+
+# Walker · 0.2.5-gr8.1
+
+Osobny prototyp GR.8 z PMG i czterema DLI na ramkę. [Opis, testy i pomiary](docs/GR8.md). Plansza 320 × 144, dwie monochromatyczne panoramy, nowe sylwetki. HUD w ANTIC E i celownik P0 zachowują kolor. Pliki kompilacji są lokalne. Poniżej zachowano dokumentację bazowej wersji 0.2.5.
+
+---
+
 # Walker — Atari 8-bit Port (.atr / .xex)
 
 Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bit 64 KB (800XL / 65XE), PAL** w **Mad-Pascal + MADS**, jako bootowalny obraz **`.atr` DS/DD 360 KB** oraz `.xex`.
@@ -5,6 +25,8 @@ Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bi
 Wersja: zob. [VERSION](VERSION) · historia: [CHANGELOG.md](CHANGELOG.md)
 
 **Status:** Etap 1 BERLIN 1944 grywalny (fale, czołg, helikopter, miny, skrzynki, pociąg pancerny → `STAGE 1 CLEAR`). Etapy 2–4 w planach.
+
+Podczas fali tło jest nieruchome, a po jej oczyszczeniu widok przeskakuje do następnego fragmentu. Jednocześnie walczy najwyżej sześciu przeciwników i pojazdów; pozostali pojawiają się w miarę zwalniania miejsca. Miny i pociski mają osobne limity.
 
 ## Sterowanie
 Z/X — chód · SPACE — strzał · strzałki / IJKL — celowanie · joystick port 1 · RETURN — restart
@@ -14,13 +36,17 @@ Z/X — chód · SPACE — strzał · strzałki / IJKL — celowanie · joystick
 sudo apt-get install -y fpc atari800 xvfb scrot xdotool python3-pil
 make build   # MADS + Mad-Pascal -> build/walker.xex, build/walker.atr
 make test    # smoke + atari800 pod Xvfb (zrzuty w build/*.png)
+make emu-regression # monitor Atari800: renderowanie, fale i trafienia
+make emu-controls   # SDL2 + kompilator C: klawisze i odstępy klatek
 make run     # interaktywnie w atari800
 ```
+Bez Xvfb `make emu` korzysta z Atari800 w trybie SDL headless; wymaga wtedy `sdl2-config`, kompilatora C, Pillow oraz emulatora eksportującego symbol `MEMORY_mem`.
 Gotowe binarki z CI: gałąź [`ci-artifacts`](https://github.com/hubertst77/walker-atari-8bit/tree/ci-artifacts). Test w przeglądarce: https://a8.aygun.me/a8/emu
 
 ## Dokumentacja
 - [STAN_PROJEKTU.md](docs/STAN_PROJEKTU.md) — aktualny stan, TODO, pułapki
 - [ARCHITEKTURA_ATARI8BIT.md](docs/ARCHITEKTURA_ATARI8BIT.md) — Display List, DLI, PMG, mapa pamięci (§4.0 = faktyczna)
+- [STRATEGIA_RENDEROWANIA.md](docs/STRATEGIA_RENDEROWANIA.md) — porównanie trybów, PMG i plan pomiarów
 - [ANALIZA_TECHNICZNA.md](docs/ANALIZA_TECHNICZNA.md), [PLAN_DZIALANIA.md](docs/PLAN_DZIALANIA.md) — analiza i plan pierwotny
 - [MANUAL_TESTS.md](tests/MANUAL_TESTS.md) — scenariusze testów ręcznych
 - [CONTINUATION_PROMPT_CHATGPT.md](docs/CONTINUATION_PROMPT_CHATGPT.md) — prompt do kontynuacji w innym asystencie

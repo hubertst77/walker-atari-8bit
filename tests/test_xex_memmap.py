@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Parse every segment in build/walker.xex and verify ZERO memory overlap
-with PMG ($8800..$8FFF), playfield ($9000..$A67F), HUD ($A800..$ABBF),
-and Display List ($AC00..$ACFF), plus valid RUNAD/INITAD vectors.
-"""
-import os
+"""Check loaded XEX segments and the actual Mad-Pascal BSS against video RAM."""
+
+from pathlib import Path
+import re
 import struct
 import sys
 
 RESERVED = [
+    ("DLI/SIO", 0x0680, 0x07FF),
     ("BUF1",   0x0800, 0x1E87),
+    ("DIRTY",  0x1E88, 0x1F67),
     ("PMG",    0x9800, 0x9FFF),
     ("SCREEN", 0xA000, 0xB68F),
     ("HUD",    0xB800, 0xBBBF),
-    ("DL",     0xBC00, 0xBDFF),
+    ("DL",     0xBC00, 0xBD69),
+    ("ROWS",   0xBD6A, 0xBFA9),
 ]
 
 
@@ -56,12 +58,15 @@ def main():
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"
-    # Mad-Pascal places uninitialized DATAORIGIN BSS (~280 B) right after the main code segment
-    main_end = max(e for s, e, _ in segs if s >= 0x2000)
-    assert main_end + 0x0160 < 0x9800, (
-        f"BSS HEADROOM TOO TIGHT: main_end=${main_end:04X} + $0160 >= PMG $9800!"
+    listing = Path(path).with_suffix(".lst").read_text(errors="replace")
+    data = re.search(r"DATA: \$([0-9A-Fa-f]+)\.\.\$([0-9A-Fa-f]+)", listing)
+    assert data is not None, "Missing resolved DATA interval in the MADS listing"
+    data_start, data_limit = (int(value, 16) for value in data.groups())
+    assert 0x2000 <= data_start <= data_limit <= 0x9800, (
+        f"DATA/BSS collision: ${data_start:04X}..${data_limit - 1:04X}"
     )
-    print("[PASS] xex memmap: zero overlap with BUF1/PMG/SCREEN/HUD/DL, valid RUNAD, BSS < $9800!")
+    print(f"[PASS] xex memmap: valid RUNAD and DATA/BSS "
+          f"${data_start:04X}..${data_limit - 1:04X} below PMG")
 
 
 if __name__ == "__main__":

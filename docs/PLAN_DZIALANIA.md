@@ -66,7 +66,7 @@ flowchart LR
 - [ ] Zaimplementować renderowanie i animację Walkera (chód, bob głowy, obrót działa 32 kierunki).
 - [ ] Dodać strzelanie z celem zablokowanym w momencie wystrzału, przegrzewaniem (`HEAT`) i smugaczami na `M0–M3`.
 - [ ] Dodać podstawową piechotę (ruch, strzał, śmierć, rozdeptanie przez Walkera).
-- [ ] Zmierzony czas wykonania ramki (target: stabilne **25 FPS w PAL** lub lepiej!).
+- [ ] Zmierzony czas wykonania ramki i reakcja sterowania podczas typowej i intensywnej walki (praktyczny kierunek około 20 FPS; nie jest to sztywny wymóg).
 
 **Kryterium ukończenia:** można chodzić, celować, strzelać i eliminować wrogów w Berlinie 1944 w obrazie `.atr`.
 

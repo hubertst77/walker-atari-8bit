@@ -1,6 +1,56 @@
+# Walker 0.2.5-gr8.3
+
+Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.
+
+Pomiary i szczegóły w docs/GR8.md. W czwartej fali z chodem i ogniem 18,07 FPS. ATR i XEX sprawdzone w Atari800 na Macu, w VM Linux i w A8 Web.
+
+---
+
+# Walker · 0.2.5-gr8.2
+
+Nowy Walker ma pięć klatek. M0–M3 pokazują wrogi ostrzał w kolorze. Ciężarówka i czołgi zachowują odstępy. Przyspieszono sprawdzanie trafień i liczenie aktywnych jednostek. W pomiarze chodu z ogniem w czwartej fali na Atari800 XL PAL uzyskano 20,41 FPS. [Pomiary i ograniczenia](docs/GR8.md).
+
+---
+
+# Walker · 0.2.5-gr8.1
+
+Osobny prototyp GR.8 z PMG i czterema DLI na ramkę. [Opis, testy i pomiary](docs/GR8.md). Plansza 320 × 144, dwie monochromatyczne panoramy, nowe sylwetki. HUD w ANTIC E i celownik P0 zachowują kolor. Pliki kompilacji są lokalne. Poniżej zachowano dokumentację bazowej wersji 0.2.5.
+
+---
+
 # Changelog — Walker Atari 8-bit
 
 Format: [Keep a Changelog](https://keepachangelog.com/), wersjonowanie SemVer + sufiks etapu.
+
+## [0.2.5-stage1] — 2026-12-25
+- Przyspieszono odtwarzanie obszaru robota, maskowanie sprite’ów, zapisy prostokątów i obsługę celownika P0. Zachowano ANTIC E i układ fal.
+- Ustalono minimalny odstęp dwóch VBL między klatkami, aby gra zachowywała tempo po zmniejszeniu liczby obiektów.
+- Dodano pomiary pociągu i odstępów RTCLOK oraz testy maskowania, obu buforów i tempa symulacji. W czwartej fali drugiego odcinka chód ze strzałem wzrósł z 16,48 do 21,28 FPS.
+
+## [0.2.4-stage1] — 2026-12-25
+- Przyspieszono odtwarzanie prostokątów leżących w panoramie, rysowanie okien snajperów oraz pocisków gracza; zachowano obszary odtwarzania i obsługę granic buforów 4 KB.
+- Pierwszych sześć miejsc w zatłoczonej fali zajmuje bardziej różnorodny zestaw wrogów, w tym piechota. Nadmiarowe czołgi, snajperzy i pozostałe jednostki nadal pojawiają się z kolejki.
+- Rozszerzono testy Atari800 o 192 przypadki odtwarzania tła, okna i błyski snajperów, pociski oraz test emulowanego joysticka i równoczesnego chodu ze strzałem.
+- `make emu` ma wariant SDL headless, gdy brakuje Xvfb/xdotool/scrot; uruchamia ATR i XEX oraz sprawdza zrzuty, chód i strzał.
+
+## [0.2.3-stage1] — 2026-12-24
+- Wprowadzono limit sześciu aktywnych przeciwników i pojazdów. Pozostali uczestnicy fali czekają w kolejce; osobne limity obowiązują dla pocisków, bomb lotniczych i min. Spadochroniarze również mogą czekać, a ciężarówka nie rozładowuje żołnierza, jeśli brak miejsca.
+- Przyspieszono odtwarzanie statycznego tła i rysowanie lufy oraz snajperów; zredukowano zbędne prostokąty do odtworzenia i pomijano przezroczyste bajty sprite'ów.
+- Przyspieszono testy trafień: porównania bajtowe zastąpiły wielobajtowe `Abs`, a nieaktywni przeciwnicy nie wymagają kosztownej kontroli trafień.
+- Naprawiono nachodzenie list ANTIC i tablicy adresów wierszy: listy mają po 181 bajtów. Nowy układ: `$BC00..$BCB4`, `$BCB5..$BD69`, `$BD6A..$BFA9`.
+- Naprawiono benchmark chodu, który wcześniej ustawiał tylko młodszy bajt 16-bitowego `walkDir`. Poprzedni wynik dla równoczesnego Z i strzału był błędny.
+- Dodano testy emulatorowe buforów, zmiany fali i ładowania odcinka, lufy, granic trafień oraz sterowania klawiaturą. Pełne wyniki i ograniczenia pomiaru podaje `docs/STAN_PROJEKTU.md`.
+
+## [0.2.2-stage1] — 2026-12-24
+- Tło pozostaje nieruchome podczas chodu i walki. Po wyeliminowaniu fali widok panoramy przeskakuje o 8 bajtów (32 piksele trybu gry); po przejściu do drugiego odcinka wraca do początku nowej panoramy.
+- Przyspieszono rysowanie okien snajperów pętlą 6502 oraz aktualizacją parapetu w dwóch bajtach. Pomiar obejmuje również jednoczesny chód i strzał przy zagęszczonej scenie.
+- Historyczny wynik 12,35 FPS dla chodu ze strzałem był obarczony błędem ustawiania znaku w benchmarku; po korekcie i naprawie mapy pamięci wersja odniesienia osiąga 12,93 FPS w tej próbie.
+
+## [0.2.1-stage1] — 2026-12-24
+- Tło i sprite’y przechodzą przez pętle 6502 obejmujące cały prostokąt. Przy przewijaniu nie jest ponownie wypełniany cały obszar nad i pod panoramą.
+- HUD zachowuje etykiety, aktualizuje tylko zmienione pola i rysuje glify oraz paski w bajtach 2bpp.
+- Kopie parametrów tekstowych mają ograniczoną długość. Test pamięci sprawdza rzeczywisty zakres BSS z listingu MADS.
+- Dodano pomiar pełnych iteracji gry na podstawie `RTCLOK` w Atari800 PAL.
 
 ## [0.2.0-stage1] — 2026-12-24
 ### Dodane

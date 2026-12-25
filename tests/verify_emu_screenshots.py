@@ -16,11 +16,16 @@ from PIL import Image
 def analyze(path: str):
     im = Image.open(path).convert("RGB")
     w, h = im.size
-    assert w == 640 and h == 480, f"{path}: unexpected dimensions {w}x{h}"
+    assert (w, h) in ((640, 480), (336, 240)), f"{path}: unexpected dimensions {w}x{h}"
 
-    skyline = im.crop((168, 148, 472, 255))
-    ground_zone = im.crop((168, 260, 472, 308))
-    hud = im.crop((168, 310, 472, 352))
+    # Atari800's own screenshot is 336x240; scrot captures a 640x480 window.
+    dx, dy = (-152, -120) if (w, h) == (336, 240) else (0, 0)
+    def region(left, top, right, bottom):
+        return im.crop((left + dx, top + dy, right + dx, bottom + dy))
+
+    skyline = region(168, 148, 472, 255)
+    ground_zone = region(168, 260, 472, 308)
+    hud = region(168, 310, 472, 352)
 
     sky_px = list(skyline.getdata())
     gnd_px = list(ground_zone.getdata())

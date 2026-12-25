@@ -180,7 +180,7 @@ Sprawdzenie bieżącej maszyny:
 3. **Wydajność renderowania soft-sprite'ów na 6502 (1.79 MHz):**
    - Walker + działo + 8–12 żołnierzy + pojazdy + wybuchy to sporo bajtów do blittingu w każdej ramce.
    - Konieczne: **podwójne buforowanie ekranu** (2 × ~6 KB w RAM) **lub** precyzyjny **restore background (dirty rectangles)** z czystego bufora panoramy (który i tak musimy trzymać w pamięci przy przewijaniu!).
-   - Przy 50 Hz PAL celujemy w **25 FPS (2 ramki na klatkę gry)** jako realistyczne i bardzo płynne minimum, z optymalizacją w czystym ASM do stabilnych 25–50 FPS.
+   - Przy około 50 Hz PAL tempo i regularność rozgrywki zależą od obciążenia. Około 20 FPS jest praktycznym kierunkiem dla tej gry, a nie sztywnym standardem Atari; należy też mierzyć reakcję sterowania i zagęszczone sceny.
 4. **Pamięć RAM (64 KB vs 128 KB):**
    - Wariant **Atari 65XE / 800XL (64 KB RAM)**: wymaga wyłączenia ROM OS (pod `$C000–$FFFF` zyskujemy dodatkowe ~14 KB RAM) + ładowania sekcji z `.atr`. Budżet bardzo napięty, ale wykonalny!
    - Wariant **Atari 130XE (128 KB RAM)**: dodatkowe **4 banki po 16 KB (`$4000–$7FFF`)** pozwalają trzymać w RAM całą bieżącą panoramę (obie sekcje lub szybkie przewijanie bez przycinek), sprite'y i oba bufory ekranu jednocześnie.

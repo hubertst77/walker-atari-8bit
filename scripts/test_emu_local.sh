@@ -6,6 +6,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 XEX_PLAY_SECS="${XEX_PLAY_SECS:-1.1}"
 
+if ! command -v xvfb-run >/dev/null || ! command -v xdotool >/dev/null || ! command -v scrot >/dev/null; then
+  echo "Xvfb/xdotool/scrot unavailable; using Atari800 SDL headless capture."
+  exec python3 tests/test_emu_headless.py
+fi
+
 xvfb-run -a -s "-screen 0 640x480x24" bash -c '
   SDL_VIDEODRIVER=x11 atari800 -xl -pal -nosound -win-width 640 -win-height 480 build/walker.xex >build/a8_xex.log 2>&1 &
   PID=$!
