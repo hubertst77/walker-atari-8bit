@@ -152,7 +152,6 @@ var
   VDSLST:   Word absolute $0200;
   NMIEN_HW: Byte absolute $D40E;
 
-  dlPtr: PByte;
   ROW_ADDR: array[0..431] of Word absolute $FC98;
   curBuf: Byte;
   bufOff: Word;
@@ -345,42 +344,83 @@ var
   Display List, DLI & PMG
   ========================================================================= }
 
-procedure DlEmit(b: Byte);
-begin
-  dlPtr^ := b;
-  Inc(dlPtr);
-end;
-
-procedure DlEmitWord(w: Word);
-begin
-  DlEmit(Lo(w));
-  DlEmit(Hi(w));
-end;
-
-procedure BuildOneDL(dlAddr, p1Addr, p2Addr: Word; splitRow: Byte);
-var
-  i: Byte;
-begin
-  dlPtr := Pointer(dlAddr);
-  DlEmit($70); DlEmit($70); DlEmit($70);   { 24 blank top lines }
-  DlEmit($4E); DlEmitWord(p1Addr);         { rows 0..splitRow-1 }
-  for i := 1 to splitRow - 1 do
-    DlEmit($0E);
-  DlEmit($4E); DlEmitWord(p2Addr);         { rows splitRow..143 }
-  for i := splitRow + 1 to 143 do
-    if i = STREET_Y - 1 then DlEmit($8E) else DlEmit($0E);
-  DlEmit($90);                             { 2 blank separator lines + DLI }
-  DlEmit($4E); DlEmitWord(HUD_ADDR);       { HUD 24 lines Mode E }
-  for i := 1 to 23 do
-    DlEmit($0E);
-  DlEmit($41); DlEmitWord(dlAddr);
-end;
-
+{ Three lists of 181 bytes: 24 blank lines, 144 rows with a second
+  address where the buffer is split, a DLI before the street, two blank
+  lines with the HUD DLI and 24 HUD lines. }
 procedure BuildDisplayList;
 begin
-  BuildOneDL(DL_ADDR, SCREEN_ADDR, SCREEN_P2, 102);
-  BuildOneDL(DL1_ADDR, BUF1_P1, BUF1_P2, 51);
-  BuildOneDL(DL2_ADDR, BUF2_P1, BUF2_P2, 102);
+  asm {
+    ldy #180
+    lda #$0E
+list_fill:
+    sta DL_ADDR,y
+    sta DL1_ADDR,y
+    sta DL2_ADDR,y
+    dey
+    cpy #$FF
+    bne list_fill
+    txa
+    pha
+    ldx #9
+list_common:
+    ldy list_at,x
+    lda list_op,x
+    sta DL_ADDR,y
+    sta DL1_ADDR,y
+    sta DL2_ADDR,y
+    dex
+    bpl list_common
+    pla
+    tax
+    lda #<SCREEN_ADDR
+    sta DL_ADDR+4
+    lda #>SCREEN_ADDR
+    sta DL_ADDR+5
+    lda #$4E
+    sta DL_ADDR+107
+    lda #<SCREEN_P2
+    sta DL_ADDR+108
+    lda #>SCREEN_P2
+    sta DL_ADDR+109
+    lda #<DL_ADDR
+    sta DL_ADDR+179
+    lda #>DL_ADDR
+    sta DL_ADDR+180
+    lda #<BUF1_P1
+    sta DL1_ADDR+4
+    lda #>BUF1_P1
+    sta DL1_ADDR+5
+    lda #$4E
+    sta DL1_ADDR+56
+    lda #<BUF1_P2
+    sta DL1_ADDR+57
+    lda #>BUF1_P2
+    sta DL1_ADDR+58
+    lda #<DL1_ADDR
+    sta DL1_ADDR+179
+    lda #>DL1_ADDR
+    sta DL1_ADDR+180
+    lda #<BUF2_P1
+    sta DL2_ADDR+4
+    lda #>BUF2_P1
+    sta DL2_ADDR+5
+    lda #$4E
+    sta DL2_ADDR+107
+    lda #<BUF2_P2
+    sta DL2_ADDR+108
+    lda #>BUF2_P2
+    sta DL2_ADDR+109
+    lda #<DL2_ADDR
+    sta DL2_ADDR+179
+    lda #>DL2_ADDR
+    sta DL2_ADDR+180
+    jmp list_done
+list_at:
+    .byte 0,1,2,3,121,151,152,153,154,178
+list_op:
+    .byte $70,$70,$70,$4E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
+list_done:
+  };
 end;
 
 procedure InstallDLI;

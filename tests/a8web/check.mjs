@@ -60,7 +60,10 @@ function expected() {
     }
     const put = (h, colour) => { const x = (h - 48) * 2; if (x >= 0 && x < 320) want[y * 320 + x] = want[y * 320 + x + 1] = colour; };
     const miss = mem(0x9B00 + y + 32);
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) if (miss & (2 >> k) << 2 * i) put(reg[4 + i] + k, fifth);
+    for (let i = 0; i < 4; i++) {
+      const wide = 1 + (reg[12] >> 2 * i & 1);
+      for (let k = 0; k < 2 * wide; k++) if (miss & (2 >> (k / wide | 0)) << 2 * i) put(reg[4 + i] + k, fifth);
+    }
     for (let i = 3; i >= 0; i--) {
       const bits = mem(0x9C00 + 256 * i + y + 32);
       for (let k = 0; k < 8; k++) if (bits & 128 >> k) put(reg[i] + k, col[i]);
