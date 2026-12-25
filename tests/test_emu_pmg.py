@@ -37,9 +37,10 @@ for media in ('atr', 'xex'):
     seen = {c for _, c in im.crop((8, 24, 328, 168)).getcolors(4096)}
     blue = [c for c in seen if c[2] > c[0] + 60]
     green = {c for _, c in im.crop((8, 140, 328, 153)).getcolors(4096) if c[1] > c[0] + 40 and c[1] > c[2] + 40}
-    above = {c for _, c in im.crop((8, 24, 328, 138)).getcolors(4096) if c[1] > c[0] + 40 and c[1] > c[2] + 40}
-    assert blue and green and not above, (blue, green, above)
-    print(f'[PASS] {media}: blue walker, green soldiers only in the street band')
+    leafy = lambda box: sum(n for n, c in im.crop(box).getcolors(4096) if c[1] > c[0] + 40 and c[1] > c[2] + 40)
+    sniper, wall = leafy((8, 24, 328, 104)), leafy((8, 104, 328, 138))
+    assert blue and green and 20 <= sniper <= 160 and not wall, (blue, green, sniper, wall)
+    print(f'[PASS] {media}: blue walker, green soldiers on the street and one green sniper')
 
 # Four missiles can share the same DMA byte. Move some, retire the
 # others and make sure no bits from the previous frame survive.

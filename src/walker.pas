@@ -15,6 +15,7 @@
     $0540 - $0617 : blasts for the street palette
     $0618 - $067F : sound channels, buffers and PMG state
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
+    $0340 - $03F1 : players for the sky, state of the train cars
     $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
     $1000 - $1E87 : Playfield Buffer 1 rows 51..143 (93 * 40 = 3720 B)
@@ -74,8 +75,10 @@ const
   CLEAN_2     = $BE20;   { rows 125..136 }
   STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
   TILT        = $1E88;   { players of the three tilted cabs, 72 bytes each }
+  SHAPES      = $0340;   { players for soldiers and aircraft above the walker }
   BOSS        = $9800;   { 768 bytes below the missiles: boss halves or three train cars }
   HIGH_LOAD   = $A000;   { this block arrives with the program file }
+  TOP_END     = 111;     { player lines from here on belong to the walker }
   SCR_W       = 160;
   SCR_WB      = 40;
   SCR_H       = 144;
@@ -191,6 +194,27 @@ var
   pPose: Byte absolute $065A;
   pDrop: Byte absolute $065B;
   pHead: Byte absolute $065C;
+  { P1..P3 are free above the walker. There they colour up to three men or
+    aircraft; a DLI in row 79 hands them back. Y = 0 is unused. }
+  topY:  array[0..2] of Byte absolute $065D;     { the frame being drawn }
+  topX:  array[0..2] of Byte absolute $0660;
+  topS:  array[0..2] of Byte absolute $0663;     { number in SHAPES }
+  pTopY: array[0..2] of Byte absolute $0666;     { the finished one }
+  pTopX: array[0..2] of Byte absolute $0669;
+  pTopS: array[0..2] of Byte absolute $066C;
+  topOld: array[0..2] of Byte absolute $066F;    { what the players hold now }
+  topH:  array[0..2] of Byte absolute $0672;
+  topZ:  array[0..2] of Byte absolute $0675;
+  bodyH: Byte absolute $0678;
+  bodyInk: Byte absolute $0679;
+  topOldS: array[0..2] of Byte absolute $04F6;    { a gap in the entity page }
+  topCnt: Byte absolute $067A;
+  { What still stands untouched in each buffer: AddDirty clears it. }
+  legOk: array[0..2] of Byte absolute $067D;     { pose of the legs + 1 }
+  carOk: array[0..65] of Byte absolute $03B0;    { train cars, from dirtyOff on }
+  topShape: Byte absolute $067B;                 { shape of the next Sprite, 0 = none }
+  topLeft: Byte absolute $067C;
+  flap: Byte absolute $04F0;                     { clock bit which animates the next Sprite }
   dirtyX:     array[0..83] of Byte absolute $DE90;
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;
@@ -358,6 +382,12 @@ var
 
   SPR_EXP_D: array[0..215] of Byte absolute $0540;  { blasts without colour 3 }
 
+  { Men and aircraft shot down fall to the street. Y = 0 is unused. }
+  fallY: array[0..1] of Byte absolute $050C;
+  fallX: array[0..1] of Byte absolute $050E;
+  fallV: array[0..1] of Byte absolute $0514;
+  fallM: array[0..1] of Byte absolute $0516;     { 1 = machine }
+
   trainAct: Byte absolute $0478;
   carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
   muzzleX: Byte absolute $0521;       { flash at the gun of the boss }
@@ -408,6 +438,10 @@ list_common:
     bpl list_common
     pla
     tax
+    lda #$8E             ; row 79, see InstallDLI
+    sta DL_ADDR+84
+    sta DL1_ADDR+86
+    sta DL2_ADDR+84
     lda #<SCREEN_ADDR
     sta DL_ADDR+4
     lda #>SCREEN_ADDR
@@ -468,12 +502,61 @@ dli_copy:
     sta DLI_ADDR,y
     dey
     bpl dli_copy
-    lda #<DLI_ADDR
+    lda #<dli_front
     sta $0200
-    lda #>DLI_ADDR
+    lda #>dli_front
     sta $0201
     lda #$C0
     sta $D40E
+    jmp dli_done
+    ; Players: at the top they are set for the sky, in row 79 for the walker.
+dli_front:
+    pha
+    lda $D40B
+    cmp #$38
+    bcc dli_players
+    cmp #$4C
+    bcs dli_low
+    sta $D40A            ; no cycle to lose before line 115
+    jmp DLI_ADDR+15
+dli_low:
+    jmp DLI_ADDR+8
+dli_players:
+    cmp #$20
+    bcs dli_walker
+    txa
+    pha
+    ldx #2
+dli_sky:
+    lda adr.topH,x
+    sta $D001,x
+    lda adr.topZ,x
+    sta $D009,x
+    dex
+    bpl dli_sky
+    pla
+    tax
+    lda #0
+    jmp DLI_ADDR+4
+dli_walker:
+    lda bodyInk
+    sta $D013
+    sta $D014
+    sta $D015
+    lda #0
+    sta $D009
+    sta $D00A
+    sta $D00B
+    lda bodyH
+    sta $D001
+    clc
+    adc #8
+    sta $D002
+    adc #8
+    sta $D003
+    pla
+    rti
+dli_done:
   };
 end;
 
@@ -697,20 +780,14 @@ cursor_same:
     lda pCab
     clc
     adc #48
-    sta $D001
-    adc #8
-    sta $D002
-    adc #8
-    sta $D003
+    sta bodyH
     ldx #$86
     lda pFlash
     cmp #4
     bcc body_colour
     ldx #$2A
 body_colour:
-    stx $02C1
-    stx $02C2
-    stx $02C3
+    stx bodyInk
     lda pPose
     cmp oldPose
     bne body_paint
@@ -815,6 +892,84 @@ leg_hi:
       .byte >(PLAYERS+72+72*#)
     .endr
 body_same:
+    ; The sky: three players, each with one shape of twelve lines.
+    ldx #2
+top_player:
+    txa
+    clc
+    adc #$9D
+    sta $F1
+    lda #0
+    sta $F0
+    ldy adr.topOld,x
+    beq top_new
+    tya                   ; a sniper at rest stays as he is
+    cmp adr.pTopY,x
+    bne top_wipe
+    lda adr.pTopS,x
+    cmp adr.topOldS,x
+    bne top_wipe
+    jmp top_place
+top_wipe:
+    lda #0
+    sta ($F0),y
+    iny
+    cpy #TOP_END
+    bcs top_new
+    tya
+    clc
+    sbc adr.topOld,x
+    cmp #11
+    bcc top_wipe
+top_new:
+    ldy adr.pTopY,x
+    tya
+    sta adr.topOld,x
+    beq top_next
+    lda adr.pTopS,x
+    sta adr.topOldS,x
+    pha
+    cmp #SHP_HELI0
+    lda #0
+    bcc top_size
+    lda #1
+    ldy adr.pTopS,x
+    cpy #SHP_BOMBER
+    bcc top_size
+    lda #3
+top_size:
+    sta adr.topZ,x
+    cmp #1
+    lda DLI_ADDR+16       ; soldiers of the zone
+    bcc top_ink
+    lda #$86
+top_ink:
+    sta $02C1,x
+    lda #11
+    sta topLeft
+    ldy adr.pTopY,x
+    stx $F2
+    pla
+    tax
+top_paint:
+    lda SHAPES,x
+    sta ($F0),y
+    inx
+    iny
+    cpy #TOP_END
+    bcs top_painted
+    dec topLeft
+    bpl top_paint
+top_painted:
+    ldx $F2
+top_place:
+    lda adr.pTopX,x
+    sta adr.topH,x
+top_next:
+    dex
+    bmi top_done
+    jmp top_player
+top_done:
     pla
     tax
   };
@@ -848,6 +1003,12 @@ begin
   end;
   if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
   asm {
+    ldy #8
+snap_top:
+    lda adr.topY,y
+    sta adr.pTopY,y
+    dey
+    bpl snap_top
     .rept 4
       lda adr.eshAct+#
       sta adr.pEshAct+#
@@ -951,6 +1112,12 @@ ker_tilt:
     iny
     cpy #216
     bne ker_tilt
+    ldy #111
+ker_shape:
+    lda HIGH_LOAD+7024,y
+    sta SHAPES,y
+    dey
+    bpl ker_shape
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
@@ -1129,6 +1296,46 @@ dirty_width:
     lda hb
 dirty_height:
     sta adr.dirtyH,y
+    clc
+    adc yb
+    cmp #106
+    bcc dirty_done
+    ; The legs of the walker
+    ldy curBuf
+    lda xb
+    sbc adr.bufWalk,y
+    bcs dirty_right
+    adc wb
+    bcc dirty_cars
+    lda #0
+dirty_right:
+    cmp #6
+    bcs dirty_cars
+    lda #0
+    sta adr.legOk,y
+dirty_cars:
+    ; Train cars are five columns wide, the first one starts in column 1.
+    lda trainAct
+    beq dirty_done
+    ldy dirtyOff
+    dey
+    lda xb
+    sec
+    beq dirty_edge
+    sbc #1
+dirty_edge:
+dirty_car:
+    iny
+    sbc #5
+    bcs dirty_car
+    adc wb
+    beq dirty_one
+    bcc dirty_one
+    lda #0
+    sta adr.carOk+1,y
+dirty_one:
+    lda #0
+    sta adr.carOk,y
 dirty_done:
   };
 end;
@@ -1232,36 +1439,53 @@ end;
   tail, wider rectangles only occur in full redraws. }
 procedure RestoreRect(xb, yb, wb, hb: Byte);
 var
-  lastByte, splitY: Byte;
+  splitY: Byte;
 begin
   zpDst := ROW_ADDR[bufOff + yb] + xb;
-  lastByte := wb - 1;
   if curBuf = 1 then splitY := 51 else splitY := 102;
   asm {
     txa
     pha
-    ldx lastByte
+    ldx wb
+    dex
+    stx rest_width+1
     cpx #7
-    bcs rest_wide
-    lda rest_entry,x
+    lda #<rest_loop
+    ldy #>rest_loop
+    bcs rest_mode
+    lda #<rest_7
+    adc rest_entry,x
+    ldy #>rest_7
     bcc rest_mode
-rest_wide:
-    lda #rest_loop-rest_7
+    iny
 rest_mode:
     sta rest_jump+1
+    sty rest_jump+2
     ldx yb
-rest_row:
     clc
+    txa
+    adc hb
+    sta hb                ; the row below the rectangle
+    sta rest_limit+1
+    cpx splitY
+    bcs rest_top
+    cmp splitY
+    bcc rest_top
+    lda splitY
+    sta rest_limit+1
+rest_top:
+    clc
+rest_row:                 ; carry is clear here
     lda BG_LO,x
     adc xb
     sta $E0
     lda BG_HI,x
     adc #0
     sta $E1
-    ldy lastByte
-    clv
+rest_width:
+    ldy #0
 rest_jump:
-    bvc rest_7
+    jmp rest_7
 rest_7:
     .rept 7
       lda ($E0),y
@@ -1275,27 +1499,29 @@ rest_loop:
     dey
     bpl rest_loop
 rest_next:
-    dec hb
-    beq rest_done
     inx
-    clc
     lda $E2
     adc #40
     sta $E2
-    bcc rest_same_page
+    bcc rest_limit
     inc $E3
-rest_same_page:
-    cpx splitY
-    bne rest_row
-    ldy curBuf
     clc
+rest_limit:
+    cpx #0
+    bcc rest_row
+    cpx hb
+    bcs rest_done
+    ; The buffer goes on in another block.
+    lda hb
+    sta rest_limit+1
+    ldy curBuf
     lda $E2
     adc rest_gap_lo,y
     sta $E2
     lda $E3
     adc rest_gap_hi,y
     sta $E3
-    jmp rest_row
+    jmp rest_top
 rest_entry:
     .byte 30,25,20,15,10,5,0
 rest_gap_lo:
@@ -1308,12 +1534,21 @@ rest_done:
   };
 end;
 
+procedure ForgetCars;
+begin
+  FillChar(Pointer(@carOk), 66, 0);
+end;
+
 procedure DrawBackground;
 var
   i, idx: Byte;
 begin
   if bufScrollX[curBuf] <> scrollX then
-    RestoreRect(0, 0, SCR_WB, SCR_H)
+  begin
+    RestoreRect(0, 0, SCR_WB, SCR_H);
+    legOk[curBuf] := 0;
+    ForgetCars;
+  end
   else if dirtyCnt[curBuf] > 0 then
     for i := 0 to dirtyCnt[curBuf] - 1 do
     begin
@@ -1701,11 +1936,38 @@ gun_plot_address_ok:
     AddDirty((wx shr 2) - 1, GY - 40, 1, 22);
 end;
 
+{ Colour for a man or an aircraft at x, y: the next free player. }
+procedure Tint(x, y: Byte);
+begin
+  asm {
+    ldy topCnt
+    cpy #3
+    bcs tint_none
+    lda y
+    cmp #78
+    bcs tint_none
+    adc #32
+    sta adr.topY,y
+    lda x
+    and #$FC
+    adc #48
+    sta adr.topX,y
+    lda topShape
+    sta adr.topS,y
+    inc topCnt
+tint_none:
+    lda #0
+    sta topShape
+  };
+end;
+
 procedure DrawSniperWindow(sx, sy, flash: Byte);
 var
   xb: Byte;
 begin
   { SpawnWave places snipers on aligned, fully visible windows. }
+  topShape := SHP_SNIPER;
+  Tint(sx, sy - 5);
   xb := sx shr 2;
   if flash = 0 then AddDirty(xb, sy - 6, 2, 11)
   else AddDirty(xb, sy - 6, 3, 11);
@@ -1754,27 +2016,13 @@ sn_stride_done:
     pla
     tax
   };
-  { Window sill + rifle barrel + muzzle flash }
-  zpSrc := ROW_ADDR[bufOff + sy - 2] + xb + 1;
-  asm {
-    ldy #0
-    lda ($E0),y
-    ora #$0F
-    sta ($E0),y
-  };
+  { Rifle barrel and muzzle flash }
+  PlotPixel(sx + 6, sy - 2, 3);
+  PlotPixel(sx + 7, sy - 2, 3);
   if flash > 0 then
   begin
-    zpDst := ROW_ADDR[bufOff + sy - 3] + xb + 2;
-    asm {
-      ldy #0
-      lda ($E2),y
-      ora #$C0
-      sta ($E2),y
-      iny
-      lda ($E0),y
-      ora #$30
-      sta ($E0),y
-    };
+    PlotPixel(sx + 8, sy - 3, 3);
+    PlotPixel(sx + 9, sy - 2, 3);
   end;
 end;
 
@@ -1853,8 +2101,52 @@ end;
 
 { Shape followed by its mask, x in pixels. }
 procedure Sprite(x, y, w, h: Byte; shape: Word);
+var
+  mask: Word;
 begin
-  BlitMasked(x shr 2, y, w, h, Pointer(shape), Pointer(shape + w * h));
+  asm {
+    lda #0
+    ldy w
+sprite_size:
+    clc
+    adc h
+    dey
+    bne sprite_size
+    sta $E6
+    ; Second frame while the chosen bit of the clock is set
+    lda frameCnt
+    and flap
+    beq sprite_first      ; Y is 0 here as well
+    lda topShape
+    beq sprite_plain
+    cmp #SHP_HELI0
+    bcs sprite_plain
+    adc #12
+    sta topShape
+sprite_plain:
+    ldy #2
+sprite_next:
+    clc
+    lda shape
+    adc $E6
+    sta shape
+    bcc sprite_page
+    inc shape+1
+sprite_page:
+    dey
+    bne sprite_next
+sprite_first:
+    sty flap
+    clc
+    lda shape
+    adc $E6
+    sta mask
+    lda shape+1
+    adc #0
+    sta mask+1
+  };
+  if topShape <> 0 then Tint(x, y);
+  BlitMasked(x shr 2, y, w, h, Pointer(shape), Pointer(mask));
 end;
 
 procedure DrawEntities;
@@ -1898,8 +2190,20 @@ begin
     AimGun;
     BlitWalker(sxb, 81 + cabDrop, 24 - cabDrop, headPose);
   end;
-  BlitWalker(sxb, 105, 24, 4 + drawPose);
+  if (r <> sxb) or (legOk[curBuf] <> drawPose + 1) then
+  begin
+    BlitWalker(sxb, 105, 24, 4 + drawPose);
+    legOk[curBuf] := drawPose + 1;
+    carOk[dirtyOff + 4] := 0;     { the engine stands in front of them }
+  end;
 
+  topCnt := 0;
+  asm {
+    lda #0
+    sta adr.topY
+    sta adr.topY+1
+    sta adr.topY+2
+  };
   { Window snipers (drawn on ruins background before foreground entities) }
   for i := 0 to MAX_SNIPER - 1 do
     if snAct[i] <> 0 then
@@ -1918,33 +2222,46 @@ begin
   if crateAct <> 0 then
     Sprite(crateX, crateY - CRATE_H, CRATE_WB, CRATE_H, Word(@SPR_CRATE_D));
 
-  { Plane }
-  if planeAct <> 0 then
-  begin
-    if (frameCnt and 2) = 0 then bossPtr := 0 else bossPtr := 2 * PLANE_WB * PLANE_H;
-    Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D) + bossPtr);
-  end;
-
-  { Bomber }
-  if bomberAct <> 0 then
-  begin
-    if (frameCnt and 2) = 0 then bossPtr := 0 else bossPtr := 2 * BOMBER_WB * BOMBER_H;
-    Sprite(bomberX, bomberY, BOMBER_WB, BOMBER_H, Word(@SPR_BOMBER_0_D) + bossPtr);
-  end;
+  { Men shot out of the sky }
+  for i := 0 to 1 do
+    if (fallY[i] <> 0) and (fallM[i] = 0) then
+    begin
+      topShape := SHP_SOL0;
+      flap := 2;
+      Sprite(fallX[i], fallY[i], SOL_WB, SOL_H, Word(@SPR_SOL_0_D));
+    end;
 
   { Paratroopers }
   for i := 0 to MAX_PARA - 1 do
     if paraAct[i] <> 0 then
     begin
-      if ((frameCnt + i * 4) and 8) = 0 then bossPtr := 0 else bossPtr := 2 * PARA_WB * PARA_H;
-      Sprite(paraX[i], paraY[i], PARA_WB, PARA_H, Word(@SPR_PARA_0_D) + bossPtr);
+      topShape := SHP_PARA0;
+      flap := 8;
+      Sprite(paraX[i], paraY[i], PARA_WB, PARA_H, Word(@SPR_PARA_0_D));
     end;
 
   { Helicopter }
   if heliAct <> 0 then
   begin
-    if (frameCnt and 4) = 0 then bossPtr := 0 else bossPtr := 2 * HELI_WB * HELI_H;
-    Sprite(heliX, heliY, HELI_WB, HELI_H, Word(@SPR_HELI_0_D) + bossPtr);
+    flap := 4;
+    topShape := SHP_HELI0;
+    Sprite(heliX, heliY, HELI_WB, HELI_H, Word(@SPR_HELI_0_D));
+  end;
+
+  { Plane }
+  if planeAct <> 0 then
+  begin
+    flap := 2;
+    topShape := SHP_PLANE;
+    Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D));
+  end;
+
+  { Bomber }
+  if bomberAct <> 0 then
+  begin
+    flap := 2;
+    topShape := SHP_BOMBER;
+    Sprite(bomberX, bomberY, BOMBER_WB, BOMBER_H, Word(@SPR_BOMBER_0_D));
   end;
 
   { Truck }
@@ -1987,10 +2304,8 @@ begin
   else if trainAct <> 0 then
   begin
     for i := 0 to MAX_CAR - 1 do
-      if carHp[i] > 0 then
+      if (carHp[i] > 0) and (carOk[dirtyOff + i] = 0) then
       begin
-        sxb := carSx[i] shr 2;
-        if sxb < SCR_WB then
         begin
           { Guns, wagon, guns, wagon, engine }
           bossPtr := BOSS;
@@ -2000,6 +2315,7 @@ begin
           { The train stands still: draw it over itself, do not restore the
             background below. A lost car asks for whole pictures. }
           if dirtyCnt[curBuf] <> 0 then Dec(dirtyCnt[curBuf]);
+          carOk[dirtyOff + i] := 1;
         end;
       end;
   end;
@@ -2010,22 +2326,15 @@ begin
   end;
 
   { Gun over everything the walker passes }
-  if (gameState <> ST_OVER) or (overTimer >= WRECK_TICK) then DrawWalkerGun;
+  if (gameState <> ST_OVER) or (overTimer >= WRECK_TICK) then
+  begin
+    DrawWalkerGun;
+    if gunY[7] > 103 then legOk[curBuf] := 0;
+  end;
   if fireCool >= 3 then
   begin
-    { Muzzle flash }
     r := gunX[7];
-    AddDirty(Byte(r - 2) shr 2, gunY[7] - 2, 2, 5);
-    for i := 0 to 2 do
-    begin
-      PlotPixel(r - 2 + i, gunY[7], 3);
-      PlotPixel(r - 1, gunY[7] - 1 + i, 3);
-    end;
-    if fireCool >= 4 then
-    begin
-      PlotPixel(r - 2, gunY[7] - 2, 3);
-      PlotPixel(r - 2, gunY[7] + 2, 3);
-    end;
+    Sprite(r - 4, gunY[7] - 2, 2, 5, Word(@MuzzleFlash));
   end;
 
   { Climber & rope + attached bomb }
@@ -2049,10 +2358,7 @@ begin
     AddDirty((wx + 11) shr 2, GY - 34, 2, 2);
     r := 2;
     if (frameCnt and 8) = 0 then r := 3;
-    PlotPixel(wx + 11, GY - 34, r);
-    PlotPixel(wx + 12, GY - 34, r);
-    PlotPixel(wx + 11, GY - 33, r);
-    PlotPixel(wx + 12, GY - 33, r);
+    for i := 0 to 3 do PlotPixel(wx + 11 + i and 1, GY - 34 + i shr 1, r);
   end;
 
   { Falling bomber bombs }
@@ -2530,19 +2836,75 @@ begin
   PokeyPlay(SFX_BLAST, 10);
 end;
 
+{ Something falls: x, y is its corner. Without room it is on the ground at once. }
+procedure Landed(x, machine: Byte);
+begin
+  if machine <> 0 then
+  begin
+    SpawnExplosion(x + 4, GY - 6);
+    Wreck(x + 4);
+    PokeyPlay(SFX_BLAST, 10);
+  end
+  else
+  begin
+    splashX := x + 4;
+    splashY := GY - 8;
+    splashT := 6;
+    bodyNo := bodyNo xor 1;
+    Decal(x, 124, 4, 11, Word(@BODY_ART) + bodyNo * 44);
+    PokeyPlay(SFX_SOLDIER, 6);
+  end;
+end;
+
+procedure Drop(x, y, machine: Byte);
+var
+  i: Byte;
+begin
+  if x > 4 then x := x - 4 else x := 0;
+  for i := 0 to 1 do
+    if fallY[i] = 0 then
+    begin
+      fallX[i] := x;
+      fallY[i] := y - 6;
+      { From the street a man is thrown up first. }
+      if y < GY - 16 then fallV[i] := 8 else fallV[i] := 2;
+      fallM[i] := machine;
+      Exit;
+    end;
+  Landed(x, machine);
+end;
+
+procedure TickFalls;
+var
+  i: Byte;
+begin
+  for i := 0 to 1 do
+    if fallY[i] <> 0 then
+    begin
+      Inc(fallV[i]);
+      fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
+      if (fallM[i] <> 0) and (fallV[i] and 3 = 0) then SpawnExplosion(fallX[i] + 4, fallY[i] + 5);
+      if (fallV[i] > 7) and (fallY[i] >= GY - 11) then
+      begin
+        fallY[i] := 0;
+        Landed(fallX[i], fallM[i]);
+      end;
+    end;
+end;
+
 { Position of the middle. GY means trampled. }
 procedure SoldierDown(x, y: Byte);
 begin
   splashX := x;
   splashY := y;
   splashT := 6;
-  bodyNo := bodyNo xor 1;
-  if y >= 90 then
+  if y = GY then
   begin
     if x > 7 then x := x - 6 else x := 0;
-    if y = GY then Decal(x, 124, 4, 11, Word(@BODY_ART) + 88)
-    else Decal(x, 124, 4, 11, Word(@BODY_ART) + bodyNo * 44);
-  end;
+    Decal(x, 124, 4, 11, Word(@BODY_ART) + 88);
+  end
+  else
+    Drop(x, y, 0);
   Inc(score, 100);
   hudDirty := 1;
   PokeyPlay(SFX_SOLDIER, 6);
@@ -2565,6 +2927,7 @@ var
   i: Byte;
 begin
   trainAct := 1;
+  ForgetCars;
   muzzleT := 0;
   for i := 0 to MAX_CAR - 1 do
   begin
@@ -2753,34 +3116,8 @@ begin
   wx := 124;
   cx := 52;
   cy := 120;
-  crateAct := 0;
-  heliAct := 0;
-  trainAct := 0;
-  climberAct := 0;
-  bombTimer := 0;
-  bomberAct := 0;
-  planeAct := 0;
-  truckAct := 0;
-  towerAct := 0;
-
-  pendingCnt := 0;
-  for i := 0 to MAX_SOL - 1 do
-  begin
-    solAct[i] := 0;
-    solReserved[i] := 0;
-  end;
-  for i := 0 to MAX_TANK - 1 do tankAct[i] := 0;
-  for i := 0 to MAX_MINE - 1 do mineAct[i] := 0;
-  for i := 0 to MAX_SNIPER - 1 do snAct[i] := 0;
-  for i := 0 to MAX_BOMB - 1 do bombAct[i] := 0;
-  for i := 0 to MAX_PARA - 1 do
-  begin
-    paraAct[i] := 0;
-    paraReserved[i] := 0;
-  end;
-  for i := 0 to MAX_EXP - 1 do expAct[i] := 0;
-  for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
-  for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
+  { Everything that moves, from pendingCnt up to muzzleT }
+  FillChar(Pointer($0452), $0524 - $0452, 0);
 
   for i := 0 to 2 do
   begin
@@ -3087,6 +3424,7 @@ begin
       Dec(expTimer[i]);
       if expTimer[i] = 0 then expAct[i] := 0;
     end;
+  TickFalls;
 end;
 
 { The rest of the world stays frozen after the last life or a cleared
@@ -3259,7 +3597,8 @@ begin
     if hp^ = 0 then
     begin
       Destroyed(x, y + midY, pts);
-      if (y >= 100) and (pts <> 1) then Wreck(x);
+      if pts <> 1 then
+        if y >= 100 then Wreck(x) else Drop(x, y + midY, 1);
       Result := 1;
     end
     else
@@ -3832,6 +4171,7 @@ pict_flip:
   FillChar(Pointer(SCREEN_ADDR), $1690, 0);
   FillChar(Pointer($D000), 8, 0);
   FillChar(Pointer(HUD_ADDR + 40), 880, $55);
+  VDSLST := DLI_ADDR;      { without players }
   sdlstl := DL_ADDR;
   sdmctl := $22;
   zoneSec := pictBase + n * 23;
@@ -3840,7 +4180,7 @@ pict_flip:
     color0 := $24;
     color1 := $86;
     HudText('PRESS FIRE', 60, 4);
-    HudText('STICK - AIM, FIRE', 10, 12);
+    HudText('STICK - AIM/FIRE', 10, 12);
     HudText('Z/X - WALK', 110, 12);
   end
   else
@@ -3871,6 +4211,7 @@ pict_wait:
     beq pict_wait
 pict_go:
   };
+  InstallDLI;
   CH := KEY_NONE;
   lastKey := $FF;
   palNew := 1;

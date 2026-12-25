@@ -49,7 +49,7 @@ def main():
         print(f"  SEG ${s:04X}..${e:04X} ({ln:5d} B)")
         if s in (0x02E0, 0x02E2):
             continue
-        if (s, e) == (0xA000, 0xBB6F):
+        if (s, e) == (0xA000, 0xBBDF):
             continue  # moved under the OS ROM before the screen is cleared
         if (s, e) == (0x9800, 0x9ACF):
             continue  # the train, below the missiles
@@ -58,7 +58,7 @@ def main():
                 raise AssertionError(
                     f"MEMORY OVERLAP: segment ${s:04X}..${e:04X} collides with {name} ${rs:04X}..${re_:04X}!"
                 )
-    assert (0xA000, 0xBB6F, 7024) in segs, "Missing high RAM segment"
+    assert (0xA000, 0xBBDF, 7136) in segs, "Missing high RAM segment"
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"

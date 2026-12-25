@@ -36,6 +36,7 @@ let list = 0;
 m.observeWrite(0xD402, (_, v) => { list = list & 0xFF00 | v; });
 m.observeWrite(0xD403, (_, v) => { list = list & 0xFF | v << 8; });
 const mem = a => m.mmu.read(a, 0);
+let sky = null;                  // positions, widths and colours of P1..P3 above row 80
 const S = Object.fromEntries(['GAMESTATE', 'ZONENUM', 'LIVES', 'SHIELD', 'ZONELEG', 'WAVENUM', 'TRAINACT', 'FRAMECNT', 'CX', 'CY', 'WX',
   'WALKERFRAME', 'WALKMOVED', 'SCROLLX', 'FIRECOOL'].map(n => [n, sym(n)]));
 const LINE = 114, FRAME = 312 * LINE, SAMPLE = 240 * LINE;
@@ -65,8 +66,9 @@ function expected() {
       for (let k = 0; k < 2 * wide; k++) if (miss & (2 >> (k / wide | 0)) << 2 * i) put(reg[4 + i] + k, fifth);
     }
     for (let i = 3; i >= 0; i--) {
-      const bits = mem(0x9C00 + 256 * i + y + 32);
-      for (let k = 0; k < 8; k++) if (bits & 128 >> k) put(reg[i] + k, col[i]);
+      const bits = mem(0x9C00 + 256 * i + y + 32), up = i && y < 80;
+      const h = up ? sky[i] : reg[i], w = up ? sky[8 + i] + 1 : 1, ink = up ? sky[18 + i] : reg[18 + i];
+      for (let k = 0; k < 8 * w; k++) if (bits & 128 >> (k / w | 0)) put(h + k, ink);
     }
   }
   return true;
@@ -78,7 +80,9 @@ let started = 0, checked = 0, bad = 0, flips = 0, last = -1, lastFlip = 0, lastT
 const gaps = {}, ticks = {}, seen = new Set(), rowsBad = {};
 const N = +count, poses = {};
 for (let f = 0; f < N; f++) {
-  for (let i = 0; i < SAMPLE; i++) m.cycle();
+  for (let i = 0; i < 60 * LINE; i++) m.cycle();
+  sky = reg.slice();
+  for (let i = 60 * LINE; i < SAMPLE; i++) m.cycle();
   const dl = list, ready = started || (mem(0xD301) === 0xFE && DLS[dl] && mem(S.FRAMECNT) > 6);
   let valid = false;
   if (ready) { if (!started) started = f; valid = f > started + 4 && expected(); }

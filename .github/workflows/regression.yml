@@ -69,6 +69,7 @@ jobs:
              && node $W/tests/a8web/check.mjs $W/build/walker-test.atr $W/build/walker.lst 6000 --hop 1000 >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/eject.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/boss.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/untouched.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/pictures.mjs $W/build/walker.atr $W/build/walker.lst $W/assets_bin/pictures.bin >> $W/ci_out/a8web.log 2>&1
           then echo "a8web PASS" >> $W/ci_out/summary.txt; else echo "a8web FAIL" >> $W/ci_out/summary.txt; fi
 

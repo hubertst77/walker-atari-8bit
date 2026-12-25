@@ -1,3 +1,16 @@
+# Walker 0.3.0-gr15.7
+
+- Snajperzy i spadochroniarze mają kolor żołnierzy danej strefy, śmigłowiec, samolot i bombowiec są niebieskie z jasną krawędzią, jak w wersji HTML. Kolor dają gracze PMG P1–P3, wolni nad robotem: przerwanie DLI w linii 79 oddaje ich potem robotowi.
+- Maszyny latające nie mają już czarnej ramki: obrys jest cienki, a przy wirniku go nie ma.
+- Trafiony snajper, spadochroniarz i ludzik na robocie spada na ulicę i dopiero tam zostaje ciało. Żołnierz trafiony na ulicy wylatuje w górę i pada. Strącone maszyny spadają w ogniu i zostawiają wrak.
+- Szybciej: nogi robota i wagony pociągu nie są rysowane od nowa, gdy nic ich nie dotknęło; krótsza pętla odtwarzania tła.
+
+Sprawdzone: 17 testów Atari800, A8 Web 7937 klatek bez błędnych (test zna teraz graczy nad robotem), nowy test porównuje 60 scen, w tym 44 z pociągiem, z pełnym odrysowaniem. FPS z chodem i ogniem: fala 4 20,83 (gr15.6: 21,58), zagęszczona 23,26 (23,62), pociąg 22,06 (20,69). Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+Ograniczenia: od linii 79 do 114 gracze należą do robota, więc spadochroniarz jest tam przez ok. 1,3 s szary, a spadający żołnierz przez chwilę biały. Kolor dostają naraz trzy cele nad robotem; samolot lub bombowiec, dla którego zabraknie gracza, jest szary. Przed $9800 zostało ok. 20 B.
+
+---
+
 # Walker 0.3.0-gr15.6
 
 - Krew: czerwony rozbryzg przy trafieniu (pociski PMG M2 i M3) i kałuże pod ciałami. Osobne przerwanie DLI zmienia kolor 3 na czerwony od linii 129.

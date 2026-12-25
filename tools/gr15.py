@@ -368,7 +368,17 @@ def keyline(q):
     return np.asarray(solid.filter(ImageFilter.MaxFilter(3))) > 0
 
 
+def thin_line(solid, rotor):
+    """Outline of the four direct neighbours only, none around the rotor."""
+    p = np.pad(solid, 1)
+    key = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    if rotor:
+        key[:2] = solid[:2]
+    return key
+
+
 SOLID = {}
+SHAPE_BYTES = 112                # room at $0340, see SHAPES
 FILES = {'TANK': 'tank/00.png', 'TRUCK': 'truck/00.png', 'TOWER': 'tower-v2.png', 'MINE': 'mine-0.png'}
 
 
@@ -435,17 +445,20 @@ def sprites():
     # Result 0 black, 1 shadow, 2 body, 3 light; see shade().
     street_grey = lambda p: 0 if lum(p) < 55 else 1 if lum(p) < 100 else 2 if lum(p) < 165 else 3
     air = lambda p: 1 if lum(p) < 60 else 2 if lum(p) < 95 else 3
+    # Aircraft: a dark belly, a body the players tint blue and a lit upper edge.
+    metal = lambda p: 1 if lum(p) < 62 else 2 if lum(p) < 150 else 3
+    edge = (1, 1.1, 1, 1.35)
     s = {
         'SOL_0': small('infantry/00.png', 5, 10, 8, 10, green, 1),
         'SOL_1': small('infantry/02.png', 5, 10, 8, 10, green, 1),
         'SOL_FLIP': small('infantry/04.png', 5, 10, 8, 10, green, 1, flip=True),
         'TANK': small('tank/00.png', 16, 12, 16, 12, street_grey, weight=line),
-        'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, air, flip=True),
-        'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, air, flip=True),
-        'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, air),
-        'BOMBER_1': small('bomber/01.png', 28, 12, 28, 12, air),
-        'PLANE_0': small('aircraft-v2/00.png', 20, 8, 20, 8, air),
-        'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, air),
+        'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
+        'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
+        'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, metal, weight=edge),
+        'BOMBER_1': small('bomber/01.png', 28, 12, 28, 12, metal, weight=edge),
+        'PLANE_0': small('aircraft-v2/00.png', 20, 8, 20, 8, metal, weight=edge),
+        'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, metal, weight=edge),
         'PARA_0': small('paratrooper/00.png', 8, 12, 8, 12, air),
         'PARA_1': small('paratrooper/02.png', 8, 12, 8, 12, air),
         'MINE': small('mine-0.png', 8, 5, 8, 5, street_grey, weight=line),
@@ -458,7 +471,37 @@ def sprites():
     for name in ('TANK', 'TRUCK', 'MINE', 'TOWER'):
         s[name] = shade(s[name])
     s['TOWER'][:14] = top
+    for name in ('PARA_0', 'PARA_1'):        # white canopy, the man gets his colour from a player
+        s[name][6:] = np.minimum(s[name][6:], 2)
     return s
+
+
+def tint(q, solid, k):
+    """Player of eight pixels, k screen pixels each, over the body (2) of an aircraft."""
+    out = np.zeros((12, 8), bool)
+    for r in range(len(q)):
+        for c in range(min(8, q.shape[1] // k)):
+            cell = q[r, c * k:c * k + k]
+            out[r, c] = solid[r, c * k:c * k + k].all() and (cell == 2).sum() * 2 >= k > (cell == 3).sum() * 2
+    return out
+
+
+def shapes(drawn):
+    """Players over whatever is up in the air. Twelve lines each; tables share empty lines."""
+    men = {'SOL0': drawn['SOL_0'] == 3, 'SOL1': drawn['SOL_1'] == 3, 'SNIPER': drawn['SOL_0'][:9] == 3}
+    for n in '01':
+        men['PARA' + n] = drawn['PARA_' + n] == 2
+    air = {'HELI0': ('HELI_0', 'helicopter-v2/00.png', 2), 'HELI1': ('HELI_1', 'helicopter-v2/02.png', 2),
+           'PLANE': ('PLANE_0', 'aircraft-v2/00.png', 2), 'BOMBER': ('BOMBER_0', 'bomber/00.png', 4)}
+    air = {n: tint(drawn[d], SOLID[f], k) for n, (d, f, k) in air.items()}
+    table, at = bytes(1), {}            # number 0 means none
+    for n in ('SOL0', 'SOL1', 'SNIPER', 'PARA0', 'PARA1', 'HELI0', 'HELI1', 'PLANE', 'BOMBER'):
+        bits = men[n] if n in men else air[n]
+        rows = np.packbits(np.vstack([bits, np.zeros((12 - len(bits), 8), bool)]), axis=1).tobytes()
+        lap = next(k for k in range(12, -1, -1) if table[1:].endswith(rows[:k]))
+        at[n] = len(table) - lap
+        table += rows[lap:]
+    return table, at
 
 
 def build():
@@ -509,6 +552,10 @@ def build():
         rows = ',\n    '.join(', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16))
         src += f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    {rows}\n  );\n\n'
     drawn = sprites()
+    table, at = shapes(drawn)
+    assert len(table) <= SHAPE_BYTES, len(table)
+    for n, v in at.items():
+        src = src.replace('  ZONE_SECTORS =', f'  SHP_{n} = {v};\n  ZONE_SECTORS =', 1)
     for key in list(assets):
         if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key:
             continue
@@ -521,7 +568,10 @@ def build():
             q = drawn[name]
         assets[key] = pack(q).tobytes()
         body = q + sum(m for f, m in SOLID.items() if name in drawn and FILES.get(name) == f) if name in FILES else q
-        assets[key[:-1] + 'M'] = pack(np.where(keyline(body), 0, 3)).tobytes()
+        key_ = keyline(body)
+        if name.startswith(('HELI', 'PLANE', 'BOMBER')):      # no black frame in front of a bright sky
+            key_ = thin_line(body > 0, name.startswith('HELI'))
+        assets[key[:-1] + 'M'] = pack(np.where(key_, 0, 3)).tobytes()
 
     def emit(m):
         data = assets[m[1]]
@@ -535,6 +585,7 @@ def build():
     high = players + strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     assert len(high) == 720 + (SKY_ROWS - LOW_ROWS) * STRIP_WB + STREET_ROWS * 40 == 6808
     high += tilted                   # goes to $1E88
+    high += table.ljust(SHAPE_BYTES, b'\0')     # goes to $0340
     (ROOT / 'assets_bin/train.bin').write_bytes(train_cars())      # goes to $9800
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
     (ROOT / 'assets_bin/campaign.bin').write_bytes(b''.join(map(zone_blob, range(len(ZONES)))))

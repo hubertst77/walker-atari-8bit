@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.6
+# Walker 0.3.0-gr15.7
+
+- Snajperzy i spadochroniarze mają kolor żołnierzy danej strefy, śmigłowiec, samolot i bombowiec są niebieskie z jasną krawędzią, jak w wersji HTML. Kolor dają gracze PMG P1–P3, wolni nad robotem: przerwanie DLI w linii 79 oddaje ich potem robotowi.
+- Maszyny latające nie mają już czarnej ramki: obrys jest cienki, a przy wirniku go nie ma.
+- Trafiony snajper, spadochroniarz i ludzik na robocie spada na ulicę i dopiero tam zostaje ciało. Żołnierz trafiony na ulicy wylatuje w górę i pada. Strącone maszyny spadają w ogniu i zostawiają wrak.
+- Szybciej: nogi robota i wagony pociągu nie są rysowane od nowa, gdy nic ich nie dotknęło; krótsza pętla odtwarzania tła.
+
+## Poprzednio, 0.3.0-gr15.6
+
 
 - Krew: czerwony rozbryzg przy trafieniu (pociski PMG M2 i M3) i kałuże pod ciałami. Osobne przerwanie DLI zmienia kolor 3 na czerwony od linii 129.
 - Ciała żołnierzy, plamy po rozdeptaniu i wraki czołgów, ciężarówek, wież, wagonów i bossów naziemnych zostają na ulicy do zmiany widoku. Są wmalowane w tło, więc dalej nic nie kosztują.
