@@ -71,14 +71,14 @@ def walker():
     """Class grids 48x24: 0 empty, 1 outline, 2 blue body, 3 highlight. Idle, then 8 legs."""
     load = lambda f: Image.open(HTML / 'walker-v3' / f).convert('RGBA')
     head = load('head-2.png').resize((192, 113), 0)
-    frames = [(load('idle.png'), 0, None)]
+    frames = [(load('idle.png'), 0, None, False)]
     # Planted shoe relative to the cab, in Atari pixels, for the four phases of a step.
     # The cab moves 4 px on phases 1 and 3, so the shoe goes 0, 4, 4, 8.
     want = (0, 4, 4, 8)
     for i in range(8):
-        frames.append((load(f'walk/{i:02d}.png'), (0, 1, 2, 1)[i % 4], want[i % 4] - (i % 4) * 5 * 4 / CC))
+        frames.append((load(f'walk/{i:02d}.png'), (0, 1, 2, 1)[i % 4], want[i % 4] - (i % 4) * 5 * 4 / CC, i % 4 == 0))
     grids = []
-    for im, bob, shift in frames:
+    for im, bob, shift, touchdown in frames:
         canvas = Image.new('RGBA', (320, 200))
         body = im.resize((160, 160), 0)
         if shift is not None:
@@ -86,7 +86,14 @@ def walker():
             bent = Image.new('RGBA', body.size)
             for y in range(160):
                 t = min(max((y - 84) / 60, 0), 1)
-                bent.paste(body.crop((0, y, 160, y + 1)), (round((shift + 1.2) * CC * t), y))
+                dx = round((shift + 1.2) * CC * t)
+                if touchdown and y > 118:
+                    # Both shoes are down: hold the rear one where it stood.
+                    rear = dx - round(4.2 * CC * min((y - 118) / 24, 1))
+                    bent.paste(body.crop((68, y, 160, y + 1)), (68 + rear, y))
+                    bent.paste(body.crop((0, y, 68, y + 1)), (dx, y))
+                else:
+                    bent.paste(body.crop((0, y, 160, y + 1)), (dx, y))
             body = bent
         canvas.alpha_composite(body, (50, 14))
         canvas.alpha_composite(head, (138 - 96 + 0, int(14 + (24 + bob) * 160 / 68 - 56)))

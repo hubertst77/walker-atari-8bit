@@ -2340,10 +2340,12 @@ begin
     walkMoved := 0;
   end;
   Dec(overTimer);
+  if flashTimer > 0 then Dec(flashTimer);
   if (overTimer >= WRECK_TICK) and ((overTimer and 7) = 6) then
   begin
     i := (overTimer shr 3) and 3;
     SpawnExplosion(wx + OverDX[i], GY - OverDY[i]);
+    flashTimer := 7;   { blasts are behind the players, so flash the hull }
     PokeyPlay(SFX_BLAST, 10);
   end;
 end;

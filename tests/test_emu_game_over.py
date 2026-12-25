@@ -36,7 +36,8 @@ def main():
             v, hi, lo = state(leg, 90)
             assert v['GAMESTATE'] == 1 and v['EXP'] == 0, f'explosion frozen after death: {v}'
             for data in (hi, lo):
-                assert sum(data[y * 40 + x] == 0xFF or data[y * 40 + x] == 0 for y in range(3, 19) for x in range(10, 18)) > 60, 'no caption'
+                changed = sum(data[y * 40 + x] != view(VIEW_OFS[0])[y][x] for y in range(3, 19) for x in range(10, 28))
+                assert changed > 80, f'no caption ({changed} cells)'
             players = Path(t, 'players').read_bytes()
             assert not any(players[256 * p + line] for p in range(3) for line in range(113, 137)), 'cab still intact'
             assert any(players[256 * p + line] for p in range(3) for line in range(137, 161)), 'no wreck'
