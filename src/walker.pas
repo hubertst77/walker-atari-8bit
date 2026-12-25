@@ -62,6 +62,8 @@ const
   MAX_BOMB    = 3;
   MAX_PARA    = 3;
   MAX_EXP     = 3;
+  OVER_TICKS  = 52;       { length of the walker's destruction sequence }
+  WRECK_TICK  = 14;       { from here on only the legs are left }
   MAX_DIRTY   = 28;
   MAX_ENEMIES = 6;        { active enemies/vehicles; projectiles are separate }
   MAX_PENDING = 16;
@@ -149,6 +151,7 @@ var
   waveTimer:   Byte;
   score:       Word;
   lives:       Byte;
+  overTimer:   Byte;       { destruction sequence after the last life }
   shield:      SmallInt;
   heat:        SmallInt;
   overheated:  Byte;       { 0 or 1 }
@@ -471,7 +474,7 @@ next_m:
     .endr
 cursor_same:
   };
-  hposp0 := cx + 45;
+  if gameState = ST_OVER then hposp0 := 0 else hposp0 := cx + 45;
   { P1 and P2 identify active firing windows. Clear the old three
     lines before moving a marker or retiring its sniper. }
   asm {
@@ -1281,6 +1284,29 @@ sn_split_done:
   end;
 end;
 
+{ Double-size caption from the OS ROM font, 16 rows high on black. }
+procedure DrawBigText(s: string[12]; xb, y: Byte);
+const
+  Wide: array[0..15] of Byte = (
+    $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF);
+var
+  i, r, b: Byte;
+  font, dst: Word;
+begin
+  for i := 1 to Length(s) do
+  begin
+    font := $E000 + Word(Ord(s[i]) - 32) shl 3;
+    for r := 0 to 15 do
+    begin
+      b := Peek(font + (r shr 1));
+      dst := ROW_ADDR[bufOff + y + r] + xb;
+      Poke(dst, Wide[b shr 4]);
+      Poke(dst + 1, Wide[b and 15]);
+    end;
+    Inc(xb, 2);
+  end;
+end;
+
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
@@ -1389,7 +1415,9 @@ begin
 
   { Walker body }
   sxb := wx shr 2;
-  if walkMoved = 0 then
+  if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
+    BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144])
+  else if walkMoved = 0 then
     BlitMasked(sxb, 81, 6, 48, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
   else
   begin
@@ -1405,7 +1433,7 @@ begin
       3: BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_4_D[r], @SPR_WALKER_4_M[r]);
     end;
   end;
-  DrawWalkerGun;
+  if (gameState <> ST_OVER) or (overTimer >= WRECK_TICK) then DrawWalkerGun;
 
   { Climber & rope + attached bomb }
   if climberAct <> 0 then
@@ -1483,6 +1511,17 @@ begin
         };
     end;
 
+  { Restart clears both buffers, so the caption needs no dirty rectangle. }
+  if gameState = ST_CLEAR then
+  begin
+    DrawBigText('STAGE CLEAR', 9, 3);
+    DrawBigText('PRESS RETURN', 8, 22);
+  end
+  else if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
+  begin
+    DrawBigText('GAME OVER', 11, 3);
+    DrawBigText('PRESS RETURN', 8, 22);
+  end;
 end;
 
 { =========================================================================
@@ -1927,6 +1966,7 @@ begin
   waveTimer := 20;
   score := 0;
   lives := 3;
+  overTimer := 0;
   shield := 100;
   heat := 0;
   overheated := 0;
@@ -2108,6 +2148,7 @@ begin
     begin
       lives := 0;
       shield := 0;
+      if gameState = ST_PLAY then overTimer := OVER_TICKS;
       gameState := ST_OVER;
     end;
   end;
@@ -2215,12 +2256,58 @@ end;
 { For screen coordinates (0..175) and radii up to 16,
   abs(a-b)<r iff Byte(a-b+r-1)<2*r-1. Inline each constant
   bound so 6502 uses a single unsigned comparison. }
+procedure TickExplosions;
+var
+  i: Byte;
+begin
+  for i := 0 to MAX_EXP - 1 do
+    if expAct[i] <> 0 then
+    begin
+      Dec(expTimer[i]);
+      if expTimer[i] = 0 then expAct[i] := 0;
+    end;
+end;
+
+{ The rest of the world stays frozen after the last life or a cleared
+  stage, but blasts finish and a lost walker falls apart. }
+procedure UpdateEnd;
+const
+  OverDX: array[0..3] of Byte = (4, 16, 10, 7);
+  OverDY: array[0..3] of Byte = (40, 26, 33, 12);
+var
+  i: Byte;
+begin
+  TickExplosions;
+  if (gameState <> ST_OVER) or (overTimer = 0) then Exit;
+  if overTimer = OVER_TICKS then
+  begin
+    for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
+    for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
+    climberAct := 0;
+    bombTimer := 0;
+    fireCool := 0;
+    flashTimer := 0;
+    walkMoved := 0;
+  end;
+  Dec(overTimer);
+  if (overTimer >= WRECK_TICK) and ((overTimer and 7) = 6) then
+  begin
+    i := (overTimer shr 3) and 3;
+    SpawnExplosion(wx + OverDX[i], GY - OverDY[i]);
+    PokeyPlay(SFX_BLAST, 10);
+  end;
+end;
+
 procedure UpdateGame;
 var
   i, j, deadCars, shotX, shotY: Byte;
   nx, ny: SmallInt;
 begin
-  if gameState <> ST_PLAY then Exit;
+  if gameState <> ST_PLAY then
+  begin
+    UpdateEnd;
+    Exit;
+  end;
 
   if fireCool > 0 then Dec(fireCool);
   if flashTimer > 0 then Dec(flashTimer);
@@ -2235,13 +2322,7 @@ begin
     end;
   end;
 
-  { Animated explosion timers }
-  for i := 0 to MAX_EXP - 1 do
-    if expAct[i] <> 0 then
-    begin
-      Dec(expTimer[i]);
-      if expTimer[i] = 0 then expAct[i] := 0;
-    end;
+  TickExplosions;
 
   { Walker movement on the current screen + stomp infantry + mine step }
   walkMoved := 0;
@@ -2588,7 +2669,7 @@ begin
           carCd[i] := carCd[i] - 1;
       end;
     end;
-    if deadCars = MAX_CAR then
+    if (deadCars = MAX_CAR) and (gameState = ST_PLAY) then
     begin
       trainAct := 0;
       Inc(score, 1000);
@@ -2626,6 +2707,7 @@ begin
                 Inc(score, 100);
                 hudDirty := 1;
                 PokeyPlay(SFX_SOLDIER, 6);
+                Break;
               end;
 
         { Sniper windows at Y=54 or 68, hit radius 8 inclusive. }
@@ -2640,6 +2722,7 @@ begin
               hudDirty := 1;
               SpawnExplosion(snX[j] + 4, snY[j]);
               PokeyPlay(SFX_SOLDIER, 6);
+              Break;
             end;
 
         { Hit climber }
@@ -2667,6 +2750,7 @@ begin
               Inc(score, 100);
               hudDirty := 1;
               PokeyPlay(SFX_SOLDIER, 6);
+              Break;
             end;
 
         { Hit plane }
@@ -2782,6 +2866,7 @@ begin
               end
               else
                 PokeyPlay(SFX_HIT, 6);
+              Break;
             end;
 
         { Hit mines }
@@ -2796,6 +2881,7 @@ begin
               hudDirty := 1;
               SpawnExplosion(mineX[j] + 4, GY - 4);
               PokeyPlay(SFX_BLAST, 8);
+              Break;
             end;
 
         { Shoot supply crate }
@@ -2860,7 +2946,7 @@ begin
     end;
 
   { Wave / Leg / Armored Train progression }
-  if trainAct = 0 then
+  if (trainAct = 0) and (gameState = ST_PLAY) then
   begin
     CountAlive;
     if pendingCnt <> 0 then ReleasePendingEnemy;
