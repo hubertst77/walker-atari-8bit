@@ -59,6 +59,13 @@ def set_view(offset):
     return cmds
 
 
+def rolled(rows, original):
+    """Rows of 40 bytes, all turned to the right by the same number of bytes?"""
+    cut = lambda data: [data[i:i + 40] for i in range(0, len(data), 40)]
+    a, b = cut(rows), cut(original)
+    return len(a) == len(b) and any(all(x == y[40 - k:] + y[:40 - k] for x, y in zip(a, b)) for k in range(40))
+
+
 def change(name, data):
     return f'c {sym(name):04x} ' + ' '.join(f'{value:02x}' for value in data)
 
@@ -136,13 +143,15 @@ def read_byte(output, address):
 
 
 def check_transition(tmp):
-    cmds = initial_commands() + [change('WAVETIMER', [0]),
+    # One tick chooses the wave, the next ones walk there byte by byte.
+    cmds = initial_commands() + [change('WAVETIMER', [0]), 'cont', change('SCROLLX', [VIEW_OFS[1] + 1]),
                                 'cont', f'm {sym("WAVENUM"):04x} l1',
                                 f'm {sym("SCROLLX"):04x} l1']
     output = run(cmds)
     assert read_byte(output, sym('WAVENUM')) == 2
     assert read_byte(output, sym('SCROLLX')) == VIEW_OFS[1]
     cmds = initial_commands() + [change('WAVETIMER', [0]), change('WAVENUM', [4]), 'cont',
+                                change('SCROLLX', [VIEW_OFS[4] + 1]), 'cont',
                                 f'm {sym("ZONELEG"):04x} l1', f'm {sym("SCROLLX"):04x} l1',
                                 f'write dfe0 e0ff {tmp}/rows']
     output = run(cmds)

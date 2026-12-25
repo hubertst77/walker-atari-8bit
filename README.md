@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.8
+# Walker 0.3.0-gr15.9
+
+- Przewijanie tła między falami: robot sam idzie do następnego widoku, a miasto przesuwa się po 4 piksele razem z ciałami, wrakami, minami i dymem. Panorama jest zapętlona, więc przejście do drugiej części etapu też jest ciągłe. Podczas walki tło stoi.
+- Czołg, ciężarówka, mina i skrzynia narysowane od nowa: plandeka i pancerz mają kolor armii danej strefy, widać lufę, koła i szoferkę.
+- Z ostatniego wraku unosi się dym. Gdy tarcza spadnie poniżej 30, dymi robot.
+- Paski HEAT i SHD oraz kolejka wrogów w krótszym kodzie (ok. 700 B mniej).
+
+## Poprzednio, 0.3.0-gr15.8
+
 
 - Pociąg pancerny wjeżdża z lewej strony zamiast pojawiać się na miejscu. Do zatrzymania nie strzela i nie da się go trafić.
 - Lufa snajpera miga przez ok. pół sekundy przed strzałem.

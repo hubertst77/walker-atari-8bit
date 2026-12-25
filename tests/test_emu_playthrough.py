@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from test_emu_renderer import INPUT_CALL, LISTING, ROOT, change, sym
+from test_emu_renderer import INPUT_CALL, LISTING, ROOT, change, rolled, sym
 from test_emu_machines import TARGET
 
 FIRE = int(re.search(r'^[ \t]*\d+ +([0-9A-F]{4})\s+\.local\s+FIREPLAYERSHOT\b', LISTING, re.M)[1], 16)
@@ -64,7 +64,7 @@ def main():
                 if name.startswith('clean') and zone:
                     street = CAMPAIGN[(48 * zone + 21) * 256 + 5368:][:720]
                     before = street[:280] if name == 'clean1' else street[240:]
-                assert before == after, f'{media}: {name} damaged'
+                assert (rolled(after, before) if name.startswith('clean') else before == after), f'{media}: {name} damaged'
             print(f'[PASS] {media.upper()} {option}: stage cleared after {(clear + 1) * TICKS} ticks, restarted, '
                   f'{ROUNDS * TICKS} ticks played, zone {zone} at the end, no enemy removed')
 

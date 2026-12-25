@@ -288,6 +288,8 @@ var
   cabDrop: Byte absolute $F9;           { the cab sinks one line during weight transfer }
   gunX: array[0..7] of Byte absolute $0442;
   gunY: array[0..7] of Byte absolute $044A;
+  smokeX: Byte absolute $04F2;        { the last wreck smokes there, 0 = none }
+  panDue: Byte absolute $04F1;        { 1 = the next view and wave are chosen, walk there }
   trainIn: Byte absolute $0523;       { columns the train still has to drive }
   bossPar: array[0..5] of Byte absolute $0479;  { half width, height, HP, reload, muzzle x, y }
 
@@ -1378,18 +1380,6 @@ begin
     lda #>adr.BG_BERLIN_DATA
     adc #0
     sta $E1
-    ldy #239
-    ; Bodies and wrecks stay behind.
-view_clean:
-    lda CLEAN_1,y
-    sta STREET,y
-    lda CLEAN_2,y
-    sta STREET+240,y
-    lda CLEAN_2+240,y
-    sta STREET+480,y
-    dey
-    cpy #$FF
-    bne view_clean
     ldx #0
 view_row:
     lda $E0
@@ -1434,9 +1424,92 @@ view_set:
 view_next:
     cpx #SCR_H
     bne view_row
+    ; Right of the seam a row goes on with the start of the next one, which
+    ; is one line too high and no one sees it. The last low row has no next.
+    lda ofs
+    cmp #49
+    bcc view_whole
+    lda BG_LO+PANO_LOW-2
+    sta BG_LO+PANO_LOW-1
+    lda BG_HI+PANO_LOW-2
+    sta BG_HI+PANO_LOW-1
+view_whole:
     pla
     tax
   };
+end;
+
+{ Bodies and wrecks are gone. }
+procedure CleanStreet;
+begin
+  asm {
+    ldy #239
+view_clean:
+    lda CLEAN_1,y
+    sta STREET,y
+    lda CLEAN_2,y
+    sta STREET+240,y
+    lda CLEAN_2+240,y
+    sta STREET+480,y
+    dey
+    cpy #$FF
+    bne view_clean
+  };
+end;
+
+procedure RollBody;
+begin
+  zpSrc := zpDst - 1;
+  asm {
+    ldy #39
+roll_byte:
+    .rept 8
+      lda ($E0),y
+      sta ($E2),y
+      dey
+    .endr
+    bpl roll_byte
+    iny
+    lda $E7
+    sta ($E2),y
+  };
+end;
+
+{ Move the row at zpDst a byte to the right. A clean one goes round, one with
+  bodies gets the byte which came round last. }
+procedure RollRow;
+begin
+  asm {
+    ldy #39
+    lda ($E2),y
+    sta $E7
+  };
+  RollBody;
+end;
+
+{ The walker goes on to the next view: the street rolls by a byte, with all
+  that lies there. What comes in on the left is the clean street. }
+procedure RollStreet;
+var
+  i: Byte;
+  row: Word;
+begin
+  row := 0;
+  for i := 0 to 17 do
+  begin
+    if i < 7 then begin zpDst := CLEAN_1 + row; RollRow; end;
+    if i > 5 then begin zpDst := CLEAN_2 - 240 + row; RollRow; end;
+    zpDst := STREET + row;
+    RollBody;
+    Inc(row, 40);
+  end;
+  for i := 0 to MAX_MINE - 1 do
+  begin
+    Inc(mineX[i], 4);
+    if mineX[i] > 150 then mineAct[i] := 0;
+  end;
+  if smokeX <> 0 then Inc(smokeX, 4);
+  if smokeX > 140 then smokeX := 0;
 end;
 
 { Copy clean background. Up to seven bytes a row go through an unrolled
@@ -1454,9 +1527,15 @@ begin
     dex
     stx rest_width+1
     cpx #7
+    bcc rest_narrow
     lda #<rest_loop
     ldy #>rest_loop
-    bcs rest_mode
+    cpx #39
+    beq rest_mode
+    lda #<rest_slow
+    ldy #>rest_slow
+    bne rest_mode
+rest_narrow:
     lda #<rest_7
     adc rest_entry,x
     ldy #>rest_7
@@ -1497,11 +1576,19 @@ rest_7:
       dey
     .endr
     jmp rest_next
-rest_loop:
+rest_loop:                 ; whole rows of 40
+    .rept 8
+      lda ($E0),y
+      sta ($E2),y
+      dey
+    .endr
+    bpl rest_loop
+    jmp rest_next
+rest_slow:                 ; 8 to 39, only when the walker is moved by force
     lda ($E0),y
     sta ($E2),y
     dey
-    bpl rest_loop
+    bpl rest_slow
 rest_next:
     inx
     lda $E2
@@ -2201,6 +2288,24 @@ begin
     carOk[dirtyOff + 4] := 0;     { the engine stands in front of them }
   end;
 
+  { Smoke rises from the last wreck, and from the walker when his shield is low. }
+  r := smokeX;
+  sxb := 114;
+  if (shield < 30) and (gameState = ST_PLAY) then
+  begin
+    r := wx + 6;
+    sxb := 73;
+  end;
+  if r <> 0 then
+    for i := 0 to 2 do
+    begin
+      { Three puffs, eight lines apart, each takes the place of the next. }
+      wf := i shl 3 + (frameCnt shr 1) and 7;
+      bossPtr := Word(@SPR_SMOKE);
+      if i <> 0 then Inc(bossPtr, 32);
+      Sprite(r + wf shr 2, sxb - wf, 2, 8, bossPtr);
+    end;
+
   topCnt := 0;
   asm {
     lda #0
@@ -2513,32 +2618,40 @@ begin
   HudChar(Chr(48 + Byte(val)), x, y);
 end;
 
-procedure HudBar(x, width, val, col: Byte);
-const
-  Prefix: array[0..4] of Byte = ($00, $C0, $F0, $FC, $FF);
-var
-  first, last, edge, i, mask, onBits, ink: Byte;
-  p: PByte;
+{ A bar of width cells, four pixels each, three lines high. }
+procedure HudBar(cell, width, val, ink: Byte);
 begin
-  first := x shr 2;
-  last := (x + width - 1) shr 2;
-  edge := x + (Word(width) * val) div 100;
-  if col = 2 then ink := $AA else ink := $FF;
-  p := Pointer(HUD_ADDR + 11 * SCR_WB + first);
-  for i := first to last do
-  begin
-    mask := $FF;
-    if i = first then mask := mask and not Prefix[x and 3];
-    if i = last then mask := mask and Prefix[((x + width - 1) and 3) + 1];
-    if i < (edge shr 2) then onBits := $FF
-    else if i = (edge shr 2) then onBits := Prefix[edge and 3]
-    else onBits := 0;
-    onBits := ($55 and not mask) or (ink and onBits and mask);
-    p^ := onBits;
-    Poke(Word(p) + SCR_WB, onBits);
-    Poke(Word(p) + 2 * SCR_WB, onBits);
-    Inc(p);
-  end;
+  zpCnt := (Word(width shl 2) * val) div 100;     { lit pixels }
+  zpDst := HUD_ADDR + 11 * SCR_WB + cell;
+  asm {
+    ldy #0
+bar_cell:
+    lda $E6
+    cmp #4
+    bcs bar_full
+    tay
+    lda bar_part,y
+    ldy #0
+    sty $E6
+    beq bar_ink
+bar_part:
+    .byte 0,$C0,$F0,$FC
+bar_full:
+    sbc #4
+    sta $E6
+    lda #$FF
+bar_ink:
+    and ink
+    ldy #0
+    sta ($E2),y
+    ldy #40
+    sta ($E2),y
+    ldy #80
+    sta ($E2),y
+    inc $E2               ; the bars stay inside a page
+    dec width
+    bne bar_cell
+  };
 end;
 
 procedure ClearHudField(x, y, width: Byte);
@@ -2586,13 +2699,14 @@ begin
 
   if (hudHeat <> heat) or (hudOverheat <> overheated) then
   begin
-    HudBar(22, 36, Byte(heat), 2 + overheated);
+    if overheated <> 0 then i := $FF else i := $AA;
+    HudBar(6, 9, Byte(heat), i);
     hudHeat := heat;
     hudOverheat := overheated;
   end;
   if hudShield <> shield then
   begin
-    HudBar(85, 44, Byte(shield), 3);
+    HudBar(21, 11, Byte(shield), $FF);
     hudShield := shield;
   end;
 
@@ -2853,6 +2967,7 @@ end;
 procedure Wreck(x: Byte);
 begin
   if x > 12 then x := x - 12 else x := 0;
+  smokeX := x + 8;
   Decal(x, 119, 6, 11, Word(@WRECK_ART));
 end;
 
@@ -3140,6 +3255,7 @@ begin
   walkerFrame := 0;
   stepTimer := 0;
   flashTimer := 0;
+  CleanStreet;
   SetView(ZONE_INFO[0]);
   gunPrevWX := $FF;
   cabDrop := 0;
@@ -3223,46 +3339,54 @@ begin
   Dec(aliveCnt);
 end;
 
+{ Write the flag of an enemy by its number and return the old one. }
+function SwapFlag(id, value: Byte): Byte;
+begin
+  asm {
+    ldy id
+    lda flag_lo,y
+    sta $E0
+    lda #0
+    cpy #6
+    bcc flag_page4
+    cpy #12
+    bcc flag_page0
+flag_page4:
+    lda #4
+flag_page0:
+    sta $E1
+    ldy #0
+    lda ($E0),y
+    sta Result
+    lda value
+    sta ($E0),y
+    jmp flag_done
+flag_lo:
+    .byte <adr.solAct,<(adr.solAct+1),<(adr.solAct+2),<(adr.solAct+3),<(adr.solAct+4),<(adr.solAct+5)
+    .byte <climberAct,<bomberAct,<planeAct,<heliAct,<truckAct,<towerAct
+    .byte <adr.snAct,<(adr.snAct+1),<adr.tankAct,<(adr.tankAct+1),<adr.paraAct,<(adr.paraAct+1),<(adr.paraAct+2)
+flag_done:
+  };
+end;
+
 procedure LimitActiveEnemies;
+const
+  { A mixture of infantry and other threats stays on the first screen. }
+  LastFirst: array[0..15] of Byte = (13, 15, 5, 4, 3, 2, 6, 7, 8, 9, 10, 11, 1, 0, 12, 14);
 var
-  i, j: Byte;
+  i, id: Byte;
 begin
   CountAlive;
-  { Keep a mixture of ground infantry and other threats on the first screen. }
-  if (aliveCnt > MAX_ENEMIES) and (snAct[1] <> 0) then begin snAct[1] := 0; DeferEnemy(13); end;
-  if (aliveCnt > MAX_ENEMIES) and (tankAct[1] <> 0) then begin tankAct[1] := 0; DeferEnemy(15); end;
-  for i := 0 to MAX_SOL - 3 do
-  begin
-    j := MAX_SOL - 1 - i;
-    if (aliveCnt > MAX_ENEMIES) and (solAct[j] <> 0) then
+  for i := 0 to 15 do
+    if aliveCnt > MAX_ENEMIES then
     begin
-      solAct[j] := 0;
-      solReserved[j] := 1;
-      DeferEnemy(j);
+      id := LastFirst[i];
+      if SwapFlag(id, 0) <> 0 then
+      begin
+        if id < 6 then solReserved[id] := 1;
+        DeferEnemy(id);
+      end;
     end;
-  end;
-  { If special units alone exceed the budget, hold them for later too. }
-  if (aliveCnt > MAX_ENEMIES) and (climberAct <> 0) then begin climberAct := 0; DeferEnemy(6); end;
-  if (aliveCnt > MAX_ENEMIES) and (bomberAct <> 0) then begin bomberAct := 0; DeferEnemy(7); end;
-  if (aliveCnt > MAX_ENEMIES) and (planeAct <> 0) then begin planeAct := 0; DeferEnemy(8); end;
-  if (aliveCnt > MAX_ENEMIES) and (heliAct <> 0) then begin heliAct := 0; DeferEnemy(9); end;
-  if (aliveCnt > MAX_ENEMIES) and (truckAct <> 0) then begin truckAct := 0; DeferEnemy(10); end;
-  if (aliveCnt > MAX_ENEMIES) and (towerAct <> 0) then begin towerAct := 0; DeferEnemy(11); end;
-  { A future wave with more special units can also defer the last infantry. }
-  for i := 0 to 1 do
-  begin
-    j := 1 - i;
-    if (aliveCnt > MAX_ENEMIES) and (solAct[j] <> 0) then
-    begin
-      solAct[j] := 0;
-      solReserved[j] := 1;
-      DeferEnemy(j);
-    end;
-  end;
-  for i := 0 to MAX_SNIPER - 1 do
-    if (aliveCnt > MAX_ENEMIES) and (snAct[i] <> 0) then begin snAct[i] := 0; DeferEnemy(12 + i); end;
-  for i := 0 to MAX_TANK - 1 do
-    if (aliveCnt > MAX_ENEMIES) and (tankAct[i] <> 0) then begin tankAct[i] := 0; DeferEnemy(14 + i); end;
 end;
 
 procedure ReleasePendingEnemy;
@@ -3272,18 +3396,9 @@ begin
   if (pendingCnt = 0) or (aliveCnt >= MAX_ENEMIES) then Exit;
   Dec(pendingCnt);
   id := pendingEnemy[pendingCnt];
-  case id of
-    0..5: begin solReserved[id] := 0; solAct[id] := 1; end;
-    6: climberAct := 1;
-    7: bomberAct := 1;
-    8: planeAct := 1;
-    9: heliAct := 1;
-    10: truckAct := 1;
-    11: towerAct := 1;
-    12..13: snAct[id - 12] := 1;
-    14..15: tankAct[id - 14] := 1;
-    16..18: begin paraReserved[id - 16] := 0; paraAct[id - 16] := 1; end;
-  end;
+  SwapFlag(id, 1);
+  if id < 6 then solReserved[id] := 0;
+  if id > 15 then paraReserved[id - 16] := 0;
   Inc(aliveCnt);
 end;
 
@@ -3672,7 +3787,14 @@ begin
 
   { Walker movement on the current screen + stomp infantry + mine step }
   walkMoved := 0;
-  if walkDir <> 0 then
+  if panDue <> 0 then
+  begin
+    { He goes on to the next view by himself. }
+    Inc(walkerFrame, 2);
+    walkMoved := 1;
+    if (walkerFrame and 2) = 0 then PokeyPlay(SFX_STEP, 3);
+  end
+  else if walkDir <> 0 then
   begin
     if walkDir < 0 then
     begin
@@ -4173,26 +4295,49 @@ begin
     if pendingCnt <> 0 then ReleasePendingEnemy;
     if (aliveCnt = 0) and (pendingCnt = 0) then
     begin
+      i := ZONE_INFO[(zoneLeg shl 2) + waveNum - 1];
       if waveTimer > 0 then
         Dec(waveTimer)
-      else if waveNum < 4 then
+      else if panDue = 0 then
       begin
-        Inc(waveNum);
-        { Advance the backdrop only when the previous wave is cleared. }
-        SetView(ZONE_INFO[(zoneLeg shl 2) + waveNum - 1]);
-        SpawnWave(zoneLeg, waveNum);
-        waveTimer := 20;
+        if waveNum = 4 then
+        begin
+          if zoneLeg <> 0 then SpawnTrain
+          else
+          begin
+            zoneLeg := 1;
+            waveNum := 1;
+            panDue := 1;
+          end;
+        end
+        else
+        begin
+          Inc(waveNum);
+          panDue := 1;
+        end;
       end
-      else if zoneLeg = 0 then
+      else if scrollX <> i then
       begin
-        zoneLeg := 1;
-        waveNum := 1;
-        SetView(ZONE_INFO[4]);
-        SpawnWave(1, 1);
-        waveTimer := 20;
+        { On the way to the next view. The panorama is a loop. }
+        if scrollX < i then i := i - PANO_WB;
+        j := 1;
+        if Byte(scrollX - i) > 16 then j := 2;
+        i := scrollX;
+        while j > 0 do
+        begin
+          if i = 0 then i := PANO_WB;
+          Dec(i);
+          Dec(j);
+          RollStreet;
+        end;
+        SetView(i);
       end
       else
-        SpawnTrain;
+      begin
+        panDue := 0;
+        SpawnWave(zoneLeg, waveNum);
+        waveTimer := 20;
+      end;
     end;
   end;
 end;

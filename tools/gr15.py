@@ -233,6 +233,89 @@ WRECK = """
     """
 
 
+# Vehicles drawn by hand for this size: . empty, 0 black, 1 shadow, 2 metal, 3 the colour of
+# the army (white above the street). They drive to the right.
+HAND = {
+    'TRUCK': """
+        ..33333333333333........
+        .3333333333333333.2222..
+        .3331333133313331.20002.
+        .3331333133313331.200022
+        .3331333133313331.222222
+        .33313331333133310222221
+        111111111111111110222212
+        222222222222222222222222
+        110000011000001111000001
+        .0022200002220000002220.
+        ..02120..02120....02120.
+        ...222....222......222..
+        """,
+    'TANK': """
+        ....1331........
+        ...333333.......
+        ..32233333222222
+        ..33333333000000
+        ..1333333310....
+        .33333333333333.
+        3222222222222233
+        1333333333333331
+        0000000000000000
+        2020020020020202
+        2220220220220222
+        .11111111111111.
+        """,
+    'MINE': """
+        ...33...
+        ..2222..
+        .222222.
+        11111111
+        ........
+        """,
+    'CRATE': """
+        .333333.
+        33333333
+        33233233
+        2.2..2.2
+        .2.22.2.
+        ..2..2..
+        22222222
+        22233222
+        22333322
+        22233222
+        22222222
+        11111111
+        """,
+}
+# Smoke, young and old. Dark in front of a bright wall, grey in front of a black one.
+SMOKE = ("""
+    ...00...
+    ..0000..
+    ..00110.
+    .001100.
+    .000000.
+    ..0000..
+    ..0010..
+    ...00...
+    """, """
+    ..000...
+    .001100.
+    00110000
+    00000110
+    .0001100
+    00000000
+    .00000.0
+    ..0..00.
+    """)
+
+
+
+def by_hand(art):
+    """Colours and the mask of what is not empty."""
+    rows = art.split()
+    assert len({len(r) for r in rows}) == 1, [len(r) for r in rows]
+    return np.array([[int(c) if c != '.' else 0 for c in r] for r in rows]), np.array([[c != '.' for c in r] for r in rows])
+
+
 def drawn_art(art):
     q = np.array([[max('.123'.find(c), 0) for c in row] for row in art.split()])
     return pack(q).tobytes()
@@ -379,7 +462,7 @@ def thin_line(solid, rotor):
 
 SOLID = {}
 SHAPE_BYTES = 112                # room at $0340, see SHAPES
-FILES = {'TANK': 'tank/00.png', 'TRUCK': 'truck/00.png', 'TOWER': 'tower-v2.png', 'MINE': 'mine-0.png'}
+FILES = {'TOWER': 'tower-v2.png'}
 
 
 def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True, weight=(1, 1, 1.05, 1.25)):
@@ -452,7 +535,6 @@ def sprites():
         'SOL_0': small('infantry/00.png', 5, 10, 8, 10, green, 1),
         'SOL_1': small('infantry/02.png', 5, 10, 8, 10, green, 1),
         'SOL_FLIP': small('infantry/04.png', 5, 10, 8, 10, green, 1, flip=True),
-        'TANK': small('tank/00.png', 16, 12, 16, 12, street_grey, weight=line),
         'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, metal, weight=edge),
@@ -461,15 +543,13 @@ def sprites():
         'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, metal, weight=edge),
         'PARA_0': small('paratrooper/00.png', 8, 12, 8, 12, air),
         'PARA_1': small('paratrooper/02.png', 8, 12, 8, 12, air),
-        'MINE': small('mine-0.png', 8, 5, 8, 5, street_grey, weight=line),
-        'TRUCK': small('truck/00.png', 24, 12, 24, 12, street_grey, flip=True, weight=line),
         'TOWER': small('tower-v2.png', 14, 28, 16, 28, street_grey, 1, weight=line),
-        'CRATE': small('supply.png', 8, 12, 8, 12, air),
     }
+    for name, art in HAND.items():
+        s[name], SOLID[name] = by_hand(art)
     # The top of the tower stands above the street band, where colour 3 is white.
     top = s['TOWER'][:14].copy()
-    for name in ('TANK', 'TRUCK', 'MINE', 'TOWER'):
-        s[name] = shade(s[name])
+    s['TOWER'] = shade(s['TOWER'])
     s['TOWER'][:14] = top
     for name in ('PARA_0', 'PARA_1'):        # white canopy, the man gets his colour from a player
         s[name][6:] = np.minimum(s[name][6:], 2)
@@ -522,6 +602,8 @@ def build():
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
     for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
+    smoke = b''.join(pack(by_hand(a)[k] if not k else np.where(by_hand(a)[1], 0, 3)).tobytes() for a in SMOKE for k in (0, 1))
+    src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}
@@ -567,7 +649,7 @@ def build():
             assert drawn[name].shape == q.shape, (name, q.shape)
             q = drawn[name]
         assets[key] = pack(q).tobytes()
-        body = q + sum(m for f, m in SOLID.items() if name in drawn and FILES.get(name) == f) if name in FILES else q
+        body = q + SOLID.get(name, SOLID[FILES['TOWER']] if name == 'TOWER' else 0)
         key_ = keyline(body)
         if name.startswith(('HELI', 'PLANE', 'BOMBER')):      # no black frame in front of a bright sky
             key_ = thin_line(body > 0, name.startswith('HELI'))
