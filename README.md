@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.11
+# Walker 0.3.0-gr15.12
+
+- Najlepszy wynik zapisuje się na dyskietce (ostatni sektor obrazu) po GAME OVER i po wygranej, a ekran tytułowy go pokazuje. Zapis jest próbowany raz: dyskietka chroniona lub wyjęta nie zatrzymuje gry.
+- Panel: SCORE zamiast PTS. Znaki leżą teraz w równych polach po 4 piksele.
+- Naprawione: po ekranie tytułowym i po zmianie strefy pierwszy snajper był biały albo w kolorze poprzedniej strefy; pod panelem ekranu tytułowego były przypadkowe kreski.
+- Panel i odczyt dyskietki napisane krócej: wolne ok. 1000 B (wcześniej 150), gra jest też trochę szybsza.
+
+## Poprzednio, 0.3.0-gr15.11
+
 
 - Dym nie przeskakuje: to teraz okno na wzór 16 linii, który przesuwa się w górę i nie ma szwu. Wcześniej trzy osobne kłęby co 8 kroków zmieniały kształt.
 - Mniej kodu: wspólny SetRow liczy adresy wierszy. Wolne ok. 150 B (wcześniej 25).

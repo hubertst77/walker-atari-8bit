@@ -154,6 +154,8 @@ def collect_assets(assets_root: str, pictures: bool) -> list[tuple[str, bytes]]:
     for name, file in [("ZONES", "campaign.bin")] + [("PICTURES", "pictures.bin")] * pictures:
         with open(os.path.join(assets_root, file), "rb") as f:
             blobs.append((name, f.read()))
+    if pictures:
+        blobs.append(("SCORE", bytes(256)))        # right behind the pictures: SaveBest writes here
     return blobs
 
 

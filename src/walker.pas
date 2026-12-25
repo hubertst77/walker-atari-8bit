@@ -276,7 +276,7 @@ var
   cabDrop: Byte absolute $F9;           { the cab sinks one line during weight transfer }
   gunX: array[0..7] of Byte absolute $0442;
   gunY: array[0..7] of Byte absolute $044A;
-  panFine: Byte absolute $053C;       { pixels, for HSCROL; see WalkOn }
+  panFine: Byte absolute $053E;       { pixels, for HSCROL; see WalkOn }
   topIdx: Byte absolute $0539;    { not $F2: BlitWalker may be interrupted }
   smokeX: Byte absolute $04F2;        { the last wreck smokes there, 0 = none }
   panDue: Byte absolute $04F1;        { 1 = the next view and wave are chosen, walk there }
@@ -390,7 +390,10 @@ var
   muzzleT: Byte absolute $6B;
   shotSize: Byte absolute $0524;
   bodyNo: Byte absolute $0525;
-  best: Word absolute $053A;          { best score since power on }
+  hudPos: Word absolute $FC;          { where HudChar writes next }
+  best: Word absolute $053A;          { best score, kept on the disk }
+  bestCheck: Word absolute $053C;     { best with all bits turned: written with it }
+  bestNew: Byte absolute $053F;       { 1 = the disk does not know it yet }
   splashT: Byte absolute $6A;       { drops of blood, made of M2 and M3 }
   splashX: Byte absolute $0531;
   splashY: Byte absolute $0532;
@@ -1108,7 +1111,7 @@ far_kernel
   if (Peek($0700) = $57) and (Peek($0701) = $4C) and (Peek($0702) = $4B) and (Peek($0718) = $5A) then
   begin
     zoneBase := Peek($0720) + Word(Peek($0721)) shl 8;
-    if Peek($0704) = 3 then pictBase := Peek($0730) + Word(Peek($0731)) shl 8;
+    if Peek($0704) = 4 then pictBase := Peek($0730) + Word(Peek($0731)) shl 8;
   end;
   Poke($0244, 1);          { RESET restarts the machine, the OS RAM is gone }
   asm {
@@ -1245,6 +1248,9 @@ ker_cross:
     stx $02C0
     lda #0
     sta palNew
+    sta adr.topOldS      ; paint men at rest once more, in the new colour
+    sta adr.topOldS+1
+    sta adr.topOldS+2
 ker_no_palette:
     lda #$FF
     sta readyBuf
@@ -2585,59 +2591,174 @@ end;
   3x5 Pixel HUD Renderer (16-bit Word font indexing!)
   ========================================================================= }
 
-procedure HudChar(ch: Char; x, y: Byte);
+{ The panel is written in cells of four pixels, 40 in a line. HudChar puts one
+  character at hudPos, over whatever was there, and goes on to the next cell. }
+procedure HudChar(ch: Char);
+begin
+  asm {
+    txa
+    pha
+    lda ch
+    sec
+    sbc #32
+    sta $E0
+    asl
+    asl
+    clc
+    adc $E0
+    sta $E0
+    lda #0
+    rol
+    sta $E1
+    clc
+    lda $E0
+    adc #<adr.HUD_FONT_DATA
+    sta $E0
+    lda $E1
+    adc #>adr.HUD_FONT_DATA
+    sta $E1
+    ldy #4
+hud_line:
+    lda ($E0),y
+    tax
+    lda hud_ink,x
+    ldx hud_row,y
+    sty $E6
+    pha
+    txa
+    tay
+    pla
+    sta (hudPos),y
+    ldy $E6
+    dey
+    bpl hud_line
+    inc hudPos
+    bne hud_same
+    inc hudPos+1
+hud_same:
+    pla
+    tax
+    jmp hud_out
+hud_ink:                  ; three pixels of ink on the colour of the panel
+    .byte $55,$5D,$75,$7D,$D5,$DD,$F5,$FD
+hud_row:
+    .byte 0,40,80,120,160
+hud_out:
+  };
+end;
+
+procedure HudDigit(n: Byte);
+begin
+  HudChar(Chr(48 + n));
+end;
+
+procedure HudClear(n: Byte);
+begin
+  while n > 0 do
+  begin
+    HudChar(' ');
+    Dec(n);
+  end;
+end;
+
 const
-  First: array[0..31] of Byte = (
-    $00, $0C, $30, $3C, $C0, $CC, $F0, $FC,
-    $00, $03, $0C, $0F, $30, $33, $3C, $3F,
-    $00, $00, $03, $03, $0C, $0C, $0F, $0F,
-    $00, $00, $00, $00, $03, $03, $03, $03
-  );
-  Second: array[0..31] of Byte = (
-    $00, $00, $00, $00, $00, $00, $00, $00,
-    $00, $00, $00, $00, $00, $00, $00, $00,
-    $00, $C0, $00, $C0, $00, $C0, $00, $C0,
-    $00, $30, $C0, $F0, $00, $30, $C0, $F0
-  );
-var
-  glyph: Word;
-  r, index, alignment: Byte;
-  p: PByte;
+  T_MOVE = 0; T_CLEAR = 1; T_OVER = 2; T_BOMB = 3; T_BOSS = 4; T_HOT = 5;
+  T_LEG = 6; T_WAVE = 7; T_LIVES = 8; T_HEAT = 9; T_SHIELD = 10; T_SCORE = 11;
+  T_FIRE = 12; T_AIM = 13; T_WALK = 14; T_BEST = 15; T_FINAL = 16; T_FIRE2 = 17;
+  T_LOAD = 18;
+
+{ Text number n at its place. hudPos stays behind it. }
+procedure HudText(n: Byte);
 begin
-  if (Ord(ch) < 32) or (Ord(ch) > 95) then Exit;
-  glyph := Word(Ord(ch) - 32) * 5;
-  alignment := (x and 3) shl 3;
-  p := Pointer(HUD_ADDR + Word(y) * SCR_WB + (x shr 2));
-  for r := 0 to 4 do
-  begin
-    index := alignment + HUD_FONT_DATA[glyph + r];
-    p^ := p^ or First[index];
-    if Second[index] <> 0 then
-      Poke(Word(p) + 1, Peek(Word(p) + 1) or Second[index]);
-    Inc(p, SCR_WB);
-  end;
+  asm {
+    lda #<hud_texts
+    sta $E4
+    lda #>hud_texts
+    sta $E5
+    ldy #0
+hud_find:
+    lda n
+    beq hud_found
+    jsr hud_next
+    jsr hud_next
+hud_skip:
+    jsr hud_next
+    bne hud_skip
+    dec n
+    jmp hud_find
+hud_found:
+    jsr hud_next
+    sta hudPos
+    jsr hud_next
+    sta hudPos+1
+hud_write:
+    jsr hud_next
+    bne hud_put
+    jmp hud_end
+hud_put:
+    sta HUDCHAR.CH
+    jsr HUDCHAR
+    jmp hud_write
+hud_next:                 ; the next byte of the table
+    ldy #0
+    lda ($E4),y
+    inc $E4
+    bne hud_nexted
+    inc $E5
+hud_nexted:
+    cmp #0
+    rts
+hud_texts:
+    .word HUD_ADDR+17*40+1
+    .byte $5A,$2F,$58,$20,$4D,$4F,$56,$45,$20,$46,$49,$52,$45,0    ; Z/X MOVE FIRE
+    .word HUD_ADDR+17*40+1
+    .byte $5A,$4F,$4E,$45,$20,$43,$4C,$45,$41,$52,$2D,$52,$45,$54,$55,$52,$4E,0    ; ZONE CLEAR-RETURN
+    .word HUD_ADDR+17*40+1
+    .byte $47,$41,$4D,$45,$20,$4F,$56,$45,$52,$20,$42,$45,$53,$54,$20,0    ; GAME OVER BEST 
+    .word HUD_ADDR+17*40+1
+    .byte $53,$48,$41,$4B,$45,$20,$5A,$2F,$58,$2D,$42,$4F,$4D,$42,$21,0    ; SHAKE Z/X-BOMB!
+    .word HUD_ADDR+17*40+1
+    .byte 0    ; 
+    .word HUD_ADDR+17*40+1
+    .byte $4F,$56,$45,$52,$48,$45,$41,$54,$45,$44,0    ; OVERHEATED
+    .word HUD_ADDR+3*40+9
+    .byte $2F,$32,0    ; /2
+    .word HUD_ADDR+3*40+14
+    .byte $57,$20,$2F,$34,0    ; W /4
+    .word HUD_ADDR+3*40+25
+    .byte $4C,$49,$56,$45,$53,0    ; LIVES
+    .word HUD_ADDR+10*40+1
+    .byte $48,$45,$41,$54,0    ; HEAT
+    .word HUD_ADDR+10*40+17
+    .byte $53,$48,$44,0    ; SHD
+    .word HUD_ADDR+17*40+24
+    .byte $53,$43,$4F,$52,$45,0    ; SCORE
+    .word HUD_ADDR+4*40+15
+    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
+    .word HUD_ADDR+12*40+3
+    .byte $53,$54,$49,$43,$4B,$20,$2D,$20,$41,$49,$4D,$2F,$46,$49,$52,$45,0    ; STICK - AIM/FIRE
+    .word HUD_ADDR+12*40+27
+    .byte $5A,$2F,$58,$20,$2D,$20,$57,$41,$4C,$4B,0    ; Z/X - WALK
+    .word HUD_ADDR+4*40+28
+    .byte $42,$45,$53,$54,$20,0    ; BEST 
+    .word HUD_ADDR+4*40+10
+    .byte $46,$49,$4E,$41,$4C,$20,$53,$43,$4F,$52,$45,$20,0    ; FINAL SCORE 
+    .word HUD_ADDR+14*40+15
+    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
+    .word HUD_ADDR+17*40+1
+    .byte $4C,$4F,$41,$44,$49,$4E,$47,0    ; LOADING
+hud_end:
+  };
 end;
 
-procedure HudText(s: string[17]; x, y: Byte);
-var
-  i: Byte;
-begin
-  for i := 1 to Length(s) do
-  begin
-    HudChar(s[i], x, y);
-    Inc(x, 4);
-  end;
-end;
-
-procedure HudScore6(val: Word; x, y: Byte);
+procedure HudScore6(val: Word);
 const
   POW10: array[0..3] of Word = (10000, 1000, 100, 10);
 var
   k, d: Byte;
   stepVal: Word;
 begin
-  HudChar('0', x, y);
-  Inc(x, 4);
+  HudDigit(0);
   for k := 0 to 3 do
   begin
     d := 0;
@@ -2647,10 +2768,9 @@ begin
       val := val - stepVal;
       Inc(d);
     end;
-    HudChar(Chr(48 + d), x, y);
-    Inc(x, 4);
+    HudDigit(d);
   end;
-  HudChar(Chr(48 + Byte(val)), x, y);
+  HudDigit(val);
 end;
 
 { A bar of width cells, four pixels each, three lines high. }
@@ -2689,19 +2809,6 @@ bar_ink:
   };
 end;
 
-procedure ClearHudField(x, y, width: Byte);
-var
-  r: Byte;
-  p: PByte;
-begin
-  p := Pointer(HUD_ADDR + Word(y) * SCR_WB + x);
-  for r := 0 to 4 do
-  begin
-    FastFillN(Word(p), width, $55);
-    Inc(p, SCR_WB);
-  end;
-end;
-
 procedure DrawHud;
 var
   i: Byte;
@@ -2709,26 +2816,22 @@ var
 begin
   if hudLeg <> zoneLeg then
   begin
-    ClearHudField(7, 3, 2);
-    HudChar(Chr(49 + zoneLeg), 31, 3);
-    HudChar('/', 35, 3);
-    ClearHudField(0, 3, 7);
-    for messageId := 0 to 5 do
-      HudChar(Chr(ZONE_INFO[45 + messageId]), 3 + messageId shl 2, 3);
+    hudPos := HUD_ADDR + 121;
+    for i := 45 to 50 do HudChar(Chr(ZONE_INFO[i]));
+    HudChar(' ');
+    HudDigit(zoneLeg + 1);
     hudLeg := zoneLeg;
   end;
   if hudWave <> waveNum then
   begin
-    ClearHudField(14, 3, 2);
-    HudChar('W', 54, 3);
-    HudChar(Chr(48 + waveNum), 58, 3);
-    HudChar('/', 62, 3);
+    hudPos := HUD_ADDR + 135;
+    HudDigit(waveNum);
     hudWave := waveNum;
   end;
   if hudLives <> lives then
   begin
-    ClearHudField(30, 3, 2);
-    if trainer <> 0 then HudChar('T', 122, 3) else HudChar(Chr(48 + lives), 122, 3);
+    hudPos := HUD_ADDR + 151;
+    if trainer <> 0 then HudChar('T') else HudDigit(lives);
     hudLives := lives;
   end;
 
@@ -2754,51 +2857,41 @@ begin
 
   if hudMessage <> messageId then
   begin
-    ClearHudField(0, 17, 24);
-    case messageId of
-      0: HudText('Z/X MOVE FIRE', 3, 17);
-      1: HudText('ZONE CLEAR-RETURN', 3, 17);
-      2: begin
-           HudText('GAME OVER BEST', 3, 17);
-           HudScore6(best, 63, 17);
-         end;
-      3: HudText('SHAKE Z/X-BOMB!', 3, 17);
-      4: begin
-           for i := 0 to 13 do HudChar(Chr(ZONE_INFO[57 + i]), 3 + i shl 2, 17);
-           hudBoss := 255;
-         end;
-      5: HudText('OVERHEATED', 3, 17);
+    hudPos := HUD_ADDR + 681;
+    HudClear(23);
+    HudText(messageId);
+    if messageId = T_OVER then HudScore6(best);
+    if messageId = T_BOSS then
+    begin
+      for i := 57 to 70 do HudChar(Chr(ZONE_INFO[i]));
+      hudBoss := 255;
     end;
     hudMessage := messageId;
   end;
   if (messageId = 4) and (hudBoss <> bossHp) then
   begin
-    ClearHudField(15, 17, 3);
-    HudChar(Chr(48 + bossHp div 10), 62, 17);
-    HudChar(Chr(48 + bossHp mod 10), 66, 17);
+    hudPos := HUD_ADDR + 696;
+    HudDigit(bossHp div 10);
+    HudDigit(bossHp mod 10);
     hudBoss := bossHp;
   end;
   if hudScore <> score then
   begin
-    ClearHudField(29, 17, 7);
-    HudScore6(score, 118, 17);
+    hudPos := HUD_ADDR + 710;
+    HudScore6(score);
     hudScore := score;
   end;
   hudDirty := 0;
 end;
 
 procedure InitHud;
+var
+  i: Byte;
 begin
   FillChar(Pointer(HUD_ADDR), 40, $AA);
   FillChar(Pointer(HUD_ADDR + 40), 880, $55);
   FillChar(Pointer(HUD_ADDR + 920), 40, $00);
-  HudText('/2', 35, 3);
-  HudChar('W', 54, 3);   { one letter is not a string for the compiler }
-  HudText('/4', 62, 3);
-  HudText('LIVES ', 98, 3);
-  HudText('HEAT', 3, 10);
-  HudText('SHD', 70, 10);
-  HudText('PTS ', 102, 17);
+  for i := T_LEG to T_SCORE do HudText(i);
   hudLeg := 255;
   hudWave := 255;
   hudLives := 255;
@@ -2814,29 +2907,34 @@ end;
   Zones from the disk
   ========================================================================= }
 
-{ Read consecutive sectors through SECTOR. Only the SIO call sees the OS
-  ROM; the data may go to the RAM below it. A failed read is repeated, so
-  the disk can be put back at any time. }
-procedure LoadBlock(dst, len: Word);
+{ One sector, number zoneSec. command $52 reads it to SECTOR, $57 writes and
+  verifies the 256 bytes from best on, of which only four matter. Only this
+  call sees the OS ROM. The result is the SIO status, below 128 is good. }
+function DiskSector(command: Byte): Byte;
 begin
-  zpDst := dst;
   asm {
     txa
-    pha
-load_sector:
-    lda $E2
-    pha
-    lda $E3
     pha
     lda #$FF
     sta $D301
     cli
     ldx #11
-load_dcb:
-    lda load_table,x
+disk_dcb:
+    lda disk_table,x
     sta $0300,x
     dex
-    bpl load_dcb
+    bpl disk_dcb
+    lda command
+    sta $0302
+    cmp #$57
+    bne disk_call
+    lda #$80
+    sta $0303
+    lda #<best
+    sta $0304
+    lda #>best
+    sta $0305
+disk_call:
     lda zoneSec
     sta $030A
     lda zoneSec+1
@@ -2847,57 +2945,95 @@ load_dcb:
     sta $D20E
     lda #$FE
     sta $D301
-    pla
-    sta $E3
-    pla
-    sta $E2
     lda $0303
-    bmi load_sector
-    inc zoneSec
-    bne load_same_page
-    inc zoneSec+1
-load_same_page:
-    ldy #0
-load_copy:
-    lda SECTOR,y
-    sta ($E2),y
-    iny
-    lda len+1
-    bne load_whole
-    cpy len
-    beq load_done
-load_whole:
-    cpy #0
-    bne load_copy
-    inc $E3
-    dec len+1
-    bne load_sector
-    lda len
-    bne load_sector
-load_done:
+    sta Result
     pla
     tax
-    jmp load_exit
-load_table:
+    jmp disk_exit
+disk_table:
     .byte $31,1,$52,$40,<SECTOR,>SECTOR,7,0,0,1,0,0
-load_exit:
+disk_exit:
   };
 end;
 
-procedure LoadZone(n: Byte);
+{ Read consecutive sectors; the data may go to the RAM below the ROM. A failed
+  read is repeated, so the disk can be put back at any time. }
+procedure LoadBlock(dst, len: Word);
 begin
-  ClearHudField(0, 17, 18);
-  HudText('LOADING', 3, 17);
+  repeat
+    repeat until DiskSector($52) < 128;
+    Inc(zoneSec);
+    zpDst := dst;
+    asm {
+      ldy #0
+load_copy:
+      lda SECTOR,y
+      sta ($E2),y
+      iny
+      lda len+1
+      bne load_whole
+      cpy len
+      beq load_done
+load_whole:
+      cpy #0
+      bne load_copy
+      dec len+1
+      jmp load_next
+load_done:
+      lda #0
+      sta len
+load_next:
+    };
+    Inc(dst, 256);
+  until len = 0;
+end;
+
+{ Before the screen freezes for the disk: all is quiet and buffer 2, which
+  disappears under the ROM, is replaced by buffer 0 with the same still scene. }
+procedure BeforeDisk;
+begin
   asm {
 load_flip:
     lda readyBuf
     bpl load_flip
   };
   PokeyInit;
-  { Buffer 2 disappears under the ROM. If it is on screen now, buffer 0
-    holds the same still scene. }
   if curBuf = 0 then sdlstl := DL_ADDR;
   Pause;
+end;
+
+procedure AfterDisk;
+begin
+  if curBuf = 0 then sdlstl := DL2_ADDR;
+  Pause;
+  PokeyInit;
+end;
+
+procedure RecordBest;
+begin
+  if score <= best then Exit;
+  best := score;
+  bestCheck := best xor $FFFF;
+  bestNew := 1;
+end;
+
+{ One attempt: a write protected disk must not stop the game. }
+procedure SaveBest;
+begin
+  if (bestNew = 0) or (pictBase = 0) then Exit;
+  bestNew := 0;
+  BeforeDisk;
+  zoneSec := pictBase + 46;
+  DiskSector($57);
+  AfterDisk;
+end;
+
+procedure LoadZone(n: Byte);
+begin
+  hudPos := HUD_ADDR + 681;
+  HudClear(23);
+  HudText(T_LOAD);
+  BeforeDisk;
   zoneNum := n;
   zoneSec := zoneBase;
   while n > 0 do
@@ -2910,9 +3046,7 @@ load_flip:
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
   SaveStreet;
-  if curBuf = 0 then sdlstl := DL2_ADDR;
-  Pause;
-  PokeyInit;
+  AfterDisk;
   lastKey := $FF;
   CH := KEY_NONE;
   hudMessage := $FF;     { replace LOADING }
@@ -3458,7 +3592,7 @@ begin
       shield := 0;
       if gameState = ST_PLAY then overTimer := OVER_TICKS;
       gameState := ST_OVER;
-      if score > best then best := score;
+      RecordBest;
     end;
   end;
 end;
@@ -3579,10 +3713,13 @@ begin
       begin
         { A cleared zone leads to the next one, a lost game repeats it. }
         kept := 0;
+        SaveBest;
         if (gameState = ST_CLEAR) and (zoneBase <> 0) then
         begin
           if (zoneNum = 3) and (pictBase <> 0) then
           begin
+            RecordBest;
+            SaveBest;
             ShowPicture(1);
             InitHud;
             sdmctl := $3E;
@@ -3668,6 +3805,7 @@ begin
     flashTimer := 7;   { blasts are behind the players, so flash the hull }
     PokeyPlay(SFX_BLAST, 10);
   end;
+  if overTimer = 0 then SaveBest;
 end;
 
 procedure BossShot(x, y: Byte);
@@ -5124,6 +5262,8 @@ end;
 { Title (0) or victory (1): a full picture in buffer 0, three lines below.
   Colour 3 is red in the lowest rows, like the blood in the game. }
 procedure ShowPicture(n: Byte);
+var
+  i: Byte;
 begin
   asm {
 pict_flip:
@@ -5133,7 +5273,7 @@ pict_flip:
   PokeyInit;
   FillChar(Pointer(SCREEN_ADDR), $1690, 0);
   FillChar(Pointer($D000), 8, 0);
-  FillChar(Pointer(HUD_ADDR + 40), 880, $55);
+  FillChar(Pointer(HUD_ADDR), 960, $55);
   VDSLST := DLI_ADDR;      { without players }
   sdlstl := DL_ADDR;
   sdmctl := $22;
@@ -5142,23 +5282,30 @@ pict_flip:
   begin
     color0 := $24;
     color1 := $86;
-    HudText('PRESS FIRE', 60, 4);
-    HudText('STICK - AIM/FIRE', 10, 12);
-    HudText('Z/X - WALK', 110, 12);
+    for i := T_FIRE to T_WALK do HudText(i);
   end
   else
   begin
     color0 := $92;
     color1 := $98;
-    HudText('FINAL SCORE ', 40, 4);
-    HudScore6(score, 92, 4);
-    HudText('PRESS FIRE', 60, 14);
+    HudText(T_FINAL);
+    HudScore6(score);
+    HudText(T_FIRE2);
   end;
   color2 := $0E;
   Poke(DLI_ADDR + 21, color1);
   Poke(DLI_ADDR + 16, $0E);
   LoadBlock(SCREEN_ADDR, 4080);
   LoadBlock(SCREEN_P2, 1680);
+  if n = 0 then
+  begin
+    { The sector behind the pictures }
+    zoneSec := pictBase + 46;
+    LoadBlock(Word(@best), 4);
+    if (best xor bestCheck) <> $FFFF then best := 0;
+    HudText(T_BEST);
+    HudScore6(best);
+  end;
   PokeyInit;
   CH := KEY_NONE;
   asm {
