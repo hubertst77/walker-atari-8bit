@@ -1,3 +1,32 @@
+# Walker 0.2.5-gr8.5
+
+Koniec gry. DamageWalker przy ostatnim życiu ustawia overTimer = 52. UpdateGame w stanie innym niż ST_PLAY woła UpdateEnd: wybuchy odliczają dalej, a dla ST_OVER co 8 kroków powstaje kolejny na robocie. Od overTimer < 14 rysowane są tylko nogi (ostatnie 24 wiersze SPR_WALKER_0) i DrawCaption. Napis korzysta z fontu OS ($E100), podwójna szerokość i wysokość, wiersze 3 i 22, bez wpisu na listę dirty, bo ResetGame i tak odświeża oba bufory. Pętla fal i warunek zwycięstwa nad pociągiem wymagają teraz ST_PLAY, więc śmierć w tej samej klatce nie zamieni się w wygraną.
+
+Trafienia. Pętle piechoty, snajperów, spadochroniarzy, czołgów i min kończą się po pierwszym trafieniu. To lekko podnosi trudność przy grupach żołnierzy.
+
+Lufa. AimGun liczy początek od (wx and $FC) + 9 i GY - 29 + cabDrop, czyli od narysowanej kabiny.
+
+Osiem faz chodu. Zmierzono wiersz stóp w obu buforach przez 15 kroków w lewo i w prawo: stopa w podporze stoi w miejscu co do piksela. Rysunku nóg nie zmieniano. Uwaga dla testów: wx i walkerFrame muszą mieć zgodną parzystość jak w grze (wx 124, faza 0), inaczej pomiar pokaże pozorny poślizg.
+
+## Wyniki GR.8.5
+
+GitHub Actions, Atari800 z git, 60 iteracji, RTCLOK PAL. ATR i XEX identyczne.
+
+| Próba | Ogień | Z | Z i ogień |
+|---|---:|---:|---:|
+| Zagęszczona | 24,19 | 25,00 | 24,39 |
+| Fala 4 | 18,52 | 24,79 | 19,74 |
+| Pociąg | 22,22 | 23,08 | 21,13 |
+| Start | 24,39 | 24,39 | |
+
+Pociąg z chodem spadł względem gr8.4 z 24,00 do 23,08, pozostałe różnice nie przekraczają 0,2.
+
+Pamięć: DATA/BSS kończy się na $97BB, do PMG ($9800) zostało 68 bajtów. Przed kolejnymi efektami trzeba odzyskać miejsce.
+
+Nowe testy: test_emu_multihit.py, test_emu_gun_walk.py, test_emu_game_over.py. Wszystkie trzy oblewają na gr8.4. Testy renderera, działa, strzałów, snajpera i PMG używały ST_OVER jako zamrożonego świata, teraz używają stanu 3 z OVERTIMER = 255. Arkusze klatek: tools/scene_shots.py (rekonstrukcja z pamięci, nie zrzut emulatora).
+
+---
+
 # Walker 0.2.5-gr8.4
 
 Zmiana: pozycja na granicy chodu (zadanie 1 z CLAUDE_CODE.md). Dodano zmienną walkMoved, ustawianą w UpdateGame tylko wtedy, gdy wx faktycznie się zmienił. Rysowanie wybiera pozę spoczynku, gdy walkMoved = 0. Poza tym walkDir i walkerFrame działają bez zmian, więc zrzucanie wspinacza i dźwięk kroków są nietknięte. Przed poprawką test tests/test_emu_walk_limit.py oblewał (zamrożony krok na obu granicach, fazy 1, 2, 3, 5), po poprawce przechodzi. Dowód także w drugą stronę: wersja bez poprawki oblała test w CI po przywróceniu kodu.

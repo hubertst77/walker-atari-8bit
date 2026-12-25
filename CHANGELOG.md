@@ -1,3 +1,13 @@
+# Walker 0.2.5-gr8.5
+
+- Śmierć jest widoczna. Po stracie ostatniego życia robot rozpada się w serii wybuchów, zostają same nogi, celownik znika, a na planszy pojawia się duży napis GAME OVER / PRESS RETURN. Wcześniej wybuch zamarzał w połowie i wyglądało to na zawieszenie gry. Po pociągu jest analogiczny napis STAGE CLEAR.
+- Jeden pocisk trafia jeden cel. Wcześniej zabijał wszystkie nachodzące na siebie cele tego samego typu.
+- Lufa trzyma się kabiny podczas chodu. Wcześniej na przemian wystawała i chowała się o 4 piksele, nie śledziła też opadania kabiny.
+
+Sprawdzone w Atari800 na Linuksie: build, smoke, 14 testów regresji, FPS dla ATR i XEX, zrzuty z emulatora. Nie uruchomiono VM, A8 Web ani ręcznej rozgrywki. Szczegóły w docs/GR8.md i docs/HANDOFF.md.
+
+---
+
 # Walker 0.2.5-gr8.4
 
 Robot przyparty do granicy chodu (wx 88 lub 136) przy trzymanym Z/X nie zastyga już w połowie kroku z wiszącą stopą. Rysowana jest poza spoczynku, a faza chodu rusza dalej dopiero po realnym ruchu. Zrzucanie wspinacza przez Z/X działa jak wcześniej. Nowy test tests/test_emu_walk_limit.py.

@@ -48,7 +48,7 @@ def main():
             for cx in (6, 52, 152):
                 for cy in (12, 80, 124):
                     cmds = initial_commands() + [
-                        change('GAMESTATE', [1]), change('WX', [wx]),
+                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('WX', [wx]),
                         change('CX', [cx]), change('CY', [cy]),
                         change('FIRECOOL', [0]),
                         'c 1f90 00', 'c 1f68 ee 90 1f ad 90 1f c9 05 d0 01 ea 60',

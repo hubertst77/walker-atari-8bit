@@ -45,7 +45,7 @@ def main():
                 for scroll in (0, 8, 16, 24):
                     sx = 44
                     commands = initial_commands() + [
-                        change('GAMESTATE',[1]), change('SCROLLX',[scroll]),
+                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX',[scroll]),
                         change('adr.BUFSCROLLX',[255,255]),
                         change('adr.SNACT',[1,0]), change('adr.SNX',[sx,0]),
                         change('adr.SNY',[sy,0]), change('adr.SNFLASH',[flash,0]),

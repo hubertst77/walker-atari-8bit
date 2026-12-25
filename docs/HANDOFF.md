@@ -1,3 +1,44 @@
+# Przekazanie GR.8.5
+
+Wydanie w releases/0.2.5-gr8.5 (XEX, ATR, ZIP źródeł, zrzuty, logi, SHA256SUMS). Zmiany i pomiary na początku GR8.md. Źródła: gałąź gr8-claude repozytorium hubertst77/walker-atari-8bit, main nietknięty.
+
+Zgłoszenie użytkownika „gra zatrzymuje się przy wybuchu bomby wspinacza” odtworzono w emulatorze. To była śmierć na ostatnim życiu, bez zawieszenia programu; RETURN działał z obu stref.
+
+Sprawdzono: smoke, 14 z 14 testów regresji, PMG, start ATR i XEX, zrzuty końca gry dla obu nośników. Nie uruchomiono: VM (tests/vm wymaga macOS), A8 Web, ręcznej rozgrywki, pełnej kampanii bez usuwania wrogów.
+
+Ręcznie na Macu (pliki chronione przed zdalnym zapisem): Makefile i .github/workflows/regression.yml skopiować z gałęzi gr8-claude. Bez tego lokalne make emu-regression pominie cztery nowe testy (walk_limit, gun_walk, multihit, game_over).
+
+Najbliższy krok: odzyskać pamięć, potem zadanie 3.
+
+---
+
+# Przekazanie GR.8.4
+
+Wersja 0.2.5-gr8.4, wydanie w releases/0.2.5-gr8.4 (XEX, ATR, ZIP źródeł, SHA256SUMS, logi testów). Zmiana: robot przyparty do granicy chodu przy trzymanym Z/X rysuje pozę spoczynku zamiast zamrożonego kroku (zmienna walkMoved w walker.pas, test tests/test_emu_walk_limit.py).
+
+Jak to sprawdzono: wszystko w GitHub Actions, nie na tym Macu. Repo hubertst77/walker-atari-8bit, gałąź gr8-claude. Build (fpc, MADS, Mad-Pascal z git), smoke, 11 z 11 testów regresji i pomiar FPS dla ATR i XEX w Atari800 zbudowanym ze źródeł. Nowy test oblewa na kodzie gr8.3 i przechodzi po poprawce (sprawdzone w CI). Nie uruchomiono: VM (tests/vm), A8 Web w Chrome, ręcznej rozgrywki ani pełnej kampanii. Zadanie 1 (osiem faz na zrzutach) wykonano tylko w części dotyczącej granicy. Zadanie 2: symulacja pokazała 100% trafień w cel i około 2% przeskoków przy celowniku obok celu, bez zmiany kodu.
+
+Do zrobienia ręcznie na Macu (zdalne narzędzia nie mogą zapisać chronionych plików): dopisać w Makefile pod emu-regression linię `$(PYTHON) tests/test_emu_walk_limit.py` po test_emu_wave_limit.py oraz skopiować .github/workflows/regression.yml z repo (gałąź gr8-claude). Jeśli ma być użyty lokalnie make emu-regression, najpierw ta linia.
+
+Benchmark: wyniki z chodem wzrosły (fala 4 z chodem i ogniem 19,87, pociąg 21,28), bo test trzyma Z aż do granicy, gdzie robot stoi w taniej pozie. Swobodny chód nie przyspieszył. Pliki z CI różnią się od lokalnych kompilacji gr8.3 o kilka bajtów (inna wersja Mad-Pascala).
+
+Najbliższy krok: ocena ośmiu faz chodu i serii ognia na zrzutach, potem zadania 3 i 4.
+
+---
+
 # Przekazanie GR.8.3
 
 Stan stabilny w releases/0.2.5-gr8.3. Instrukcja kontynuacji w CLAUDE_CODE.md, wyniki w GR8.md. Po make assets, make build i make smoke wykonano make emu-pmg i make emu-controls. Wszystkie skrypty celu emu-regression uruchomiono równolegle, dzieląc 12 przypadków walki na cztery grupy. Do tego testy VM i A8 Web dla obu nośników. Ostatnie poprawki dotyczyły połączenia tylnej nogi i kompensacji kroku. Pozostaje ocena ośmiu kolejnych faz, zatrzymania na granicy i dynamicznych trafień. Nie przetestowano ręcznie całej kampanii.
+
+## Sesja Claude, 2026-12-25 (bez zmian w kodzie gry)
+
+Wersja bez zmian: 0.2.5-gr8.3. Kodu gry nie zmieniałem.
+
+Środowisko: sandbox Claude nie ma fpc ani atari800, a Terminal w computer use pozwala tylko klikać. Dlatego kompilację i testy uruchamiam w GitHub Actions.
+
+- Repo: https://github.com/hubertst77/walker-atari-8bit, gałąź `gr8-claude` (main nietknięty, był na 0.2.0-stage1). Gałąź zawiera źródła gr8.3 z tego katalogu bez tests/vm.
+- Workflow `Build Atari 8-bit ATR` (build.yml, ręcznie): zbudował XEX i ATR, smoke i test zrzutów atari800 przeszły. Pliki różnią się od releases/0.2.5-gr8.3 o 12 bajtów (zamiana par adresów $84/$85 z $8C/$8D), co wygląda na inną wersję Mad-Pascala. Nie zweryfikowałem tego.
+- Workflow `Regression and FPS` (regression.yml, push na gr8-claude): atari800 budowany ze źródeł z -rdynamic (pakiet Ubuntu nie eksportuje MEMORY_mem). Przeszło 10/10: emu-controls, renderer, restore, blit, gun, sniper, shots, wave_limit, combat, campaign. FPS zgodny z dokumentacją gr8.3: 24,39 start, 23,62 dense zfire, 17,96/18,07 wave4 zfire, 19,48 pociąg zfire, 18,63 wave4 fire. Wyniki i logi: gałąź `ci-regression`.
+- Nie uruchomiono: testy VM (tests/vm), A8 Web w Chrome, ręcznej rozgrywki, oceny ośmiu faz chodu na zrzutach.
+
+Najbliższy krok: zadania 1 i 2 z CLAUDE_CODE.md (fazy chodu, celność) na zrzutach z emulatora w CI, potem wydanie 0.2.5-gr8.4.

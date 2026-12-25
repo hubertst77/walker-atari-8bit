@@ -6,7 +6,7 @@ from test_emu_renderer import ROOT, change, initial_commands, run
 
 with TemporaryDirectory() as name:
     tmp=Path(name)
-    commands=initial_commands()+[change('GAMESTATE',[1]), change('adr.SNX',[44,76])]
+    commands=initial_commands()+[change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('adr.SNX',[44,76])]
     states=[(54,68),(68,54),(0,0)]
     for i,ys in enumerate(states):
         commands += [change('adr.SNACT',[int(y!=0) for y in ys]),change('adr.SNY',ys),
@@ -35,7 +35,7 @@ for media in ('atr','xex'):
 # others and make sure no bits from the previous frame survive.
 with TemporaryDirectory() as name:
     tmp=Path(name)
-    commands=initial_commands()+[change('GAMESTATE',[1]), change('adr.ESHX',[12,50,80,138])]
+    commands=initial_commands()+[change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('adr.ESHX',[12,50,80,138])]
     shots=[(62,62,62,62),(61,62,63,64),(0,63,0,62),(0,0,0,0)]
     for i,ys in enumerate(shots):
         commands += [change('adr.ESHACT',[int(y!=0) for y in ys]),change('adr.ESHY',ys),

@@ -1,3 +1,9 @@
+# Walker 0.2.5-gr8.5
+
+Zamknięte: fazy chodu i lufa (zadanie 1), jedno trafienie na pocisk (zadanie 2), czytelny koniec gry. Otwarte: czytelność małych celów, zróżnicowanie trafień i ostrzeżenie o snajperze (zadanie 3), zwykłe przejście fal, BERLINB i pociąg bez usuwania wrogów (zadanie 4), VM i A8 Web. Ograniczenie: 68 bajtów wolnej pamięci przed PMG.
+
+---
+
 # Walker 0.2.5-gr8.4
 
 Stan: gr8.3 plus poprawka pozy na granicy chodu. Środowisko pracy: kod na Macu (/Users/hubert/Desktop/walker/walker-gr8), kompilacja i testy w GitHub Actions (repo hubertst77/walker-atari-8bit, gałąź gr8-claude). Do zrobienia: osiem faz chodu na zrzutach (zadanie 1), zrzuty trafień P3, test przejścia fali i walki z pociągiem, VM i A8 Web na Macu.

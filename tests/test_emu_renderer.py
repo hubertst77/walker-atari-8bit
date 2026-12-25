@@ -55,7 +55,7 @@ def check_render(tmp):
     panorama = (ROOT / 'assets_bin/berlin_a_strip.bin').read_bytes()
     for scroll in (0, 8, 16, 24):
         cmds = initial_commands()
-        cmds += [change('GAMESTATE', [1]), change('SCROLLX', [scroll]),
+        cmds += [change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX', [scroll]),
                  change('adr.BUFSCROLLX', [255, 255]),
                  # Count four complete game loops, then stop in the hook.
                  'c 1f90 00', 'c 1f68 ee 90 1f ad 90 1f c9 05 d0 01 ea 60',

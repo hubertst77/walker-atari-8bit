@@ -24,7 +24,7 @@ def main():
             for x in (0,1,2,3,155,156,157,158,159):
                 for y in (50,97,128,143):
                     commands = initial_commands() + [
-                        change('GAMESTATE',[1]), change('SCROLLX',[scroll]),
+                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX',[scroll]),
                         change('adr.BUFSCROLLX',[255,255]),
                         change('adr.PSHACT',[1,0,0]), change('adr.PSHX',[x,0,0]),
                         change('adr.PSHY',[y,0,0]),
