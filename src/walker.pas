@@ -28,6 +28,7 @@
     $BC00 - $BCB4 : Display List 0 (Buffer 0)
     $BCB5 - $BD69 : Display List 1 (Buffer 1)
     $BD6A - $BE1E : Display List 2 (Buffer 2)
+    $B690, $BE20  : clean copy of the street
     The OS ROM is switched off, KernelNMI replaces its interrupts:
     $C000 - $CFEF : Playfield Buffer 2 rows 0..101
     $D800 - $DE8F : Playfield Buffer 2 rows 102..143
@@ -68,6 +69,9 @@ const
   FONT_PAGE   = $E100;   { letters copied from the OS font }
   PLAYERS     = $E200;   { walker: cab and 9 leg poses, 3 columns of 24 lines }
   PANO_HIGH   = $E4D0;   { panorama rows 58..118 }
+  { Clean copies of the street, bodies are painted over the original. }
+  CLEAN_1     = $B690;   { rows 119..125, shown again as rows 137..143 }
+  CLEAN_2     = $BE20;   { rows 125..136 }
   STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
   TILT        = $1E88;   { players of the three tilted cabs, 72 bytes each }
   BOSS        = $9800;   { 768 bytes below the missiles: boss halves or three train cars }
@@ -128,10 +132,10 @@ const
 
   { ANTIC E everywhere. The first interrupt turns colour 3 green for
     the soldiers on the street, the second one sets the HUD palette. }
-  DLI_CODE: array[0..77] of Byte = (
+  DLI_CODE: array[0..91] of Byte = (
     $48, $AD,$0B,$D4,        { save A and read VCOUNT }
     $C9,$20, $90,$2C,        { top of the screen: colours from the shadows }
-    $C9,$50, $B0,$0F,
+    $C9,$50, $B0,$42,
     $8D,$0A,$D4, $A9,$BA, $8D,$18,$D0, $A9,$0A, $8D,$17,$D0, $68,$40,
     $8D, $0A, $D4,           { STA WSYNC              }
     $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
@@ -143,7 +147,9 @@ const
       rely on the vertical blank for the top of the picture. }
     $AD,$C8,$02, $8D,$1A,$D0, $AD,$C4,$02, $8D,$16,$D0,
     $AD,$C5,$02, $8D,$17,$D0, $AD,$C6,$02, $8D,$18,$D0,
-    $68,$40
+    $68,$40,
+    { Below the feet colour 3 is blood. }
+    $C9,$54, $B0,$C9, $8D,$0A,$D4, $A9,$34, $8D,$18,$D0, $68,$40
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
@@ -357,6 +363,14 @@ var
   muzzleY: Byte absolute $0522;
   muzzleT: Byte absolute $0523;
   shotSize: Byte absolute $0524;
+  bodyNo: Byte absolute $0525;
+  splashT: Byte absolute $0530;       { drops of blood, made of M2 and M3 }
+  splashX: Byte absolute $0531;
+  splashY: Byte absolute $0532;
+  shotNo: Byte absolute $0533;        { the shot Hit looks at }
+  shotX: Byte absolute $0534;
+  shotY: Byte absolute $0535;
+  oneHit: Byte absolute $0536;
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
   carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
@@ -381,7 +395,7 @@ list_fill:
     bne list_fill
     txa
     pha
-    ldx #9
+    ldx #10
 list_common:
     ldy list_at,x
     lda list_op,x
@@ -436,9 +450,9 @@ list_common:
     sta DL2_ADDR+180
     jmp list_done
 list_at:
-    .byte 0,1,2,3,121,151,152,153,154,178
+    .byte 0,1,2,3,121,135,151,152,153,154,178
 list_op:
-    .byte $F0,$70,$70,$4E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
+    .byte $F0,$70,$70,$4E,$8E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
 list_done:
   };
 end;
@@ -446,7 +460,7 @@ end;
 procedure InstallDLI;
 begin
   asm {
-    ldy #77
+    ldy #91
 dli_copy:
     lda adr.DLI_CODE,y
     sta DLI_ADDR,y
@@ -631,7 +645,11 @@ core_line:
     and #$0F
     ora #$50
     tax
+    lda pCore
+    cmp #64
     lda #$2A
+    bcc core_size
+    lda #$34
 core_size:
     stx $D00C
     sta $02C7
@@ -642,7 +660,9 @@ core_bits:
     .byte 0,0,0,0,$60,$F0,$F0,$60,0,0,0,0,0,0,0,0
     .byte 0,0,$60,$F0,$F0,$F0,$F0,$F0,$F0,$60,0,0,0,0,0,0
     .byte 0,$60,$F0,$F0,$90,$90,$90,$90,$F0,$F0,$60,0,0,0,0,0
-    .byte 0,$90,0,$60,$90,0,0,$90,$60,0,$90,0
+    .byte 0,$90,0,$60,$90,0,0,$90,$60,0,$90,0,0,0,0,0
+    .byte 0,0,$40,$60,$F0,$70,$60,$20,0,0,0,0,0,0,0,0
+    .byte $10,$80,$20,$50,$80,$30,$40,$90,0,$20,$80,$10
 core_end:
   };
   { P0 retains its nine rows until the vertical position changes. }
@@ -814,6 +834,16 @@ begin
         pCoreY := expY[i] + 32;
         pCore := Byte(5 - Byte((t - 1) shr 1)) shl 4;
       end;
+  if splashT <> 0 then
+  begin
+    Dec(splashT);
+    if (pCoreY or eshAct[2] or eshAct[3]) = 0 then
+    begin
+      pCoreX := (splashX and $FC) + 44;
+      pCoreY := splashY + 24;
+      if splashT > 3 then pCore := 64 else pCore := 80;
+    end;
+  end;
   if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
   asm {
     .rept 4
@@ -1097,6 +1127,26 @@ dirty_done:
   };
 end;
 
+{ Seven and twelve rows, 240 bytes at a time. }
+procedure SaveStreet;
+begin
+  asm {
+    ldy #239
+save_byte:
+    lda STREET,y
+    sta CLEAN_1,y
+    lda STREET+40,y
+    sta CLEAN_1+40,y
+    lda STREET+240,y
+    sta CLEAN_2,y
+    lda STREET+480,y
+    sta CLEAN_2+240,y
+    dey
+    cpy #$FF
+    bne save_byte
+  };
+end;
+
 { Point every background row at the chosen part of the panorama. }
 procedure SetView(ofs: Byte);
 begin
@@ -1111,6 +1161,18 @@ begin
     lda #>adr.BG_BERLIN_DATA
     adc #0
     sta $E1
+    ldy #239
+    ; Bodies and wrecks stay behind.
+view_clean:
+    lda CLEAN_1,y
+    sta STREET,y
+    lda CLEAN_2,y
+    sta STREET+240,y
+    lda CLEAN_2+240,y
+    sta STREET+480,y
+    dey
+    cpy #$FF
+    bne view_clean
     ldx #0
 view_row:
     lda $E0
@@ -1143,11 +1205,15 @@ view_not_high:
     beq view_street
     cpx #PANO_ROWS+STREET_ROWS
     bne view_next
+    lda #<CLEAN_1
+    ldy #>CLEAN_1
+    bne view_set
 view_street:
     lda #<STREET
+    ldy #>STREET
+view_set:
     sta $E0
-    lda #>STREET
-    sta $E1
+    sty $E1
 view_next:
     cpx #SCR_H
     bne view_row
@@ -2355,6 +2421,7 @@ load_flip:
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
+  SaveStreet;
   if curBuf = 0 then sdlstl := DL2_ADDR;
   Pause;
   PokeyInit;
@@ -2383,6 +2450,72 @@ begin
     end;
 end;
 
+{ Paint into the street itself, where it costs nothing afterwards. Pixels
+  of colour 0 are transparent. All three buffers take the new part over. }
+procedure Decal(x, y, w, h: Byte; art: Word);
+var
+  keep: Byte;
+begin
+  x := x shr 2;
+  if x > SCR_WB - w then x := SCR_WB - w;
+  zpSrc := art;
+  zpDst := STREET + Word(y - PANO_ROWS) * 40 + x;
+  keep := curBuf;
+  for curBuf := 0 to 2 do
+  begin
+    dirtyOff := curBuf * MAX_DIRTY;
+    AddDirty(x, y, w, h);
+  end;
+  curBuf := keep;
+  dirtyOff := keep * MAX_DIRTY;
+  asm {
+decal_row:
+    ldy #0
+decal_byte:
+    lda ($E0),y
+    beq decal_none
+    ; Mask: both bits of every pixel that is not 0.
+    asl
+    and #$AA
+    sta $E6
+    lda ($E0),y
+    lsr
+    and #$55
+    ora $E6
+    ora ($E0),y
+    eor #$FF
+    and ($E2),y
+    ora ($E0),y
+    sta ($E2),y
+decal_none:
+    iny
+    cpy w
+    bne decal_byte
+    tya
+    clc
+    adc $E0
+    sta $E0
+    bcc decal_src
+    inc $E1
+    clc
+decal_src:
+    lda $E2
+    adc #40
+    sta $E2
+    bcc decal_dst
+    inc $E3
+decal_dst:
+    dec h
+    bne decal_row
+  };
+end;
+
+procedure Wreck(x: Byte);
+begin
+  if x > 12 then x := x - 12 else x := 0;
+  Decal(x, 119, 6, 11, Word(@WRECK_ART));
+end;
+
 { A machine is gone: points (in 25s), blast and noise. }
 procedure Destroyed(ex, ey, pts: Byte);
 begin
@@ -2392,8 +2525,19 @@ begin
   PokeyPlay(SFX_BLAST, 10);
 end;
 
-procedure SoldierDown;
+{ Position of the middle. GY means trampled. }
+procedure SoldierDown(x, y: Byte);
 begin
+  splashX := x;
+  splashY := y;
+  splashT := 6;
+  bodyNo := bodyNo xor 1;
+  if y >= 90 then
+  begin
+    if x > 7 then x := x - 6 else x := 0;
+    if y = GY then Decal(x, 124, 4, 10, Word(@BODY_ART) + 80)
+    else Decal(x, 124, 4, 10, Word(@BODY_ART) + bodyNo * 40);
+  end;
   Inc(score, 100);
   hudDirty := 1;
   PokeyPlay(SFX_SOLDIER, 6);
@@ -2949,7 +3093,15 @@ begin
   begin
     Dec(overTimer);
     flashTimer := 0;
-    if overTimer < WRECK_TICK then trainAct := 0
+    if overTimer < WRECK_TICK then
+    begin
+      if (trainAct <> 0) and (zoneNum <> 0) then
+      begin
+        Wreck(bossX + 12);
+        Wreck(bossX + 32);
+      end;
+      trainAct := 0;
+    end
     else if (overTimer and 7) = 0 then
     begin
       SpawnExplosion(bossX + 4 + (overTimer and 24), bossRow + 8 + (overTimer and 8));
@@ -3046,9 +3198,41 @@ begin
     SpawnExplosion(bx + 6 + (bossTick and 48) shr 1, bossRow + 8);
 end;
 
+{ Is the shot within rx, ry of this point? Then it is used up. }
+function Hit(x, y, rx, ry: Byte): Byte;
+begin
+  Result := 0;
+  if pshAct[shotNo] <> 0 then
+    if Byte(shotX + rx - x) <= rx shl 1 then
+      if Byte(shotY + ry - y) <= ry shl 1 then
+      begin
+        pshAct[shotNo] := 0;
+        Result := 1;
+      end;
+end;
+
+{ Shot against a machine with its middle at cx, cy. 1 = destroyed. }
+function HitMachine(x, y, cx, cy, pts: Byte; hp: PByte): Byte;
+begin
+  Result := 0;
+  x := x + cx;
+  if Hit(x, y + cy, cx + 2, cy + 3) <> 0 then
+  begin
+    hp^ := hp^ - 1;
+    if hp^ = 0 then
+    begin
+      Destroyed(x, y + cy, pts);
+      if (y >= 100) and (pts <> 1) then Wreck(x);
+      Result := 1;
+    end
+    else
+      PokeyPlay(SFX_HIT, 6);
+  end;
+end;
+
 procedure UpdateGame;
 var
-  i, j, deadCars, shotX, shotY: Byte;
+  i, j, deadCars: Byte;
 begin
   if gameState <> ST_PLAY then
   begin
@@ -3093,7 +3277,7 @@ begin
         if (Byte(solX[i] + 11 - (wx + 8)) < 23) then
       begin
         solAct[i] := 0;
-        SoldierDown;
+        SoldierDown(solX[i] + 4, GY);
       end;
 
     for i := 0 to MAX_MINE - 1 do
@@ -3151,8 +3335,7 @@ begin
         if climberShakes >= 2 then
         begin
           climberAct := 0;
-          SpawnExplosion(climberX, climberY);
-          SoldierDown;
+          SoldierDown(climberX, climberY + 5);
         end;
       end;
       if climberAct <> 0 then
@@ -3400,175 +3583,69 @@ begin
         pshLife[i] := pshLife[i] - 1;
         if pshLife[i] = 0 then pshAct[i] := 0;
 
+        shotNo := i;
         { Hit infantry }
-        if (Byte(shotY + 9 - (GY - 5)) < 19) then
+        if shotY >= GY - 14 then
           for j := 0 to MAX_SOL - 1 do
             if solAct[j] <> 0 then
-              if (Byte(shotX + 7 - (solX[j] + 4)) < 15) then
+              if Hit(solX[j] + 4, GY - 5, 7, 9) <> 0 then
               begin
                 solAct[j] := 0;
-                pshAct[i] := 0;
-                SoldierDown;
-                Break;
+                SoldierDown(solX[j] + 4, GY - 8);
               end;
 
         { Sniper windows at Y=54 or 68, hit radius 8 inclusive. }
-        if (pshAct[i] <> 0) and (shotY <= 76) then
+        if shotY <= 76 then
           for j := 0 to MAX_SNIPER - 1 do
             if snAct[j] <> 0 then
-              if (Byte(shotX + 7 - (snX[j] + 4)) < 15) and (Byte(shotY + 8 - (snY[j])) < 17) then
-            begin
-              snAct[j] := 0;
-              pshAct[i] := 0;
-              Inc(score, 150);
-              hudDirty := 1;
-              SpawnExplosion(snX[j] + 4, snY[j]);
-              PokeyPlay(SFX_SOLDIER, 6);
-              Break;
-            end;
+              if Hit(snX[j] + 4, snY[j], 7, 8) <> 0 then
+              begin
+                snAct[j] := 0;
+                Inc(score, 50);
+                SoldierDown(snX[j] + 4, snY[j]);
+              end;
 
-        { Hit climber }
-        if (pshAct[i] <> 0) and (climberAct <> 0) then
-          if ((Byte(shotX + 7 - (climberX + 4)) < 15))
-           and ((Byte(shotY + 9 - (climberY + 5)) < 19)) then
-        begin
-          climberAct := 0;
-          pshAct[i] := 0;
-          SpawnExplosion(climberX + 4, climberY + 4);
-          SoldierDown;
-        end;
+        if climberAct <> 0 then
+          if Hit(climberX + 4, climberY + 5, 7, 9) <> 0 then
+          begin
+            climberAct := 0;
+            SoldierDown(climberX + 4, climberY + 5);
+          end;
 
-        { Hit paratroopers }
-        if pshAct[i] <> 0 then
-          for j := 0 to MAX_PARA - 1 do
-            if paraAct[j] <> 0 then
-              if ((Byte(shotX + 7 - (paraX[j] + 4)) < 15))
-               and ((Byte(shotY + 9 - (paraY[j] + 6)) < 19)) then
+        for j := 0 to MAX_PARA - 1 do
+          if paraAct[j] <> 0 then
+            if Hit(paraX[j] + 4, paraY[j] + 6, 7, 9) <> 0 then
             begin
               paraAct[j] := 0;
-              pshAct[i] := 0;
-              SoldierDown;
-              Break;
+              SoldierDown(paraX[j] + 4, paraY[j] + 6);
             end;
 
-        { Hit plane }
-        if (pshAct[i] <> 0) and (planeAct <> 0) then
-          if ((Byte(shotX + 11 - (planeX + 10)) < 23))
-           and ((Byte(shotY + 7 - (planeY + 4)) < 15)) then
-        begin
-          pshAct[i] := 0;
-          Dec(planeHp);
-          if planeHp = 0 then
-          begin
-            planeAct := 0;
-            Destroyed(planeX + 10, planeY + 4, 12);
-          end
-          else
-            PokeyPlay(SFX_HIT, 6);
-        end;
+        if planeAct <> 0 then
+          if HitMachine(planeX, planeY, 10, 4, 12, @planeHp) <> 0 then planeAct := 0;
+        if bomberAct <> 0 then
+          if HitMachine(bomberX, bomberY, 14, 6, 20, @bomberHp) <> 0 then bomberAct := 0;
+        if heliAct <> 0 then
+          if HitMachine(heliX, heliY, 8, 6, 16, @heliHp) <> 0 then heliAct := 0;
+        if truckAct <> 0 then
+          if HitMachine(truckX, GY - 12, 12, 6, 8, @truckHp) <> 0 then truckAct := 0;
+        if towerAct <> 0 then
+          if HitMachine(towerX, GY - TOWER_H, 8, 14, 16, @towerHp) <> 0 then towerAct := 0;
 
-        { Hit bomber }
-        if (pshAct[i] <> 0) and (bomberAct <> 0) then
-          if ((Byte(shotX + 15 - (bomberX + 14)) < 31))
-           and ((Byte(shotY + 9 - (bomberY + 6)) < 19)) then
-        begin
-          pshAct[i] := 0;
-          Dec(bomberHp);
-          if bomberHp = 0 then
-          begin
-            bomberAct := 0;
-            Destroyed(bomberX + 14, bomberY + 6, 20);
-          end
-          else
-            PokeyPlay(SFX_HIT, 6);
-        end;
+        for j := 0 to MAX_TANK - 1 do
+          if tankAct[j] <> 0 then
+            if HitMachine(tankX[j], GY - 12, 8, 6, 20, @tankHp[j]) <> 0 then tankAct[j] := 0;
 
-        { Hit helicopter }
-        if (pshAct[i] <> 0) and (heliAct <> 0) then
-          if ((Byte(shotX + 9 - (heliX + 8)) < 19))
-           and ((Byte(shotY + 9 - (heliY + 6)) < 19)) then
-        begin
-          pshAct[i] := 0;
-          Dec(heliHp);
-          if heliHp = 0 then
-          begin
-            heliAct := 0;
-            Destroyed(heliX + 8, heliY + 6, 16);
-          end
-          else
-            PokeyPlay(SFX_HIT, 6);
-        end;
-
-        { Hit truck }
-        if (pshAct[i] <> 0) and (truckAct <> 0) then
-          if ((Byte(shotX + 13 - (truckX + 12)) < 27))
-           and ((Byte(shotY + 9 - (GY - 6)) < 19)) then
-        begin
-          pshAct[i] := 0;
-          Dec(truckHp);
-          if truckHp = 0 then
-          begin
-            truckAct := 0;
-            Destroyed(truckX + 12, GY - 6, 8);
-          end
-          else
-            PokeyPlay(SFX_HIT, 6);
-        end;
-
-        { Hit gun tower }
-        if (pshAct[i] <> 0) and (towerAct <> 0) then
-          if ((Byte(shotX + 9 - (towerX + 8)) < 19))
-           and (shotY >= GY - TOWER_H) then
-        begin
-          pshAct[i] := 0;
-          Dec(towerHp);
-          if towerHp = 0 then
-          begin
-            towerAct := 0;
-            Destroyed(towerX + 8, GY - 14, 16);
-          end
-          else
-            PokeyPlay(SFX_HIT, 6);
-        end;
-
-        { Hit tanks }
-        if (pshAct[i] <> 0) and (Byte(shotY + 9 - (GY - 6)) < 19) then
-          for j := 0 to MAX_TANK - 1 do
-            if tankAct[j] <> 0 then
-              if ((Byte(shotX + 11 - (tankX[j] + 8)) < 23)) then
-            begin
-              pshAct[i] := 0;
-              tankHp[j] := tankHp[j] - 1;
-              if tankHp[j] = 0 then
-              begin
-                tankAct[j] := 0;
-                Destroyed(tankX[j] + 8, GY - 6, 20);
-              end
-              else
-                PokeyPlay(SFX_HIT, 6);
-              Break;
-            end;
-
-        { Hit mines }
-        if (pshAct[i] <> 0) and (shotY >= GY - 10) then
+        if shotY >= GY - 10 then
           for j := 0 to MAX_MINE - 1 do
             if mineAct[j] <> 0 then
-              if ((Byte(shotX + 7 - (mineX[j] + 4)) < 15)) then
             begin
-              mineAct[j] := 0;
-              pshAct[i] := 0;
-              Destroyed(mineX[j] + 4, GY - 4, 1);
-              Break;
+              oneHit := 1;
+              if HitMachine(mineX[j], GY - 9, 4, 5, 1, @oneHit) <> 0 then mineAct[j] := 0;
             end;
 
         { Shoot supply crate }
-        if (pshAct[i] <> 0) and (crateAct <> 0) then
-          if ((Byte(shotX + 9 - (crateX + 4)) < 19))
-           and ((Byte(shotY + 11 - (crateY - 6)) < 23)) then
-        begin
-          pshAct[i] := 0;
-          Supplies;
-        end;
+        if crateAct <> 0 then
+          if Hit(crateX + 4, crateY - 6, 9, 11) <> 0 then Supplies;
 
         { Hit train boss cars }
         if (pshAct[i] <> 0) and (trainAct <> 0) then
@@ -3598,6 +3675,7 @@ begin
               if carHp[j] = 0 then
               begin
                 Destroyed(carSx[j] + 10, GY - 12, 10);
+                Wreck(carSx[j] + 10);
                 bufScrollX[0] := $FF;
                 bufScrollX[1] := $FF;
                 bufScrollX[2] := $FF;
@@ -3718,6 +3796,7 @@ begin
   color1 := $08;
   color2 := $0E;
 
+  SaveStreet;
   InitRowTable;
   BuildDisplayList;
   sdlstl := DL_ADDR;

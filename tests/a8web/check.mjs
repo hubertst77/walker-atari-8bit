@@ -48,9 +48,9 @@ function expected() {
   const dl = list, map = DLS[dl];
   if (!map) return false;
   const [a, split, b] = map, pf = [mem(0x2C8), mem(0x2C4), mem(0x2C5), mem(0x2C6)];
-  const street = [pf[0], pf[1], mem(0x695), mem(0x690)], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
+  const street = [pf[0], pf[1], mem(0x695), mem(0x690)], blood = [pf[0], pf[1], mem(0x695), mem(0x6D6)], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
   for (let y = 0; y < 144; y++) {
-    const row = y < split ? a + y * 40 : b + (y - split) * 40, pal = y >= 115 ? street : pf;
+    const row = y < split ? a + y * 40 : b + (y - split) * 40, pal = y >= 129 ? blood : y >= 115 ? street : pf;
     for (let x = 0; x < 40; x++) {
       const v = mem(row + x);
       for (let k = 0; k < 4; k++) {

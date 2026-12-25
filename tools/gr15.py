@@ -179,6 +179,62 @@ def train_cars():
     return out
 
 
+# Painted into the street: 0 transparent. Rows 124..133 for bodies, colour 3 is the
+# uniform down to row 128 and blood below. Rows 119..129 for wrecks, no colour 3.
+BODIES = ("""
+    .......3........
+    ..33..33333.33..
+    .33333333333333.
+    3311333133331133
+    .33.3333333.33..
+    .3333333333333..
+    3333333333333333
+    ..333333333333..
+    ....33.3333.....
+    .......33.......
+    """, """
+    ..........33....
+    .33..33.333.....
+    3333333333333...
+    3313333313333333
+    .33..333...3333.
+    ..3333333333....
+    .33333333333333.
+    3333.3333333333.
+    ..33...33333....
+    ..........3.....
+    """, """
+    ................
+    ................
+    ....3......3....
+    .33133.3313.33..
+    3333133333313333
+    3333333333333333
+    3333333333333333
+    3.333333333333.3
+    ..33.333333.33..
+    3....33..3.....3
+    """)
+WRECK = """
+    ......2.................
+    ......21......2.........
+    .....212.....12....2....
+    ..2..2122...2212..21....
+    ..22212222.2222122211...
+    .2112222122222112222121.
+    .22221111222212222112222
+    221222222111222222222122
+    111111111111111111111111
+    .122121122121.122112121.
+    1.1..111.11..11.1.1..1..
+    """
+
+
+def drawn_art(art):
+    q = np.array([[max('.123'.find(c), 0) for c in row] for row in art.split()])
+    return pack(q).tobytes()
+
+
 def zone_panorama(art):
     """176 px of route a and 176 px of route b; 1.4 art pixels each, ground at row 119."""
     halves = []
@@ -418,6 +474,8 @@ def build():
     src = src.rstrip() + '\n\n' + ''.join(
         f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
+    for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK))):
+        src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}

@@ -47,7 +47,7 @@ def view(offset):
 def row_addresses(offset):
     low = sym('adr.BG_BERLIN_DATA')
     return ([low + 88 * y + offset for y in range(58)] + [0xE4D0 + 88 * y + offset for y in range(61)] +
-            [0xF9C8 + 40 * gr15.street_row(y) for y in range(119, 144)])
+            [0xF9C8 + 40 * (y - 119) for y in range(119, 137)] + [0xB690 + 40 * (y - 137) for y in range(137, 144)])
 
 
 def set_view(offset):
