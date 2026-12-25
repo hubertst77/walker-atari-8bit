@@ -337,15 +337,16 @@ var
   pshAct:  array[0..MAX_SH-1] of Byte absolute $04E4;
   pshX:    array[0..MAX_SH-1] of Byte absolute $04E7;
   pshY:    array[0..MAX_SH-1] of Byte absolute $04EA;
-  pshDx:   array[0..MAX_SH-1] of SmallInt absolute $04ED;
-  pshDy:   array[0..MAX_SH-1] of SmallInt absolute $04F3;
+  { Speeds are signed bytes; a sum outside the screen wraps to 160 or more. }
+  pshDx:   array[0..MAX_SH-1] of Byte absolute $04ED;
+  pshDy:   array[0..MAX_SH-1] of Byte absolute $04F3;
   pshLife: array[0..MAX_SH-1] of Byte absolute $04F9;
 
   eshAct:  array[0..MAX_ES-1] of Byte absolute $04FC;
   eshX:    array[0..MAX_ES-1] of Byte absolute $0500;
   eshY:    array[0..MAX_ES-1] of Byte absolute $0504;
-  eshDx:   array[0..MAX_ES-1] of SmallInt absolute $0508;
-  eshDy:   array[0..MAX_ES-1] of SmallInt absolute $0510;
+  eshDx:   array[0..MAX_ES-1] of Byte absolute $0508;
+  eshDy:   array[0..MAX_ES-1] of Byte absolute $0510;
   eshLife: array[0..MAX_ES-1] of Byte absolute $0518;
 
   SPR_EXP_D: array[0..215] of Byte absolute $0540;  { blasts without colour 3 }
@@ -2782,9 +2783,9 @@ begin
       { Round towards the target instead of truncating shallow shots. }
       if ddx < 0 then Dec(ddx, 3) else Inc(ddx, 3);
       if ddy < 0 then Dec(ddy, 3) else Inc(ddy, 3);
-      pshDx[i] := ddx div 7;
-      pshDy[i] := ddy div 7;
-      if (pshDx[i] = 0) and (pshDy[i] = 0) then pshDx[i] := -4;
+      pshDx[i] := Byte(ddx div 7);
+      pshDy[i] := Byte(ddy div 7);
+      if (pshDx[i] or pshDy[i]) = 0 then pshDx[i] := $FC;
       pshLife[i] := 26;
       fireCool := 5;
       heat := heat + 10;
@@ -2814,11 +2815,11 @@ begin
       eshY[i] := ey;
       ddx := SmallInt(wx + 8) - SmallInt(ex);
       ddy := SmallInt(GY - 20) - SmallInt(ey);
-      eshDx[i] := ddx div 16;
+      eshDx[i] := Byte(ddx div 16);
       if eshDx[i] = 0 then eshDx[i] := 2;
-      eshDy[i] := ddy div 16;
+      eshDy[i] := Byte(ddy div 16);
       { Rockets climb out of the tubes and curve down, see UpdateGame. }
-      if (zoneNum = 2) and (trainAct <> 0) then eshDy[i] := -2;
+      if (zoneNum = 2) and (trainAct <> 0) then eshDy[i] := $FE;
       eshLife[i] := 55;
       PokeyPlay(SFX_RIFLE, 4);
       Exit;
@@ -3025,7 +3026,6 @@ end;
 procedure UpdateGame;
 var
   i, j, deadCars, shotX, shotY: Byte;
-  nx, ny: SmallInt;
 begin
   if gameState <> ST_PLAY then
   begin
@@ -3366,19 +3366,17 @@ begin
   for i := 0 to MAX_SH - 1 do
     if pshAct[i] <> 0 then
     begin
-      nx := SmallInt(pshX[i]) + pshDx[i];
-      ny := SmallInt(pshY[i]) + pshDy[i];
-      if (nx < 0) or (nx >= SCR_W) or (ny < 0) or (ny >= SCR_H) then
+      shotX := pshX[i] + pshDx[i];
+      shotY := pshY[i] + pshDy[i];
+      if (shotX >= SCR_W) or (shotY >= SCR_H) then
         pshAct[i] := 0
       else
       begin
-        pshX[i] := Byte(nx);
-        pshY[i] := Byte(ny);
+        pshX[i] := shotX;
+        pshY[i] := shotY;
         pshLife[i] := pshLife[i] - 1;
         if pshLife[i] = 0 then pshAct[i] := 0;
 
-        shotX := pshX[i];
-        shotY := pshY[i];
         { Hit infantry }
         if (Byte(shotY + 9 - (GY - 5)) < 19) then
           for j := 0 to MAX_SOL - 1 do
@@ -3588,19 +3586,19 @@ begin
   for i := 0 to MAX_ES - 1 do
     if eshAct[i] <> 0 then
     begin
-      nx := SmallInt(eshX[i]) + eshDx[i];
-      ny := SmallInt(eshY[i]) + eshDy[i];
-      if (nx < 0) or (nx >= SCR_W) or (ny < 0) or (ny >= SCR_H) then
+      shotX := eshX[i] + eshDx[i];
+      shotY := eshY[i] + eshDy[i];
+      if (shotX >= SCR_W) or (shotY >= SCR_H) then
         eshAct[i] := 0
       else
       begin
-        eshX[i] := Byte(nx);
-        eshY[i] := Byte(ny);
+        eshX[i] := shotX;
+        eshY[i] := shotY;
         eshLife[i] := eshLife[i] - 1;
         if (zoneNum = 2) and (trainAct <> 0) and (eshLife[i] and 3 = 0) then
           eshDy[i] := eshDy[i] + 1;
         if eshLife[i] = 0 then eshAct[i] := 0;
-        if (eshX[i] >= wx) and (eshX[i] < wx + 20) and (eshY[i] >= GY - WALKER_H) then
+        if (shotX >= wx) and (shotX < wx + 20) and (shotY >= GY - WALKER_H) then
         begin
           eshAct[i] := 0;
           DamageWalker(8 + zoneNum);
