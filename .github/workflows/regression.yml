@@ -19,6 +19,17 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq fpc python3-pil atari800 libsdl2-dev gcc
 
+      - name: Build atari800 from source with exported symbols
+        run: |
+          sudo apt-get install -y -qq autoconf automake libreadline-dev zlib1g-dev libpng-dev
+          git clone -q --depth 1 https://github.com/atari800/atari800.git /tmp/a800
+          cd /tmp/a800 && ./autogen.sh >/dev/null 2>&1
+          ./configure --target=sdl --disable-sound LDFLAGS=-rdynamic >/tmp/a800-conf.log 2>&1 || { tail -20 /tmp/a800-conf.log; exit 1; }
+          make -j2 >/tmp/a800-make.log 2>&1 || { tail -20 /tmp/a800-make.log; exit 1; }
+          sudo install -m755 src/atari800 /usr/local/bin/atari800
+          hash -r; /usr/local/bin/atari800 -v | head -2
+          nm -D --defined-only /usr/local/bin/atari800 | grep -c MEMORY_mem
+
       - name: Toolchain and build (make assets + build)
         run: |
           export TOOLCHAIN=$HOME/toolchain
