@@ -49,7 +49,7 @@ def main():
         print(f"  SEG ${s:04X}..${e:04X} ({ln:5d} B)")
         if s in (0x02E0, 0x02E2):
             continue
-        if (s, e) == (0xA000, 0xBB6F):
+        if (s, e) == (0xA000, 0xBBFB):
             continue  # moved under the OS ROM before the screen is cleared
         for name, rs, re_ in RESERVED:
             if not (e < rs or s > re_):
