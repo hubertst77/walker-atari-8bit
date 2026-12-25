@@ -50,7 +50,7 @@ def main():
         for dense in (False, True):
             if dense: env['WALKER_DENSE'] = '1'
             args = ['atari800', '-turbo', '-nosound', '-no-autosave-config', '-xl', '-pal',
-                    '-xl-rev', 'altirra', '-nobasic', '-no-kbdjoy0', '-no-kbdjoy1', str(ROOT/'build/walker.atr')]
+                    '-xl-rev', 'altirra', '-nobasic', '-no-kbdjoy0', '-no-kbdjoy1', str(ROOT/'build/walker-test.atr')]
             result = subprocess.run(args, cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True, timeout=30)
             assert result.returncode == 0 and (tmp/'trace.csv').exists(), result.stdout[-3000:]
@@ -95,7 +95,7 @@ def main():
             else: env.pop('WALKER_DENSE', None)
             args = ['atari800', '-config', str(config), '-turbo', '-nosound', '-no-autosave-config',
                     '-xl', '-pal', '-xl-rev', 'altirra', '-nobasic', '-kbdjoy0', '-no-kbdjoy1',
-                    str(ROOT/'build/walker.atr')]
+                    str(ROOT/'build/walker-test.atr')]
             result = subprocess.run(args, cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True, timeout=30)
             assert result.returncode == 0 and (tmp/'trace.csv').exists(), result.stdout[-3000:]

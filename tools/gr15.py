@@ -179,41 +179,44 @@ def train_cars():
     return out
 
 
-# Painted into the street: 0 transparent. Rows 124..133 for bodies, colour 3 is the
+# Painted into the street: 0 transparent. Rows 124..134 for bodies, colour 3 is the
 # uniform down to row 128 and blood below. Rows 119..129 for wrecks, no colour 3.
 BODIES = ("""
-    .......3........
-    ..33..33333.33..
-    .33333333333333.
-    3311333133331133
-    .33.3333333.33..
-    .3333333333333..
-    3333333333333333
-    ..333333333333..
-    ....33.3333.....
-    .......33.......
+    .....11.........
+    ....1331..11....
+    .11.1331.1331...
+    1331133331331...
+    133133313331131.
+    .333333333331...
+    ..3333333333333.
+    33333333333333..
+    ...333333.3333..
+    ....333....33...
+    .....33.........
     """, """
-    ..........33....
-    .33..33.333.....
-    3333333333333...
-    3313333313333333
-    .33..333...3333.
-    ..3333333333....
+    ........11......
+    ..11...1331.....
+    .1331..13311....
+    .13313333313311.
+    1311333133113331
+    ...33333333333..
     .33333333333333.
-    3333.3333333333.
-    ..33...33333....
-    ..........3.....
+    ..3333333333333.
+    ...333.33333....
+    ...33...333.....
+    .........3......
     """, """
     ................
     ................
-    ....3......3....
-    .33133.3313.33..
-    3333133333313333
+    ....3...........
+    .11..1331..3.11.
+    1331133131133131
+    .33333333333333.
     3333333333333333
     3333333333333333
-    3.333333333333.3
-    ..33.333333.33..
-    3....33..3.....3
+    .33333333333333.
+    3.333.3333.333..
+    ...3...33....3.3
     """)
 WRECK = """
     ......2.................
@@ -498,10 +501,13 @@ def build():
             legs.append((d[24:], m[24:], p[24:]))
     parts = cabs + legs
     src = re.sub(r'  SPR_WALKER_\d_[DM]:[^;]*;\n?', '', src).rstrip() + '\n\n'
-    for k, column in (('D', 0), ('M', 1)):
-        v = b''.join(part[column].tobytes() for part in parts)
-        assets[f'SPR_WALKER_{k}'] = v
-        src += f'  SPR_WALKER_{k}: array[0..{len(v) - 1}] of Byte = ($00);\n\n'
+    # Few pairs of picture and mask bytes occur, so store their numbers and two short tables.
+    ink, hole = (b''.join(part[k].tobytes() for part in parts) for k in (0, 1))
+    pairs = sorted(set(zip(ink, hole)))
+    codes = bytes(map(pairs.index, zip(ink, hole)))
+    for k, v in (('SPR_WALKER', codes), ('WALKER_INK', bytes(p[0] for p in pairs)), ('WALKER_HOLE', bytes(p[1] for p in pairs))):
+        rows = ',\n    '.join(', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16))
+        src += f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    {rows}\n  );\n\n'
     drawn = sprites()
     for key in list(assets):
         if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key:
@@ -563,3 +569,5 @@ def street_row(y):
 
 if __name__ == '__main__':
     build()
+    import pictures
+    (ROOT / 'assets_bin/pictures.bin').write_bytes(pictures.blob())

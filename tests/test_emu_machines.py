@@ -35,7 +35,7 @@ def main():
                          *loops(30), *grab('again'), 'quit']
                 args = ['atari800', '-monitor', '-nobasic', *options, '-pal', '-nosound',
                         '-no-autosave-config', '-turbo', *(['-run'] if media == 'xex' else []),
-                        str(ROOT / f'build/walker.{media}')]
+                        str(ROOT / f'build/walker{"-test" if media == "atr" else ""}.{media}')]
                 out = subprocess.run(args, input='\n'.join(cmds) + '\n', text=True, cwd=ROOT, timeout=60,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      env={**os.environ, 'SDL_VIDEODRIVER': 'dummy'}).stdout

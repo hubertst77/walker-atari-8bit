@@ -27,7 +27,7 @@ def head_pose(ox, oy, tip_x, tip_y):
 
 def expected(wx, cx, cy):
     bg = view(VIEW_OFS[0])
-    data, mask = sprite('SPR_WALKER_D'), sprite('SPR_WALKER_M')
+    codes, ink, hole = sprite('SPR_WALKER'), sprite('WALKER_INK'), sprite('WALKER_HOLE')
     pixels = {}
     xb = wx // 4
     ox = (wx & 0xFC) + 9  # the gun is mounted on the byte-aligned cab
@@ -46,7 +46,7 @@ def expected(wx, cx, cy):
                 # Four cabs of 24 rows, then the leg poses; 4 is the idle stance.
                 part, row = (pose, y - 81) if y < 105 else (4, y - 105)
                 i = part*144 + row*6 + col - xb
-                value = (value & mask[i]) | data[i]
+                value = (value & hole[codes[i]]) | ink[codes[i]]
             pixels[y, col] = value
     for x, y in points:
         pixels[y, x // 4] |= 0xC0 >> ((x % 4)*2)

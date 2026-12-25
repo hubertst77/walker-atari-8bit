@@ -33,7 +33,7 @@ def main():
                     '-xl-rev','altirra','-nobasic','-no-kbdjoy0','-no-kbdjoy1',
                     '-screenshots',str(prefix)+'-###.png']
             if media == 'xex': args.append('-run')
-            args.append(str(ROOT/'build'/f'walker.{media}'))
+            args.append(str(ROOT/'build'/('walker-test.atr' if media == 'atr' else 'walker.xex')))
             result = subprocess.run(args,cwd=ROOT,env=env,stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT,text=True,timeout=30)
             assert result.returncode == 0 and (tmp/'trace.csv').exists(), result.stdout[-3000:]

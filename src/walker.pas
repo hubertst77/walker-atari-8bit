@@ -132,10 +132,10 @@ const
 
   { ANTIC E everywhere. The first interrupt turns colour 3 green for
     the soldiers on the street, the second one sets the HUD palette. }
-  DLI_CODE: array[0..91] of Byte = (
+  DLI_CODE: array[0..95] of Byte = (
     $48, $AD,$0B,$D4,        { save A and read VCOUNT }
     $C9,$20, $90,$2C,        { top of the screen: colours from the shadows }
-    $C9,$50, $B0,$42,
+    $C9,$4C, $B0,$42,
     $8D,$0A,$D4, $A9,$BA, $8D,$18,$D0, $A9,$0A, $8D,$17,$D0, $68,$40,
     $8D, $0A, $D4,           { STA WSYNC              }
     $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
@@ -148,8 +148,9 @@ const
     $AD,$C8,$02, $8D,$1A,$D0, $AD,$C4,$02, $8D,$16,$D0,
     $AD,$C5,$02, $8D,$17,$D0, $AD,$C6,$02, $8D,$18,$D0,
     $68,$40,
-    { Below the feet colour 3 is blood. }
-    $C9,$54, $B0,$C9, $8D,$0A,$D4, $A9,$34, $8D,$18,$D0, $68,$40
+    { Below the feet colour 3 is blood. Called two lines ahead, since one is
+      too short; the pushes make sure that WSYNC waits in the second. }
+    $C9,$54, $B0,$C9, $48,$68,$48,$68, $8D,$0A,$D4, $A9,$34, $8D,$18,$D0, $68,$40
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
@@ -371,6 +372,7 @@ var
   shotX: Byte absolute $0534;
   shotY: Byte absolute $0535;
   oneHit: Byte absolute $0536;
+  pictBase: Word absolute $0537;       { first sector of the pictures, 0 = none }
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
   carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
@@ -450,7 +452,7 @@ list_common:
     sta DL2_ADDR+180
     jmp list_done
 list_at:
-    .byte 0,1,2,3,121,135,151,152,153,154,178
+    .byte 0,1,2,3,121,134,151,152,153,154,178
 list_op:
     .byte $F0,$70,$70,$4E,$8E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
 list_done:
@@ -460,7 +462,7 @@ end;
 procedure InstallDLI;
 begin
   asm {
-    ldy #91
+    ldy #95
 dli_copy:
     lda adr.DLI_CODE,y
     sta DLI_ADDR,y
@@ -649,7 +651,7 @@ core_line:
     cmp #64
     lda #$2A
     bcc core_size
-    lda #$34
+    lda #$36
 core_size:
     stx $D00C
     sta $02C7
@@ -900,8 +902,12 @@ begin
   { The boot loader leaves the disk catalog at $0700. A plain program
     file has none and plays Berlin only. }
   zoneBase := 0;
+  pictBase := 0;
   if (Peek($0700) = $57) and (Peek($0701) = $4C) and (Peek($0702) = $4B) and (Peek($0718) = $5A) then
+  begin
     zoneBase := Peek($0720) + Word(Peek($0721)) shl 8;
+    if Peek($0704) = 3 then pictBase := Peek($0730) + Word(Peek($0731)) shl 8;
+  end;
   Poke($0244, 1);          { RESET restarts the machine, the OS RAM is gone }
   asm {
     lda #0
@@ -1492,14 +1498,14 @@ var
 begin
   { Parts of 144 bytes: four cabs, then nine leg poses }
   ofs := part * 144;
-  zpSrc := Word(@SPR_WALKER_D[0]) + ofs;
-  zpMsk := Word(@SPR_WALKER_M[0]) + ofs;
+  zpSrc := Word(@SPR_WALKER[0]) + ofs;
   zpDst := ROW_ADDR[bufOff + row] + xb;
   asm {
     txa
     pha
     ldx row
 walk_row:
+    stx $E4
     clc
     lda BG_LO,x
     adc xb
@@ -1509,9 +1515,11 @@ walk_row:
     sta $F3
     ldy #0
     .rept 6
+      lda ($E0),y
+      tax
       lda ($F2),y
-      and ($E4),y
-      ora ($E0),y
+      and adr.WALKER_HOLE,x
+      ora adr.WALKER_INK,x
       sta ($E2),y
       iny
     .endr
@@ -1525,22 +1533,18 @@ walk_row:
     inc $E1
     clc
 walk_src_ok:
-    lda $E4
-    adc #6
-    sta $E4
-    bcc walk_mask_ok
-    inc $E5
-    clc
-walk_mask_ok:
     lda $E2
     adc #40
     sta $E2
     bcc walk_dst_ok
     inc $E3
 walk_dst_ok:
+    ldx $E4
     inx
     cpx #102
-    bne walk_row
+    beq walk_split
+    jmp walk_row
+walk_split:
     ; Buffers 0 and 2 change address blocks here, buffer 1 does not.
     ldy curBuf
     clc
@@ -2305,7 +2309,7 @@ begin
   FillChar(Pointer(HUD_ADDR + 40), 880, $55);
   FillChar(Pointer(HUD_ADDR + 920), 40, $00);
   HudText('/2', 35, 3);
-  HudText('W', 54, 3);
+  HudChar('W', 54, 3);   { one letter is not a string for the compiler }
   HudText('/4', 62, 3);
   HudText('LIVES ', 98, 3);
   HudText('HEAT', 3, 10);
@@ -2536,8 +2540,8 @@ begin
   if y >= 90 then
   begin
     if x > 7 then x := x - 6 else x := 0;
-    if y = GY then Decal(x, 124, 4, 10, Word(@BODY_ART) + 80)
-    else Decal(x, 124, 4, 10, Word(@BODY_ART) + bodyNo * 40);
+    if y = GY then Decal(x, 124, 4, 11, Word(@BODY_ART) + 88)
+    else Decal(x, 124, 4, 11, Word(@BODY_ART) + bodyNo * 44);
   end;
   Inc(score, 100);
   hudDirty := 1;
@@ -2591,6 +2595,7 @@ begin
 end;
 
 procedure LimitActiveEnemies; forward;
+procedure ShowPicture(n: Byte); forward;
 
 procedure SpawnWave(leg, num: Byte);
 const
@@ -3050,6 +3055,12 @@ begin
         kept := 0;
         if (gameState = ST_CLEAR) and (zoneBase <> 0) then
         begin
+          if (zoneNum = 3) and (pictBase <> 0) then
+          begin
+            ShowPicture(1);
+            InitHud;
+            sdmctl := $3E;
+          end;
           LoadZone((zoneNum + 1) and 3);
           if zoneNum <> 0 then kept := score;
         end;
@@ -3202,27 +3213,52 @@ end;
 { Is the shot within rx, ry of this point? Then it is used up. }
 function Hit(x, y, rx, ry: Byte): Byte;
 begin
-  Result := 0;
-  if pshAct[shotNo] <> 0 then
-    if Byte(shotX + rx - x) <= rx shl 1 then
-      if Byte(shotY + ry - y) <= ry shl 1 then
-      begin
-        pshAct[shotNo] := 0;
-        Result := 1;
-      end;
+  asm {
+    lda #0
+    sta Result
+    ldy shotNo
+    lda adr.pshAct,y
+    beq hit_no
+    sec
+    lda shotX
+    sbc x
+    clc
+    adc rx
+    clc
+    sbc rx
+    bcc hit_x
+    cmp rx
+    bcs hit_no
+hit_x:
+    sec
+    lda shotY
+    sbc y
+    clc
+    adc ry
+    clc
+    sbc ry
+    bcc hit_y
+    cmp ry
+    bcs hit_no
+hit_y:
+    lda #0
+    sta adr.pshAct,y
+    inc Result
+hit_no:
+  };
 end;
 
 { Shot against a machine with its middle at cx, cy. 1 = destroyed. }
-function HitMachine(x, y, cx, cy, pts: Byte; hp: PByte): Byte;
+function HitMachine(x, y, midX, midY, pts: Byte; hp: PByte): Byte;
 begin
   Result := 0;
-  x := x + cx;
-  if Hit(x, y + cy, cx + 2, cy + 3) <> 0 then
+  x := x + midX;
+  if Hit(x, y + midY, midX + 1, midY + 3) <> 0 then
   begin
     hp^ := hp^ - 1;
     if hp^ = 0 then
     begin
-      Destroyed(x, y + cy, pts);
+      Destroyed(x, y + midY, pts);
       if (y >= 100) and (pts <> 1) then Wreck(x);
       Result := 1;
     end
@@ -3627,6 +3663,8 @@ begin
           if HitMachine(bomberX, bomberY, 14, 6, 20, @bomberHp) <> 0 then bomberAct := 0;
         if heliAct <> 0 then
           if HitMachine(heliX, heliY, 8, 6, 16, @heliHp) <> 0 then heliAct := 0;
+        if shotY >= GY - 32 then
+        begin
         if truckAct <> 0 then
           if HitMachine(truckX, GY - 12, 12, 6, 8, @truckHp) <> 0 then truckAct := 0;
         if towerAct <> 0 then
@@ -3634,14 +3672,15 @@ begin
 
         for j := 0 to MAX_TANK - 1 do
           if tankAct[j] <> 0 then
-            if HitMachine(tankX[j], GY - 12, 8, 6, 20, @tankHp[j]) <> 0 then tankAct[j] := 0;
+            if HitMachine(tankX[j] - 2, GY - 12, 10, 6, 20, @tankHp[j]) <> 0 then tankAct[j] := 0;
+        end;
 
         if shotY >= GY - 10 then
           for j := 0 to MAX_MINE - 1 do
             if mineAct[j] <> 0 then
             begin
               oneHit := 1;
-              if HitMachine(mineX[j], GY - 9, 4, 5, 1, @oneHit) <> 0 then mineAct[j] := 0;
+              if HitMachine(mineX[j] - 2, GY - 9, 6, 5, 1, @oneHit) <> 0 then mineAct[j] := 0;
             end;
 
         { Shoot supply crate }
@@ -3780,6 +3819,67 @@ begin
   end;
 end;
 
+{ Title (0) or victory (1): a full picture in buffer 0, three lines below.
+  Colour 3 is red in the lowest rows, like the blood in the game. }
+procedure ShowPicture(n: Byte);
+begin
+  asm {
+pict_flip:
+    lda readyBuf
+    bpl pict_flip
+  };
+  PokeyInit;
+  FillChar(Pointer(SCREEN_ADDR), $1690, 0);
+  FillChar(Pointer($D000), 8, 0);
+  FillChar(Pointer(HUD_ADDR + 40), 880, $55);
+  sdlstl := DL_ADDR;
+  sdmctl := $22;
+  zoneSec := pictBase + n * 23;
+  if n = 0 then
+  begin
+    color0 := $24;
+    color1 := $86;
+    HudText('PRESS FIRE', 60, 4);
+    HudText('STICK - AIM, FIRE', 10, 12);
+    HudText('Z/X - WALK', 110, 12);
+  end
+  else
+  begin
+    color0 := $92;
+    color1 := $98;
+    HudText('FINAL SCORE ', 40, 4);
+    HudScore6(score, 92, 4);
+    HudText('PRESS FIRE', 60, 14);
+  end;
+  color2 := $0E;
+  Poke(DLI_ADDR + 21, color1);
+  Poke(DLI_ADDR + 16, $0E);
+  LoadBlock(SCREEN_ADDR, 4080);
+  LoadBlock(SCREEN_P2, 1680);
+  PokeyInit;
+  CH := KEY_NONE;
+  asm {
+    ; The button has to be released first.
+pict_held:
+    lda $0284
+    beq pict_held
+pict_wait:
+    lda $0284
+    beq pict_go
+    lda $02FC
+    cmp #$FF
+    beq pict_wait
+pict_go:
+  };
+  CH := KEY_NONE;
+  lastKey := $FF;
+  palNew := 1;
+  { Buffer 0 stays on screen until the first new frame. }
+  curBuf := 1;
+  bufOff := 144;
+  dirtyOff := MAX_DIRTY;
+end;
+
 { =========================================================================
   Main Program
   ========================================================================= }
@@ -3793,8 +3893,6 @@ begin
   StreetBlasts;
 
   color4 := $00;     { four greys, as in the HTML version }
-  color0 := $04;
-  color1 := $08;
   color2 := $0E;
 
   SaveStreet;
@@ -3805,6 +3903,10 @@ begin
   InstallDLI;
   PokeyInit;
   PokeyTick;
+  if pictBase <> 0 then ShowPicture(0);
+  sdmctl := 0;
+  color0 := $04;
+  color1 := $08;
   ResetGame;
 
   curBuf := 0;

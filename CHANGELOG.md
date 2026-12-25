@@ -1,3 +1,16 @@
+# Walker 0.3.0-gr15.6
+
+- Krew: czerwony rozbryzg przy trafieniu (pociski PMG M2 i M3) i kałuże pod ciałami. Osobne przerwanie DLI zmienia kolor 3 na czerwony od linii 129.
+- Ciała żołnierzy, plamy po rozdeptaniu i wraki czołgów, ciężarówek, wież, wagonów i bossów naziemnych zostają na ulicy do zmiany widoku. Są wmalowane w tło, więc dalej nic nie kosztują.
+- Ekran tytułowy i ekran wygranej z wynikiem po War 2420, wczytywane z dyskietki. Czekają na przycisk ognia lub klawisz. Przegrana to nadal GAME OVER.
+- Nadal 64 KB. Rysunek i maska robota zapisane jako numery 50 par bajtów zamiast dwóch tablic: 1,7 KB mniej. Wspólny test trafień w asemblerze. Wolne ok. 600 B.
+
+Sprawdzone: 17 testów Atari800, A8 Web bez błędnych klatek (także pas krwi), nowy test ekranów tytułu i wygranej (wczytanie, czekanie na puszczenie i wciśnięcie ognia, wynik, powrót do Berlina z zerem). FPS z chodem i ogniem: fala 4 21,58 (gr15.5: 22,56), zagęszczona 23,62 (24,00), pociąg 20,69 (bez zmian). Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+Ograniczenia: żołnierz trafiony wysoko w powietrzu i strącony śmigłowiec lub samolot nie zostawiają ciała ani wraku. XEX nie ma dyskietki, więc nie pokazuje ekranu tytułowego ani wygranej.
+
+---
+
 # Walker 0.3.0-gr15.5
 
 - Pociąg pancerny narysowany od nowa: wagony z działami, kryte wagony i lokomotywa, 24 linie zamiast 14, z nitami, szczelinami, kołami i sprzęgami.

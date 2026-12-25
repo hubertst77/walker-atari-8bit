@@ -147,10 +147,14 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
     print(f"Wrote {out_path} ({layout.upper()}): {len(entries)} entries, {used_kb:.1f} / {cap_kb:.1f} KB used ({next_sec - 1}/{total_sectors} sectors)")
 
 
-def collect_assets(assets_root: str) -> list[tuple[str, bytes]]:
-    """Four zones of 45 sectors, read by LoadZone in walker.pas (second catalog entry)."""
-    with open(os.path.join(assets_root, "campaign.bin"), "rb") as f:
-        return [("ZONES", f.read())]
+def collect_assets(assets_root: str, pictures: bool) -> list[tuple[str, bytes]]:
+    """Four zones, read by LoadZone in walker.pas (second catalog entry), then the title and
+    the victory picture for ShowPicture. A disk without them starts right in the game."""
+    blobs = []
+    for name, file in [("ZONES", "campaign.bin")] + [("PICTURES", "pictures.bin")] * pictures:
+        with open(os.path.join(assets_root, file), "rb") as f:
+            blobs.append((name, f.read()))
+    return blobs
 
 
 def main():
@@ -161,8 +165,9 @@ def main():
     ap.add_argument("--bootloader", default=None)
     ap.add_argument("--assets", default=os.path.join(root, "assets_bin"))
     ap.add_argument("--out", default=os.path.join(root, "build", "walker_data.atr"))
+    ap.add_argument("--no-pictures", action="store_true", help="disk for the tests: no title to click away")
     args = ap.parse_args()
-    blobs = collect_assets(args.assets)
+    blobs = collect_assets(args.assets, not args.no_pictures)
     build_atr(args.out, args.layout, args.xex, blobs, bootloader_path=args.bootloader)
 
 

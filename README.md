@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.5
+# Walker 0.3.0-gr15.6
+
+- Krew: czerwony rozbryzg przy trafieniu (pociski PMG M2 i M3) i kałuże pod ciałami. Osobne przerwanie DLI zmienia kolor 3 na czerwony od linii 129.
+- Ciała żołnierzy, plamy po rozdeptaniu i wraki czołgów, ciężarówek, wież, wagonów i bossów naziemnych zostają na ulicy do zmiany widoku. Są wmalowane w tło, więc dalej nic nie kosztują.
+- Ekran tytułowy i ekran wygranej z wynikiem po War 2420, wczytywane z dyskietki. Czekają na przycisk ognia lub klawisz. Przegrana to nadal GAME OVER.
+- Nadal 64 KB. Rysunek i maska robota zapisane jako numery 50 par bajtów zamiast dwóch tablic: 1,7 KB mniej. Wspólny test trafień w asemblerze. Wolne ok. 600 B.
+
+## Poprzednio, 0.3.0-gr15.5
+
 
 - Pociąg pancerny narysowany od nowa: wagony z działami, kryte wagony i lokomotywa, 24 linie zamiast 14, z nitami, szczelinami, kołami i sprzęgami.
 - Bossowie strzelają z luf. Wcześniej druga rakieta wyrzutni startowała ze środka ciężarówki, pocisk był widoczny dopiero po pierwszym kroku, a statek w ruchu strzelał 4 piksele obok działa.

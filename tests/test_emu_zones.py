@@ -27,7 +27,7 @@ def main():
                 cmds += [change('GAMESTATE', [state]), change('SCORE', [0x34, 0x12]), change('OVERTIMER', [0]), *loops(4),
                          'c 02fc 0c', *loops(12), change('LIVES', [3]), f'write 0000 9aff {t}/{i}.low', f'write dfe0 ffff {t}/{i}.high']
             args = ['atari800', '-monitor', option, '-pal', '-nobasic', '-nosound', '-no-autosave-config', '-turbo',
-                    *(['-run'] if media == 'xex' else []), str(ROOT / f'build/walker.{media}')]
+                    *(['-run'] if media == 'xex' else []), str(ROOT / f'build/walker{"-test" if media == "atr" else ""}.{media}')]
             out = subprocess.run(args, input='\n'.join(cmds + ['quit']) + '\n', text=True, cwd=ROOT, timeout=90,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  env={**os.environ, 'SDL_VIDEODRIVER': 'dummy'}).stdout

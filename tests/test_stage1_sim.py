@@ -153,7 +153,7 @@ def test_embedded_asset_budget():
     with open(inc_path) as f:
         text = f.read()
     required_syms = [
-        "BG_BERLIN_DATA", "SPR_WALKER_D", "ZONE_INFO", "SPR_SOL_FLIP_D",
+        "BG_BERLIN_DATA", "SPR_WALKER", "ZONE_INFO", "SPR_SOL_FLIP_D",
         "SPR_BOMBER_0_D", "SPR_PLANE_0_D", "SPR_PARA_0_D",
         "SPR_TRUCK_D", "SPR_TOWER_D", "SPR_EXPA_D",
     ]

@@ -42,7 +42,7 @@ def main():
                     cmds.append('c 02fc 0c')  # RETURN, ignored while playing
             cmds += [*dump(1), 'quit']
             args = ['atari800', '-monitor', option, '-pal', '-nobasic', '-nosound', '-no-autosave-config',
-                    '-turbo', *(['-run'] if media == 'xex' else []), str(ROOT / f'build/walker.{media}')]
+                    '-turbo', *(['-run'] if media == 'xex' else []), str(ROOT / f'build/walker{"-test" if media == "atr" else ""}.{media}')]
             out = subprocess.run(args, input='\n'.join(cmds) + '\n', text=True, cwd=ROOT, timeout=240,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  env={**os.environ, 'SDL_VIDEODRIVER': 'dummy'}).stdout

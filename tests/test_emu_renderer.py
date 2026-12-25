@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LISTING = (ROOT / 'build/walker.lst').read_text(errors='replace')
-MEDIA = ROOT / 'build/walker.atr'
+MEDIA = ROOT / 'build/walker-test.atr'
 sys.path.insert(0, str(ROOT / 'tools'))
 import gr15  # noqa: E402
 
@@ -116,7 +116,7 @@ def check_render(tmp):
             pos = off + 3
             for y in range(144):
                 lms = y in (0, 51 if start == 0xBCB5 else 102)
-                assert table[pos] == (0x4E if lms else 0x8E if y == 114 else 0x0E), (start,y)
+                assert table[pos] == (0x4E if lms else 0x8E if y in (114, 127) else 0x0E), (start,y)
                 pos += 3 if lms else 1
             assert table[pos:pos+4] == bytes((0x90,0x4E,0,0xB8))
             assert table[off + 178:off + 181] == bytes((0x41, start & 255, start >> 8)), (

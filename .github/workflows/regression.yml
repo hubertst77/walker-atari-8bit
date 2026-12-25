@@ -64,22 +64,24 @@ jobs:
           cp "src/apps/a8-web/library/firmware/AltirraOS XL-XE.rom" os.rom
           cp "src/apps/a8-web/library/firmware/Altirra BASIC.rom" basic.rom
           W=$GITHUB_WORKSPACE
-          if node $W/tests/a8web/check.mjs $W/build/walker.atr $W/build/walker.lst 8000 > $W/ci_out/a8web.log 2>&1 \
+          if node $W/tests/a8web/check.mjs $W/build/walker-test.atr $W/build/walker.lst 8000 > $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/check.mjs $W/build/walker.xex $W/build/walker.lst 4000 --xe >> $W/ci_out/a8web.log 2>&1 \
-             && node $W/tests/a8web/check.mjs $W/build/walker.atr $W/build/walker.lst 6000 --hop 1000 >> $W/ci_out/a8web.log 2>&1 \
-             && node $W/tests/a8web/eject.mjs $W/build/walker.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
-             && node $W/tests/a8web/boss.mjs $W/build/walker.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1
+             && node $W/tests/a8web/check.mjs $W/build/walker-test.atr $W/build/walker.lst 6000 --hop 1000 >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/eject.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/boss.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/pictures.mjs $W/build/walker.atr $W/build/walker.lst $W/assets_bin/pictures.bin >> $W/ci_out/a8web.log 2>&1
           then echo "a8web PASS" >> $W/ci_out/summary.txt; else echo "a8web FAIL" >> $W/ci_out/summary.txt; fi
 
       - name: FPS benchmark
         run: |
           for medium in atr xex; do
+              image=build/walker.$medium; [ $medium = atr ] && image=build/walker-test.atr
             for scene in '' --wave4 --train; do
               n="fps-$medium${scene:+$scene}"
-              python3 tools/benchmark_fps.py build/walker.lst "build/walker.$medium" $scene > "ci_out/$n.log" 2>&1 || echo "$n FAIL" >> ci_out/summary.txt
+              python3 tools/benchmark_fps.py build/walker.lst "$image" $scene > "ci_out/$n.log" 2>&1 || echo "$n FAIL" >> ci_out/summary.txt
             done
           done
-          python3 tools/benchmark_fps.py build/walker.lst build/walker.atr --wave4 --timing > ci_out/fps-timing.log 2>&1 || true
+          python3 tools/benchmark_fps.py build/walker.lst build/walker-test.atr --wave4 --timing > ci_out/fps-timing.log 2>&1 || true
           tail -n 3 ci_out/fps-*.log
 
       - name: Publish results to ci-regression branch
