@@ -24,14 +24,15 @@ def stepper():
             f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f73']
 
 
-def decode(hi, lo, buf):
+def decode(hi, lo, third, buf):
     img = Image.new('L', (320, 144))
     px = img.load()
     for y in range(144):
-        if buf == 0:
-            off, data = (y * 40 if y < 102 else 0x1000 + (y - 102) * 40), hi
-        else:
+        if buf == 1:
             off, data = (y * 40 if y < 51 else 0x800 + (y - 51) * 40), lo
+        else:
+            off = y * 40 if y < 102 else (0x1000 if buf == 0 else 0x1800) + (y - 102) * 40
+            data = hi if buf == 0 else third
         for x in range(320):
             if data[off + x // 8] & (0x80 >> (x & 7)):
                 px[x, y] = 255
@@ -65,17 +66,17 @@ def capture(setup, loops, buffers=(0, 1)):
         for n in loops:
             cmds += [f'c 1f91 {n:02x}', 'cont',
                      f'write a000 b68f {t}/{n}h', f'write 0800 1e87 {t}/{n}l',
-                     f'write 9800 9fff {t}/{n}p', f'write 9000 97ff {t}/{n}v']
+                     f'write c000 de8f {t}/{n}t', f'write 9800 9fff {t}/{n}p', f'write 9000 97ff {t}/{n}v']
         out = run(cmds)
         res = []
         for n in loops:
             try:
-                hi, lo, pmg, var = (Path(f'{t}/{n}{c}').read_bytes() for c in 'hlpv')
+                hi, lo, third, pmg, var = (Path(f'{t}/{n}{c}').read_bytes() for c in 'hltpv')
             except FileNotFoundError as e:
                 raise AssertionError(out[-1500:]) from e
             v = lambda name, i=0, var=var: var[sym(name) - 0x9000 + i]
-            shown = v('CURBUF') ^ 1
-            res.append((overlay(decode(hi, lo, shown), pmg,
+            shown = (v('CURBUF') + 2) % 3  # the last finished buffer
+            res.append((overlay(decode(hi, lo, third, shown), pmg,
                                 (v('CX'), v('CY'), v('adr.GUNX', 7), v('adr.GUNY', 7), None)), v))
         return res
 
