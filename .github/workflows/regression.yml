@@ -1,6 +1,8 @@
 name: Regression and FPS (atari800 monitor)
 
 on:
+  push:
+    branches: [ gr8-claude ]
   workflow_dispatch:
 
 permissions:
