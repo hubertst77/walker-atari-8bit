@@ -78,7 +78,7 @@ def test_stage1_masked_sprites():
     masks = [name for name in arrays if name.endswith("_M")]
     assert masks, "No Stage 1 masked sprites found"
     for name in masks:
-        data = arrays[name[:-1] + "D"]
+        data = arrays["SPR_EXPA_D" if name == "SPR_EXP_M" else name[:-1] + "D"]
         mask = arrays[name]
         assert len(data) == len(mask), f"{name}: mask/data lengths differ"
         assert all(not (d & m) for d, m in zip(data, mask)), f"{name}: ink under transparent mask"
