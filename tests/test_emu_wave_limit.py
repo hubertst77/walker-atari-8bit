@@ -13,7 +13,7 @@ def entry(name):
 
 
 def get(data, name, size=1):
-    start = sym(name) - 0x2000
+    start = sym(name)
     return data[start:start+size]
 
 
@@ -47,7 +47,7 @@ def wave_four(tmp):
     # slots, allowing every queued unit to become active exactly once.
     commands += [f'c {INPUT_CALL:04x} ea ea ea']
     for i in range(12):
-        commands += [f'write 2000 97ff {tmp}/wave-{i}.bin']
+        commands += [f'write 0000 97ff {tmp}/wave-{i}.bin']
         commands += clear_enemies() + ['cont']
     output = run(commands)
     try:
@@ -63,7 +63,7 @@ def wave_four(tmp):
     convoy = commands[:commands.index(f'c {INPUT_CALL:04x} ea ea ea')+1]
     convoy += [change('adr.TANKACT',[1,1]),change('PENDINGCNT',[0])]
     for step in range(32):
-        convoy += [f'write 2000 97ff {tmp}/road-{step}', 'cont']
+        convoy += [f'write 0000 97ff {tmp}/road-{step}', 'cont']
     run(convoy)
     for step in range(32):
         snap=(tmp/f'road-{step}').read_bytes()
@@ -98,9 +98,9 @@ def reinforcement(tmp, kind):
     else:
         values = {'TRUCKACT':[1], 'TRUCKX':[28], 'TRUCKHP':[3], 'TRUCKPARKED':[1], 'TRUCKCARGO':[3], 'TRUCKCD':[0]}
     commands += [change(k, v) for k,v in values.items()]
-    commands += [f'c {INPUT_CALL:04x} ea ea ea', 'cont', f'write 2000 97ff {tmp}/full.bin',
+    commands += [f'c {INPUT_CALL:04x} ea ea ea', 'cont', f'write 0000 97ff {tmp}/full.bin',
                  change('adr.SOLACT',[0,1,1,0,0,0]), 'cont',
-                 f'write 2000 97ff {tmp}/space.bin']
+                 f'write 0000 97ff {tmp}/space.bin']
     output = run(commands)
     try:
         full = (tmp/'full.bin').read_bytes()
@@ -124,8 +124,8 @@ def reserved_landing(tmp):
         change('adr.PENDINGENEMY',[0,1,2,3,4,5]), change('adr.SOLRESERVED',[1]*6),
         change('adr.PARAACT',[1,0,0]), change('adr.PARAX',[80,0,0]),
         change('adr.PARAY',[117,0,0]), f'c {INPUT_CALL:04x} ea ea ea',
-        'cont', f'write 2000 97ff {tmp}/landing-wait.bin',
-        change('adr.SOLACT',[0]*6), 'cont', f'write 2000 97ff {tmp}/landing-convert.bin']
+        'cont', f'write 0000 97ff {tmp}/landing-wait.bin',
+        change('adr.SOLACT',[0]*6), 'cont', f'write 0000 97ff {tmp}/landing-convert.bin']
     output = run(commands)
     try:
         waiting = (tmp/'landing-wait.bin').read_bytes()
@@ -145,9 +145,9 @@ def restart(tmp):
     commands = initial_commands() + [change('PENDINGCNT',[0]), change('adr.SOLRESERVED',[0]*6),
         change('LEG',[1]), change('NUM',[4]),
         f'c {INPUT_CALL:04x} 20 {spawn & 255:02x} {spawn >> 8:02x}', 'cont',
-        f'write 2000 97ff {tmp}/restart-before.bin',
+        f'write 0000 97ff {tmp}/restart-before.bin',
         f'c {INPUT_CALL:04x} 20 {reset & 255:02x} {reset >> 8:02x}', 'cont',
-        f'write 2000 97ff {tmp}/restart-after.bin']
+        f'write 0000 97ff {tmp}/restart-after.bin']
     output = run(commands)
     try:
         before = (tmp/'restart-before.bin').read_bytes()

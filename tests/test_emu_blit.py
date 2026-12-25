@@ -17,7 +17,7 @@ def main():
                                  [(10, 47 if buf == 1 else 98, w, 10) for w in range(1,8)])]
     with tempfile.TemporaryDirectory(prefix='walker-blit-') as name:
         tmp = Path(name)
-        commands = [f'bpc {INPUT_CALL:04x}', 'cont', f'write 2000 97ff {tmp}/ref',
+        commands = [f'bpc {INPUT_CALL:04x}', 'cont', f'write 0000 97ff {tmp}/ref',
                     f'c 1f68 20 {entry & 255:02x} {entry >> 8:02x} ea', 'bpc 1f6b']
         data, mask = [sym('adr.SPR_WALKER_' + suffix) for suffix in ('D','M')]
         for i, (buf, x, y, w, h) in enumerate(cases):
@@ -37,7 +37,7 @@ def main():
             for row in range(y, min(144, y+h)):
                 gap = (8 if row >= 51 else 0) if buf == 1 else ((16, 0, 0x810)[buf] if row >= 102 else 0)
                 for col in range(x, min(40, x+w)):
-                    n = (row-y)*w + col-x - 0x2000
+                    n = (row-y)*w + col-x
                     expected[40*row+gap+col] = (0x96 & ref[mask+n]) | ref[data+n]
             assert got == expected, cases[i]
     print(f'[PASS] Atari800 masked blits: {len(cases)} cases, clipping, splits and Y rollover')

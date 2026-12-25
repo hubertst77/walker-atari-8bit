@@ -5,7 +5,7 @@
  * compared with the emulator's own output, pixel by pixel. A frame buffer touched while
  * it is displayed, players shown with the wrong frame or a late palette change all fail.
  *
- * Usage: node check.mjs FILE.atr|xex LISTING FRAMES [--xe] [--basic] [--shots DIR] [--gif DIR FROM COUNT]
+ * Usage: node check.mjs FILE.atr|xex LISTING FRAMES [--xe] [--basic] [--hop N] [--shots DIR] [--gif DIR FROM COUNT]
  * Needs: npm i @sfotty-pie/a8, os.rom (AltirraOS XL-XE) and basic.rom in the working directory.
  */
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ m.insertDisk(file.endsWith('.xex') ? buildBootDisk(rd(file)) : new AtrImage(rd(f
 const reg = new Uint8Array(0x20);
 for (let a = 0; a < 0x20; a++) m.observeWrite(0xD000 + a, (_, v) => { reg[a] = v; });
 const mem = a => m.mmu.read(a, 0);
-const S = Object.fromEntries(['GAMESTATE', 'LIVES', 'SHIELD', 'ZONELEG', 'WAVENUM', 'TRAINACT', 'FRAMECNT', 'CX', 'CY', 'WX',
+const S = Object.fromEntries(['GAMESTATE', 'ZONENUM', 'LIVES', 'SHIELD', 'ZONELEG', 'WAVENUM', 'TRAINACT', 'FRAMECNT', 'CX', 'CY', 'WX',
   'WALKERFRAME', 'WALKMOVED', 'SCROLLX', 'FIRECOOL'].map(n => [n, sym(n)]));
 const LINE = 114, FRAME = 312 * LINE, SAMPLE = 240 * LINE;
 const DLS = { 0xBC00: [0xA000, 102, 0xB000], 0xBCB5: [0x0800, 51, 0x1000], 0xBD6A: [0xC000, 102, 0xD800] };
@@ -44,7 +44,7 @@ function expected() {
   const dl = mem(0x230) | mem(0x231) << 8, map = DLS[dl];
   if (!map) return false;
   const [a, split, b] = map, pf = [mem(0x2C8), mem(0x2C4), mem(0x2C5), mem(0x2C6)];
-  const street = [pf[0], pf[1], 0x0A, 0xBA], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
+  const street = [pf[0], pf[1], mem(0x691), mem(0x68C)], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
   for (let y = 0; y < 144; y++) {
     const row = y < split ? a + y * 40 : b + (y - split) * 40, pal = y >= 115 ? street : pf;
     for (let x = 0; x < 40; x++) {
@@ -86,11 +86,13 @@ for (let f = 0; f < N; f++) {
       if ((got ^ want[y * 320 + x]) & 0xFE) { diff++; rowsBad[y] = (rowsBad[y] ?? 0) + 1; if (first < 0) first = y * 320 + x; }
     }
     if (diff) {
-      if (bad++ < 6) console.log(`  frame ${f}: ${diff} px differ, first x=${first % 320} y=${first / 320 | 0}, leg ${mem(S.ZONELEG)} wave ${mem(S.WAVENUM)}`);
+      if (bad++ < 6) console.log(`  frame ${f}: ${diff} px differ, first x=${first % 320} y=${first / 320 | 0}, zone ${mem(S.ZONENUM)} leg ${mem(S.ZONELEG)} wave ${mem(S.WAVENUM)}`);
       if (dir && bad < 4) { fs.writeFileSync(`${dir}/bad${bad}-got.raw`, m.frame); fs.writeFileSync(`${dir}/bad${bad}-want.raw`, want); }
     }
   }
-  const state = mem(S.GAMESTATE), scene = `${mem(S.ZONELEG)}${mem(S.WAVENUM)}${mem(S.TRAINACT)}${state}`;
+  const state = mem(S.GAMESTATE), scene = `${mem(S.ZONENUM)}${mem(S.ZONELEG)}${mem(S.WAVENUM)}${mem(S.TRAINACT)}${state}`;
+  // --hop N: clear the zone every N frames to visit all of them.
+  if (has('--hop') && f % +after('--hop') === 0 && state === 0) m.mmu.write(S.GAMESTATE, 2, 0);
   if (state === 2 && prevState !== 2) clears++;
   prevState = state;
   if (!seen.has(scene)) { seen.add(scene); if (dir) fs.writeFileSync(`${dir}/scene-${scene}.raw`, m.frame); }
@@ -109,6 +111,6 @@ for (let f = 0; f < N; f++) {
 const time = (N - started) / 50;
 console.log(`${path.basename(file)} ${has('--xe') ? '130XE 128K' : '800XL 64K'}${has('--basic') ? ' BASIC' : ''}: ` +
   `${checked} TV frames checked, ${bad} wrong; ${(flips / time).toFixed(2)} pictures/s over ${time.toFixed(0)} s, gaps (VBL) ${JSON.stringify(gaps)}`);
-console.log(`  scenes leg/wave/train/state: ${[...seen].join(' ')}; stage cleared ${clears}x`);
+console.log(`  scenes zone/leg/wave/train/state: ${[...seen].join(' ')}; stage cleared ${clears}x`);
 if (bad) console.log('  rows', JSON.stringify(rowsBad).slice(0, 300));
 process.exit(bad ? 1 : 0);

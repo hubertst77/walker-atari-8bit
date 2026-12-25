@@ -49,7 +49,7 @@ jobs:
           rc=0
           run_test() { name="$1"; shift; if "$@" > "ci_out/$name.log" 2>&1; then echo "$name PASS" >> ci_out/summary.txt; else echo "$name FAIL" >> ci_out/summary.txt; rc=1; fi; }
           run_test emu-controls python3 tests/test_emu_controls.py
-          for t in renderer restore blit gun sniper shots wave_limit walk_limit gun_walk multihit game_over machines playthrough combat campaign; do
+          for t in renderer restore blit gun sniper shots wave_limit walk_limit gun_walk multihit game_over machines playthrough combat campaign zones; do
             run_test "emu-$t" python3 tests/test_emu_$t.py
           done
           cat ci_out/summary.txt
@@ -65,7 +65,9 @@ jobs:
           cp "src/apps/a8-web/library/firmware/Altirra BASIC.rom" basic.rom
           W=$GITHUB_WORKSPACE
           if node $W/tests/a8web/check.mjs $W/build/walker.atr $W/build/walker.lst 8000 > $W/ci_out/a8web.log 2>&1 \
-             && node $W/tests/a8web/check.mjs $W/build/walker.xex $W/build/walker.lst 4000 --xe >> $W/ci_out/a8web.log 2>&1
+             && node $W/tests/a8web/check.mjs $W/build/walker.xex $W/build/walker.lst 4000 --xe >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/check.mjs $W/build/walker.atr $W/build/walker.lst 6000 --hop 1000 >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/eject.mjs $W/build/walker.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1
           then echo "a8web PASS" >> $W/ci_out/summary.txt; else echo "a8web FAIL" >> $W/ci_out/summary.txt; fi
 
       - name: FPS benchmark

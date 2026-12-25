@@ -65,6 +65,9 @@ def zone_panorama(art):
         near = np.stack([p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]])
         lone = np.all(near != q, axis=0)
         q = np.where(lone, np.sort(near, axis=0)[1], q)
+    # The dithered road would hide soldiers: keep only broad horizontal patches.
+    road = np.asarray(Image.fromarray((np.minimum(q[119:133], 1) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur((6, 1))))
+    q[119:133] = road > 150
     q[115:] = np.minimum(q[115:], 2)
     return q
 

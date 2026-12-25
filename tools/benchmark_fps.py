@@ -124,12 +124,12 @@ def benchmark(listing, media, frames, scene, dense=False, wave4=False, train=Fal
         # Six iterations first: every frame buffer gets its initial full redraw.
         commands = [f"bpc {input_call:04x}", *["cont"] * 7, *setup, *warmup]
         if dense or wave4 or train:
-            commands.append(f"write 2000 97ff {start}")
+            commands.append(f"write 0000 97ff {start}")
         commands += ["m 12 l3", "c 1f90 00",
                      "c 1f68 " + " ".join(f"{byte:02x}" for byte in hook),
                      f"c {input_call:04x} 20 68 1f", "bpc 1f72", "cont", "m 12 l3"]
         if dense or wave4 or train:
-            commands.append(f"write 2000 97ff {end}")
+            commands.append(f"write 0000 97ff {end}")
         if timing:
             trace = Path(temp) / "trace.bin"
             commands.append(f"write b6a0 {0xb69f + frames:04x} {trace}")
@@ -153,13 +153,13 @@ def benchmark(listing, media, frames, scene, dense=False, wave4=False, train=Fal
     if dense or wave4 or train:
         def summarize(data):
             if train:
-                cars = data_symbol("adr.CARHP") - 0x2000
+                cars = data_symbol("adr.CARHP")
                 hp = data[cars:cars+5]
-                assert data[data_symbol("TRAINACT")-0x2000] and not data[data_symbol("GAMESTATE")-0x2000]
+                assert data[data_symbol("TRAINACT")] and not data[data_symbol("GAMESTATE")]
                 return f"{sum(bool(v) for v in hp)} cars, {sum(hp)} HP"
             counts = {}
             for label, (name, count) in measured.items():
-                address = data_symbol(name) - 0x2000
+                address = data_symbol(name)
                 values = data[address:address+count]
                 counts[label] = values[0] if label in ("state", "pending") else sum(v != 0 for v in values)
             total = sum(v for k, v in counts.items() if k not in ("state", "pending"))

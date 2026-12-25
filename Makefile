@@ -34,6 +34,7 @@ emu-regression:
 	$(PYTHON) tests/test_emu_playthrough.py
 	$(PYTHON) tests/test_emu_combat.py
 	$(PYTHON) tests/test_emu_campaign.py
+	$(PYTHON) tests/test_emu_zones.py
 
 emu-controls:
 	$(PYTHON) tests/test_emu_controls.py

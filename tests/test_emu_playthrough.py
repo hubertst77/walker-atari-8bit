@@ -15,6 +15,7 @@ from test_emu_machines import TARGET
 
 FIRE = int(re.search(r'^[ \t]*\d+ +([0-9A-F]{4})\s+\.local\s+FIREPLAYERSHOT\b', LISTING, re.M)[1], 16)
 ROUNDS, TICKS = 400, 40
+CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
 FIXED = {'lists': 'bc00 be1e', 'rows': 'fc98 fff7', 'vectors': 'fffa ffff', 'font': 'e100 e1ff', 'art': 'e200 fc97'}
 
 
@@ -36,7 +37,7 @@ def main():
                 cmds += ['c 1f90 00', f'c 1f92 {walk[0]:02x} {walk[1]:02x}',
                          change('CX', [rng.randrange(6, 140)]), change('CY', [rng.randrange(30, 124)]),
                          change('LIVES', [3]), change('SHIELD', [100, 0]), 'cont',
-                         *(f'm {sym(n):04x} l1' for n in ('ZONELEG', 'WAVENUM', 'TRAINACT', 'GAMESTATE'))]
+                         *(f'm {sym(n):04x} l1' for n in ('ZONELEG', 'WAVENUM', 'TRAINACT', 'GAMESTATE', 'ZONENUM'))]
                 if i % 20 == 19:
                     cmds.append('c 02fc 0c')  # RETURN, ignored while playing
             cmds += [*dump(1), 'quit']
@@ -47,16 +48,21 @@ def main():
                                  env={**os.environ, 'SDL_VIDEODRIVER': 'dummy'}).stdout
             get = lambda n: [int(v, 16) for v in re.findall(rf'^(?:> )?{sym(n):04X}: ([0-9A-F]{{2}})', out, re.M)]
             # The monitor prints whole lines, so read each address from its own query only.
-            seen = list(zip(*(get(n) for n in ('ZONELEG', 'WAVENUM', 'TRAINACT', 'GAMESTATE'))))
+            seen = list(zip(*(get(n) for n in ('ZONELEG', 'WAVENUM', 'TRAINACT', 'GAMESTATE', 'ZONENUM'))))
             assert len(seen) == ROUNDS, f'{media}: stopped after {len(seen)} rounds\n{out[-1000:]}'
             assert any(s[2] for s in seen), f'{media}: the train never came: {seen[-1]}'
             clear = next((i for i, s in enumerate(seen) if s[3] == 2), None)
             assert clear is not None, f'{media}: stage not cleared: {seen[-1]}'
             assert any(s[0] == 0 and s[3] == 0 for s in seen[clear:]), f'{media}: no restart after the clear'
+            zone = seen[-1][4]
+            assert zone == (1 if media == 'atr' else 0), f'{media}: ended in zone {zone}'
             for name in FIXED:
-                assert Path(t, name + '0').read_bytes() == Path(t, name + '1').read_bytes(), f'{media}: {name} damaged'
+                before, after = Path(t, name + '0').read_bytes(), Path(t, name + '1').read_bytes()
+                if name == 'art' and zone:      # the loader brought another panorama
+                    before = before[:720] + CAMPAIGN[(45 * zone + 21) * 256:][:6088]
+                assert before == after, f'{media}: {name} damaged'
             print(f'[PASS] {media.upper()} {option}: stage cleared after {(clear + 1) * TICKS} ticks, restarted, '
-                  f'{ROUNDS * TICKS} ticks played, no enemy removed')
+                  f'{ROUNDS * TICKS} ticks played, zone {zone} at the end, no enemy removed')
 
 
 if __name__ == '__main__':
