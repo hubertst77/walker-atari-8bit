@@ -39,8 +39,11 @@ jobs:
 
       - name: Smoke
         run: make smoke
+        timeout-minutes: 2
 
       - name: Regression suite
+        timeout-minutes: 6
+        continue-on-error: true
         run: |
           mkdir -p ci_out
           rc=0

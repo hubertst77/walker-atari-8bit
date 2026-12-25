@@ -1144,8 +1144,18 @@ restore_stride_ok:
     lda $E2
     adc splitGap
     sta $E2
-    bcc restore_row
+    bcc restore_gap_carry
     inc $E3
+restore_gap_carry:
+    lda curBuf
+    lsr
+    beq restore_again
+    ; Buffer 2 continues at $D800, above the I/O area.
+    clc
+    lda $E3
+    adc #8
+    sta $E3
+restore_again:
     jmp restore_row
 restore_done:
   };
@@ -1310,8 +1320,17 @@ blit_gap:
     clc
     adc $E2
     sta $E2
-    bcc blit_skip
+    bcc blit_gap_carry
     inc $E3
+blit_gap_carry:
+    lda curBuf
+    lsr
+    beq blit_skip
+    ; Buffer 2 continues at $D800, above the I/O area.
+    clc
+    lda $E3
+    adc #8
+    sta $E3
 blit_skip:
     lda $E7
     beq blit_check
