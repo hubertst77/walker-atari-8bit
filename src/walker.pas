@@ -1908,6 +1908,9 @@ begin
           if i = 4 then bossPtr := BOSS + 480
           else if odd(i) then bossPtr := BOSS + 240;
           Sprite(carSx[i], GY - CAR_H + 1, CAR_WB, CAR_H, bossPtr);
+          { The train stands still: draw it over itself, do not restore the
+            background below. A lost car asks for whole pictures. }
+          if dirtyCnt[curBuf] <> 0 then Dec(dirtyCnt[curBuf]);
         end;
       end;
   end;
@@ -3003,6 +3006,7 @@ begin
            if bossTick and 128 = 0 then Inc(bossCol) else Dec(bossCol);
        end;
   end;
+  bx := Byte(bossCol - 16) shl 2;      { it may have moved }
   right := bossRow + bossPar[5];
   if carCd[0] = 0 then
   begin
@@ -3575,6 +3579,9 @@ begin
               if carHp[j] = 0 then
               begin
                 Destroyed(carSx[j] + 10, GY - 12, 10);
+                bufScrollX[0] := $FF;
+                bufScrollX[1] := $FF;
+                bufScrollX[2] := $FF;
               end
               else
                 PokeyPlay(SFX_RICOCHET, 5);
