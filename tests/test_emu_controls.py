@@ -17,6 +17,15 @@ import re
 from test_emu_renderer import ROOT, sym
 
 
+
+def check_pace(times):
+    """With three buffers a tick may start 1 VBL after a late one, but the
+    average must stay at 25 ticks/s: any ten ticks take at least 19 VBL."""
+    assert len(times) > 20
+    fastest = min(b - a for a, b in zip(times, times[10:]))
+    assert fastest >= 19, f'Game sped up: ten ticks in {fastest} VBL'
+
+
 def main():
     flags = shlex.split(subprocess.check_output(['sdl2-config', '--cflags'], text=True))
     with tempfile.TemporaryDirectory(prefix='walker-input-') as name:
@@ -61,7 +70,7 @@ def main():
             delays.append(fire - 85)
             times = [t for t in range(2, 451) if rows[t]['frame'] != rows[t-1]['frame']]
             gaps = collections.Counter(b-a for a,b in zip(times,times[1:]))
-            assert gaps and min(gaps) >= 2, f'Game sped up between VBLs: {gaps}'
+            check_pace(times)
             print(f'[PASS] Atari800 controls {"dense" if dense else "normal"}: '
                   f'input-to-state {min(delays)}..{max(delays)} VBL, frame gaps {dict(sorted(gaps.items()))}')
 
@@ -105,7 +114,7 @@ def main():
                 assert any(rows[t]['shots'] for t in range(start+1,end)), 'No shot while walking and holding trigger'
             times = [t for t in range(2, 451) if rows[t]['frame'] != rows[t-1]['frame']]
             gaps = collections.Counter(b-a for a,b in zip(times,times[1:]))
-            assert gaps and min(gaps) >= 2, f'Game sped up between VBLs: {gaps}'
+            check_pace(times)
             print(f'[PASS] Atari800 joystick {"dense" if dense else "normal"}: '
                   f'input-to-state {min(delays)}..{max(delays)} VBL, frame gaps {dict(sorted(gaps.items()))}')
 

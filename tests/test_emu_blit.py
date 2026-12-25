@@ -11,20 +11,20 @@ def main():
     section = LISTING[loc.end():].split('.endl', 1)[0]
     params = {k:int(re.search(rf'^\s*\d+\s*= ([0-9A-F]{{4}})\s+{k}\s*=', section, re.M)[1], 16)
               for k in ('XBYTE','TOPY','WB','H','DATAPTR','MASKPTR')}
-    cases = [(buf, x, y, w, h) for buf in (0, 1)
+    cases = [(buf, x, y, w, h) for buf in (0, 1, 2)
              for x, y, w, h in ([(22,81,6,48), (34,81,6,48), (39,81,6,48),
                                   (37,140,6,48)] +
-                                 [(10, 47 if buf else 98, w, 10) for w in range(1,8)])]
+                                 [(10, 47 if buf == 1 else 98, w, 10) for w in range(1,8)])]
     with tempfile.TemporaryDirectory(prefix='walker-blit-') as name:
         tmp = Path(name)
         commands = [f'bpc {INPUT_CALL:04x}', 'cont', f'write 2000 97ff {tmp}/ref',
                     f'c 1f68 20 {entry & 255:02x} {entry >> 8:02x} ea', 'bpc 1f6b']
         data, mask = [sym('adr.SPR_WALKER_0_' + suffix) for suffix in ('D','M')]
         for i, (buf, x, y, w, h) in enumerate(cases):
-            region = '0800 1e87' if buf else 'a000 b68f'
+            region = ('a000 b68f', '0800 1e87', 'c000 de8f')[buf]
             commands += [f'f {region} 96', change('CURBUF',[buf]),
-                         change('BUFOFF',[144*buf,0]), change('DIRTYOFF',[28*buf]),
-                         change('adr.DIRTYCNT',[0,0])]
+                         change('BUFOFF',list((144*buf).to_bytes(2,'little'))), change('DIRTYOFF',[28*buf]),
+                         change('adr.DIRTYCNT',[0,0,0])]
             for key, val in zip(params, (x, y, w, h, data, mask)):
                 commands.append(f'c {params[key]:04x} {val & 255:02x}' +
                                 (f' {val >> 8:02x}' if key.endswith('PTR') else ''))
@@ -35,7 +35,7 @@ def main():
             got = (tmp/str(i)).read_bytes()
             expected = bytearray([0x96]*len(got))
             for row in range(y, min(144, y+h)):
-                gap = (8 if row >= 51 else 0) if buf else (16 if row >= 102 else 0)
+                gap = (8 if row >= 51 else 0) if buf == 1 else ((16, 0, 0x810)[buf] if row >= 102 else 0)
                 for col in range(x, min(40, x+w)):
                     n = (row-y)*w + col-x - 0x2000
                     expected[40*row+gap+col] = (0x96 & ref[mask+n]) | ref[data+n]

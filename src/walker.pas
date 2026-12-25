@@ -2075,11 +2075,11 @@ begin
 end;
 
 { Both panoramas stay in RAM. Exchange them when the leg changes. }
-procedure SelectPanorama(leg: Byte);
+procedure SelectPanorama(pano: Byte);
 begin
-  if leg <> panoNow then
+  if pano <> panoNow then
   begin
-    panoNow := leg;
+    panoNow := pano;
     zpSrc := Word(@BG_BERLIN_DATA[0]);
     zpDst := PANO_B;
     asm {

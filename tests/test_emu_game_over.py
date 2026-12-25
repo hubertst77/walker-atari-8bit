@@ -19,10 +19,10 @@ def main():
                 'c 1f90 00', f'c 1f68 20 {TARGET[1]} {TARGET[2]} ee 90 1f ad 90 1f cd 91 1f d0 01 ea 60',
                 f'c 1f91 {loops:02x}', f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f76', 'cont']
             if restart:
-                cmds += ['c 02fc 0c', 'c 1f90 00', 'c 1f91 03', 'cont']
+                cmds += ['c 02fc 0c', 'c 1f90 00', 'c 1f91 05', 'cont']
             cmds += [f'm {sym(n):04x} l1' for n in ('GAMESTATE', 'LIVES', 'ZONELEG', 'WAVENUM')]
             cmds += [f'm {sym("adr.EXPACT") + i:04x} l1' for i in range(3)]
-            cmds += [f'write a000 b68f {t}/hi', f'write 0800 1e87 {t}/lo']
+            cmds += [f'write a000 b68f {t}/hi', f'write 0800 1e87 {t}/lo', f'write c000 de8f {t}/third']
             out = run(cmds)
             values = {n: read_byte(out, sym(n)) for n in ('GAMESTATE', 'LIVES', 'ZONELEG', 'WAVENUM')}
             values['EXP'] = sum(read_byte(out, sym('adr.EXPACT') + i) for i in range(3))
@@ -42,6 +42,8 @@ def main():
             v, hi, lo = state(leg, 90, restart=True)
             assert (v['GAMESTATE'], v['LIVES'], v['ZONELEG'], v['WAVENUM']) == (0, 3, 0, 1), f'restart: {v}'
             assert not any(hi[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 0'
+            third = Path(t, 'third').read_bytes()
+            assert not any(third[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 2'
             assert not any(lo[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 1'
     print('[PASS] Atari800 game over: blasts finish, wreck, caption, RETURN restarts from both legs')
 

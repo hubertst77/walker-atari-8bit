@@ -62,18 +62,21 @@ def check_render(tmp):
                  f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f72', 'cont',
                  f'write 0800 1e87 {tmp}/lo.bin',
                  f'write a000 b68f {tmp}/hi.bin',
-                 f'write bc00 bfa9 {tmp}/tables.bin']
+                 f'write c000 de8f {tmp}/third.bin',
+                 f'write bc00 be1e {tmp}/tables.bin', f'write f800 fb5f {tmp}/rows.bin']
         output = run(cmds)
         try:
             low = (tmp / 'lo.bin').read_bytes()
             high = (tmp / 'hi.bin').read_bytes()
+            third = (tmp / 'third.bin').read_bytes()
             table = (tmp / 'tables.bin').read_bytes()
+            rows = (tmp / 'rows.bin').read_bytes()
         except FileNotFoundError as e:
             raise AssertionError(f'Emulator failed to reach rendering breakpoint: {output[-2000:]}') from e
-        for buf, data in enumerate((high, low)):
+        for buf, data in enumerate((high, low, third)):
             for y in range(144):
-                offset = (y * 40 if y < 102 else 0x1000 + (y - 102) * 40) if buf == 0 else (
-                    y * 40 if y < 51 else 0x800 + (y - 51) * 40)
+                offset = (y * 40 if y < 51 else 0x800 + (y - 51) * 40) if buf == 1 else (
+                    y * 40 if y < 102 else (0x1000, 0, 0x1800)[buf] + (y - 102) * 40)
                 for x in range(28):  # outside the Walker and gun
                     if 18 <= y < 98:
                         expected = panorama[(y - 18) * 64 + scroll + x]
@@ -88,21 +91,22 @@ def check_render(tmp):
                     actual = data[offset + x]
                     assert actual == expected, (f'buf={buf} scroll={scroll} x={x} y={y}: '
                                                 f'${actual:02X} != ${expected:02X}')
-        for start in (0xBC00, 0xBCB5):
+        for start in (0xBC00, 0xBCB5, 0xBD6A):
             off = start - 0xBC00
             pos = off + 3
             for y in range(144):
-                lms = y in (0, 102 if start == 0xBC00 else 51)
+                lms = y in (0, 51 if start == 0xBCB5 else 102)
                 assert table[pos] == (0x4F if lms else 0x8F if y in (45,79,128) else 0x0F), (start,y)
                 pos += 3 if lms else 1
             assert table[pos:pos+4] == bytes((0x90,0x4E,0,0xB8))
             assert table[off + 178:off + 181] == bytes((0x41, start & 255, start >> 8)), (
                 f'Corrupt display list JVB at ${start:04X}')
-        addresses = [int.from_bytes(table[0x16A + 2*i:0x16C + 2*i], 'little') for i in range(288)]
+        addresses = [int.from_bytes(rows[2*i:2*i + 2], 'little') for i in range(432)]
         expected = [0xA000 + y*40 if y < 102 else 0xB000 + (y-102)*40 for y in range(144)]
         expected += [0x0800 + y*40 if y < 51 else 0x1000 + (y-51)*40 for y in range(144)]
+        expected += [0xC000 + y*40 if y < 102 else 0xD800 + (y-102)*40 for y in range(144)]
         assert addresses == expected, 'Row-address table was overwritten or generated incorrectly'
-    print('[PASS] Atari800: both display lists, 288 row addresses and four static backgrounds')
+    print('[PASS] Atari800: three display lists, 432 row addresses and four static backgrounds')
 
 
 def read_byte(output, address):
