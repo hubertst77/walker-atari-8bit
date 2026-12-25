@@ -1,3 +1,9 @@
+# Walker 0.3.0-gr15.2
+
+Zamknięte: pochylanie głowy, pojazdy, kontrola na drugim emulatorze. Otwarte: osobna panorama strefy 2, kolor wybuchów na ulicy, trudność oceniona przez człowieka, prawdziwy sprzęt.
+
+---
+
 # Walker 0.3.0-gr15.1
 
 Kierunek: wersja HTML. Zamknięte: tło pełnoekranowe, robot, żołnierze, kolory. Otwarte: pochylanie głowy, wieża i pojazdy ładniejsze, osobna panorama strefy 2, ocena trudności, prawdziwy sprzęt, A8 Web, VM.

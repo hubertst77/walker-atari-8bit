@@ -1,3 +1,9 @@
+# Przekazanie 0.3.0-gr15.2
+
+Gałąź gr15. Kontrola A8 Web: katalog roboczy z `npm i @sfotty-pie/a8`, os.rom i basic.rom z repozytorium cyco130/sfotty-pie, potem `node tests/a8web/check.mjs build/walker.atr build/walker.lst 8000`. Reszta jak w 0.3.0-gr15.1.
+
+---
+
 # Przekazanie 0.3.0-gr15.1
 
 Gałąź gr15 repozytorium hubertst77/walker-atari-8bit. Gałąź gr8-claude kończy się na stabilnym 0.2.5-gr8.6, main nietknięty. Architektura w docs/GR15.md, jądro bez ROM-u i trzy bufory w docs/GR8.md (sekcja gr8.6).

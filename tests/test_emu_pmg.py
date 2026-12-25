@@ -10,7 +10,7 @@ tilted = players[6808:]
 assert len(tilted) == 216
 heads = set()
 with TemporaryDirectory() as name:
-    for frame, (cx, cy) in [(f, a) for f in range(8) for a in ((52, 120), (10, 99), (60, 60), (118, 20))]:
+    for frame, (cx, cy) in [(f, a) for f in range(8) for a in ((80, 124), (10, 99), (60, 60), (118, 20))]:
         # WALKDIR stays held because the input call is skipped.
         commands = initial_commands() + [change('GAMESTATE', [0]), change('WAVETIMER', [250]),
             change('WX', [120]), change('WALKDIR', [255, 255]), change('WALKERFRAME', [frame]),

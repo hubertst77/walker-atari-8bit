@@ -55,6 +55,19 @@ jobs:
           cat ci_out/summary.txt
           exit 0
 
+      - name: Every displayed frame on the A8 Web core
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/a8 && cd /tmp/a8 && npm init -y >/dev/null && npm i --silent @sfotty-pie/a8@0.3.0
+          git clone -q --depth 1 https://github.com/cyco130/sfotty-pie.git src
+          cp "src/apps/a8-web/library/firmware/AltirraOS XL-XE.rom" os.rom
+          cp "src/apps/a8-web/library/firmware/Altirra BASIC.rom" basic.rom
+          W=$GITHUB_WORKSPACE
+          if node $W/tests/a8web/check.mjs $W/build/walker.atr $W/build/walker.lst 8000 > $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/check.mjs $W/build/walker.xex $W/build/walker.lst 4000 --xe >> $W/ci_out/a8web.log 2>&1
+          then echo "a8web PASS" >> $W/ci_out/summary.txt; else echo "a8web FAIL" >> $W/ci_out/summary.txt; fi
+
       - name: FPS benchmark
         run: |
           for medium in atr xex; do

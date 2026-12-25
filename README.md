@@ -1,3 +1,14 @@
+# Walker 0.3.0-gr15.2
+
+- Głowa robota pochyla się za celownikiem (cztery pozy z wersji HTML).
+- Nowe czołg, ciężarówka, wagony, wieża i skrzynia z grafik HTML.
+- Szybciej: zagęszczona scena 23,62 → 24,59 FPS, fala 4 22,22 → 22,73, pociąg 22,22 → 22,73 (chód i ogień).
+- Druga, niezależna kontrola: rdzeń A8 Web (@sfotty-pie/a8). 112 633 klatki telewizyjne porównane piksel po pikselu, 0 błędnych, średnio 24,4 obrazu/s w całej kampanii.
+
+Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u; oba emulatory używają AltirraOS. A8 Web sprawdzono przez jego silnik, nie w oknie przeglądarki. VM pominięto.
+
+---
+
 # Walker 0.3.0-gr15.1
 
 Nowa linia graficzna, wzorowana na wersji HTML (walker_itch_v7).
