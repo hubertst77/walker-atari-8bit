@@ -121,7 +121,8 @@ def benchmark(listing, media, frames, scene, dense=False, wave4=False, train=Fal
     with tempfile.TemporaryDirectory(prefix="walker-fps-") as temp:
         start = Path(temp) / "start.bin"
         end = Path(temp) / "end.bin"
-        commands = [f"bpc {input_call:04x}", "cont", *setup, *warmup]
+        # Six iterations first: every frame buffer gets its initial full redraw.
+        commands = [f"bpc {input_call:04x}", *["cont"] * 7, *setup, *warmup]
         if dense or wave4 or train:
             commands.append(f"write 2000 97ff {start}")
         commands += ["m 12 l3", "c 1f90 00",

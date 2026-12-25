@@ -10,7 +10,7 @@ with TemporaryDirectory() as name:
     states=[(54,68),(68,54),(0,0)]
     for i,ys in enumerate(states):
         commands += [change('adr.SNACT',[int(y!=0) for y in ys]),change('adr.SNY',ys),
-                     'cont',f'write 9d00 9eff {tmp}/{i}']
+                     'cont','cont','cont',f'write 9d00 9eff {tmp}/{i}']
     run(commands)
     for i,ys in enumerate(states):
         expected=bytearray(512)
@@ -19,6 +19,7 @@ with TemporaryDirectory() as name:
                 off=256*channel+y+21
                 expected[off:off+3]=bytes((0x42,0x24,0x18))
         assert (tmp/str(i)).read_bytes()==expected,ys
+# PMG is painted at the flip of the frame it belongs to, hence three loops.
 for media in ('atr','xex'):
     im=Image.open(ROOT/f'build/headless-{media}-000.png').convert('RGB')
     assert im.size==(336,240)
@@ -39,7 +40,7 @@ with TemporaryDirectory() as name:
     shots=[(62,62,62,62),(61,62,63,64),(0,63,0,62),(0,0,0,0)]
     for i,ys in enumerate(shots):
         commands += [change('adr.ESHACT',[int(y!=0) for y in ys]),change('adr.ESHY',ys),
-                     'cont',f'write 9b00 9bff {tmp}/{i}']
+                     'cont','cont','cont',f'write 9b00 9bff {tmp}/{i}']
     run(commands)
     for i,ys in enumerate(shots):
         expected=bytearray(256)

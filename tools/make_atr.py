@@ -97,8 +97,8 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
             pos += ln
             if start == 0x02E0 and ln == 2:
                 runad = struct.unpack("<H", payload)[0]
-            elif start in (0x02E2,):
-                pass
+            elif start < 0x2000:
+                pass  # INITAD and its stub: boot code turns BASIC off itself
             else:
                 segs.append((start, end, payload))
         if segs:
