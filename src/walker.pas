@@ -154,11 +154,13 @@ var
   lastFlip: Byte;          { clock value of the last buffer change }
   lastKey:  Byte;
   drawPose: Byte;          { legs of the frame being drawn: 0 idle, 1..8 stride }
+  headPose: Byte;          { 0 level, 1 and 2 raised, 3 lowered; follows the gun }
+  bufWalk: array[0..2] of Byte;  { byte column of the walker in each buffer }
   drawDrop: Byte;          { cab lines missing at the top, 24 for a wreck }
-  oldPose, oldDrop: Byte;  { what the players hold now }
+  oldPose, oldDrop, oldHead: Byte;  { what the players hold now }
   { State belonging to the finished buffer. PMG follows its flip. }
   pEshAct, pEshX, pEshY: array[0..3] of Byte;
-  pHpos0, pCy, pFlash, pCab, pPose, pDrop: Byte;
+  pHpos0, pCy, pFlash, pCab, pPose, pDrop, pHead: Byte;
   dirtyX:     array[0..83] of Byte absolute $DE90;
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;
@@ -509,6 +511,9 @@ body_colour:
     lda pDrop
     cmp oldDrop
     bne body_paint
+    lda pHead
+    cmp oldHead
+    bne body_paint
     jmp body_same
 body_paint:
     ldx pDrop
@@ -522,21 +527,42 @@ body_clear:
     dex
     bne body_clear
 body_cab:
-    ldy #0
+    ldy pHead
+    sty oldHead
+    lda cab_lo,y
+    sta $F0
+    lda cab_hi,y
+    sta $F1
     ldx pDrop
     cpx #24
     bcs body_legs
-body_cab_line:
-    lda PLAYERS,y
+    ; Three columns of 24 lines. The lowered cab loses its last line.
+    ldy #0
+body_cab1:
+    lda ($F0),y
     sta $9D00+113,x
-    lda PLAYERS+24,y
+    iny
+    inx
+    cpx #24
+    bne body_cab1
+    ldy #24
+    ldx pDrop
+body_cab2:
+    lda ($F0),y
     sta $9E00+113,x
-    lda PLAYERS+48,y
+    iny
+    inx
+    cpx #24
+    bne body_cab2
+    ldy #48
+    ldx pDrop
+body_cab3:
+    lda ($F0),y
     sta $9F00+113,x
     iny
     inx
     cpx #24
-    bne body_cab_line
+    bne body_cab3
 body_legs:
     ldy pPose
     sty oldPose
@@ -570,6 +596,10 @@ body_leg3:
     cpx #24
     bne body_leg3
     jmp body_same
+cab_lo:
+    .byte <PLAYERS,<adr.SPR_TILT_P,<(adr.SPR_TILT_P+72),<(adr.SPR_TILT_P+144)
+cab_hi:
+    .byte >PLAYERS,>adr.SPR_TILT_P,>(adr.SPR_TILT_P+72),>(adr.SPR_TILT_P+144)
 leg_lo:
     .rept 9
       .byte <(PLAYERS+72+72*#)
@@ -608,6 +638,8 @@ begin
     sta pPose
     lda drawDrop
     sta pDrop
+    lda headPose
+    sta pHead
   };
 end;
 
@@ -1135,6 +1167,79 @@ blit_done:
   };
 end;
 
+{ Compose walker rows from the clean background, mask and data in one
+  pass. Nothing has to be erased first, so it is drawn before the others. }
+procedure BlitWalker(xb, row, h: Byte; dataPtr, maskPtr: PByte);
+begin
+  zpSrc := Word(dataPtr);
+  zpMsk := Word(maskPtr);
+  zpDst := ROW_ADDR[bufOff + row] + xb;
+  asm {
+    txa
+    pha
+    ldx row
+walk_row:
+    clc
+    lda BG_LO,x
+    adc xb
+    sta $F2
+    lda BG_HI,x
+    adc #0
+    sta $F3
+    ldy #0
+    .rept 6
+      lda ($F2),y
+      and ($E4),y
+      ora ($E0),y
+      sta ($E2),y
+      iny
+    .endr
+    dec h
+    beq walk_done
+    clc
+    lda $E0
+    adc #6
+    sta $E0
+    bcc walk_src_ok
+    inc $E1
+    clc
+walk_src_ok:
+    lda $E4
+    adc #6
+    sta $E4
+    bcc walk_mask_ok
+    inc $E5
+    clc
+walk_mask_ok:
+    lda $E2
+    adc #40
+    sta $E2
+    bcc walk_dst_ok
+    inc $E3
+walk_dst_ok:
+    inx
+    cpx #102
+    bne walk_row
+    ; Buffers 0 and 2 change address blocks here, buffer 1 does not.
+    ldy curBuf
+    clc
+    lda $E2
+    adc walk_gap_lo,y
+    sta $E2
+    lda $E3
+    adc walk_gap_hi,y
+    sta $E3
+    jmp walk_row
+walk_gap_lo:
+    .byte 16,0,$10
+walk_gap_hi:
+    .byte 0,0,8
+walk_done:
+    pla
+    tax
+  };
+end;
+
 procedure PlotPixel(x, y, col: Byte);
 const
   PixelKeep: array[0..3] of Byte = ($3F, $CF, $F3, $FC);
@@ -1204,6 +1309,17 @@ begin
       gunX[i] := Byte(fx shr 4);
       gunY[i] := Byte(fy shr 4);
     end;
+    { A line is about half as high as a pixel is wide, so the head tilts
+      9 degrees at a quarter of the run and 27 at nine tenths. }
+    if dx < 0 then dx := -dx;
+    if dy < 0 then
+    begin
+      dy := -dy;
+      if dy * 4 <= dx then headPose := 0
+      else if dy <= dx then headPose := 1
+      else headPose := 2;
+    end
+    else if dy * 4 <= dx then headPose := 0 else headPose := 3;
   end;
 end;
 
@@ -1411,6 +1527,56 @@ var
   i, wf, sxb, r: Byte;
   ry: SmallInt;
 begin
+  { Walker first: its box is composed from the background. Restore only
+    the columns it left since this buffer was drawn last. }
+  sxb := wx shr 2;
+  r := bufWalk[curBuf];
+  if r < sxb then RestoreRect(r, 81, sxb - r, 48)
+  else if (r > sxb) and (r < SCR_WB) then RestoreRect(sxb + 6, 81, r - sxb, 48);
+  bufWalk[curBuf] := sxb;
+  cabDrop := 0;
+  drawPose := 0;
+  drawDrop := 0;
+  if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
+  begin
+    drawDrop := 24;
+    RestoreRect(sxb, 81, 6, 24);
+    BlitWalker(sxb, 105, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144]);
+  end
+  else
+  begin
+    wf := walkerFrame and 7;
+    r := 0;
+    if walkMoved <> 0 then
+    begin
+      { Lower the cab one line during weight transfer. }
+      r := Byte((wf and 2) shr 1);
+      cabDrop := r;
+      drawDrop := r;
+      drawPose := wf + 1;
+      if r <> 0 then RestoreRect(sxb, 81, 6, 1);
+    end;
+    AimGun;
+    if headPose = 0 then
+      BlitWalker(sxb, 81 + r, 24 - r, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
+    else
+    begin
+      BlitWalker(sxb, 81 + r, 24 - r, @SPR_TILT_D[(headPose - 1) * 144], @SPR_TILT_M[(headPose - 1) * 144]);
+    end;
+    if walkMoved = 0 then
+      BlitWalker(sxb, 105, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144])
+    else
+    begin
+      if (wf and 1) = 0 then r := 0 else r := 144;
+      case wf shr 1 of
+        0: BlitWalker(sxb, 105, 24, @SPR_WALKER_1_D[r], @SPR_WALKER_1_M[r]);
+        1: BlitWalker(sxb, 105, 24, @SPR_WALKER_2_D[r], @SPR_WALKER_2_M[r]);
+        2: BlitWalker(sxb, 105, 24, @SPR_WALKER_3_D[r], @SPR_WALKER_3_M[r]);
+        3: BlitWalker(sxb, 105, 24, @SPR_WALKER_4_D[r], @SPR_WALKER_4_M[r]);
+      end;
+    end;
+  end;
+
   { Window snipers (drawn on ruins background before foreground entities) }
   for i := 0 to MAX_SNIPER - 1 do
     if snAct[i] <> 0 then
@@ -1510,35 +1676,7 @@ begin
       end;
   end;
 
-  { Walker body }
-  sxb := wx shr 2;
-  cabDrop := 0;
-  drawPose := 0;
-  drawDrop := 0;
-  if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
-  begin
-    drawDrop := 24;
-    BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_0_D[144], @SPR_WALKER_0_M[144]);
-  end
-  else if walkMoved = 0 then
-    BlitMasked(sxb, 81, 6, 48, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
-  else
-  begin
-    wf := walkerFrame and 7;
-    { Lower the cab one line during weight transfer. }
-    r := Byte((wf and 2) shr 1);
-    cabDrop := r;
-    drawDrop := r;
-    drawPose := wf + 1;
-    BlitMasked(sxb, 81+r, 6, 24-r, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0]);
-    if (wf and 1) = 0 then r := 0 else r := 144;
-    case wf shr 1 of
-      0: BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_1_D[r], @SPR_WALKER_1_M[r]);
-      1: BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_2_D[r], @SPR_WALKER_2_M[r]);
-      2: BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_3_D[r], @SPR_WALKER_3_M[r]);
-      3: BlitMasked(sxb, 105, 6, 24, @SPR_WALKER_4_D[r], @SPR_WALKER_4_M[r]);
-    end;
-  end;
+  { Gun over everything the walker passes }
   if (gameState <> ST_OVER) or (overTimer >= WRECK_TICK) then DrawWalkerGun;
   if fireCool >= 3 then
   begin
@@ -2064,6 +2202,7 @@ begin
   begin
     bufScrollX[i] := $FF;
     dirtyCnt[i] := 0;
+    bufWalk[i] := $FF;
   end;
 
   { Immediately deploy Wave 1 so action begins right on boot! }

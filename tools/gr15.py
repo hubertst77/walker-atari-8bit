@@ -64,21 +64,23 @@ def to_cells(im, cols, rows, box, classes, weight):
     return out
 
 
+HEADS = (2, 1, 0, 3)   # HTML poses: level, 18 and 36 degrees up, 18 down
 OUTLINE, MID, LIGHT = (14, 23, 37), (53, 83, 110), (141, 189, 218)
 
 
 def walker():
     """Class grids 48x24: 0 empty, 1 outline, 2 blue body, 3 highlight. Idle, then 8 legs."""
     load = lambda f: Image.open(HTML / 'walker-v3' / f).convert('RGBA')
-    head = load('head-2.png').resize((192, 113), 0)
-    frames = [(load('idle.png'), 0, None, False)]
+    heads = [load(f'head-{i}.png').resize((192, 113), 0) for i in HEADS]
+    frames = [(load('idle.png'), 0, None, False, 0)]
     # Planted shoe relative to the cab, in Atari pixels, for the four phases of a step.
     # The cab moves 4 px on phases 1 and 3, so the shoe goes 0, 4, 4, 8.
     want = (0, 4, 4, 8)
     for i in range(8):
-        frames.append((load(f'walk/{i:02d}.png'), (0, 1, 2, 1)[i % 4], want[i % 4] - (i % 4) * 5 * 4 / CC, i % 4 == 0))
+        frames.append((load(f'walk/{i:02d}.png'), (0, 1, 2, 1)[i % 4], want[i % 4] - (i % 4) * 5 * 4 / CC, i % 4 == 0, 0))
+    frames += [(load('idle.png'), 0, None, False, k) for k in (1, 2, 3)]
     grids = []
-    for im, bob, shift, touchdown in frames:
+    for im, bob, shift, touchdown, pose in frames:
         canvas = Image.new('RGBA', (320, 200))
         body = im.resize((160, 160), 0)
         if shift is not None:
@@ -96,7 +98,7 @@ def walker():
                     bent.paste(body.crop((0, y, 160, y + 1)), (dx, y))
             body = bent
         canvas.alpha_composite(body, (50, 14))
-        canvas.alpha_composite(head, (138 - 96 + 0, int(14 + (24 + bob) * 160 / 68 - 56)))
+        canvas.alpha_composite(heads[pose], (138 - 96 + 0, int(14 + (24 + bob) * 160 / 68 - 56)))
         grids.append(to_cells(canvas, 24, 48, (54, 170 - 48 * ROW + 2, 207, 172),
                               [[OUTLINE], [MID], [LIGHT]], np.array([.95, 1, 1.35])))
     return grids
@@ -118,7 +120,11 @@ def keyline(q):
     return np.asarray(solid.filter(ImageFilter.MaxFilter(3))) > 0
 
 
-def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True):
+SOLID = {}
+FILES = {'TANK': 'tank/00.png', 'TRUCK': 'truck/00.png', 'CAR': 'train/freight.png', 'TOWER': 'tower-v2.png', 'MINE': 'mine-0.png'}
+
+
+def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True, weight=(1, 1, 1.05, 1.25)):
     """HTML enemy at cols x rows inside a sprite slot. colours: callable rgb -> 0..3."""
     im = Image.open(HTML / 'enemies' / path).convert('RGBA')
     im = im.crop(im.getbbox())
@@ -126,6 +132,7 @@ def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bot
         im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     px = np.asarray(im)
     out = np.zeros((slot_rows, slot_cols), int)
+    solid = np.zeros(out.shape, bool)
     top = slot_rows - rows if bottom else 0
     for r in range(rows):
         for c in range(cols):
@@ -135,8 +142,10 @@ def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bot
             on = cell[cell[:, 3] > 127]
             if len(on) * 2 < len(cell):
                 continue
+            solid[top + r, dx + c] = True
             votes = np.bincount([colours(tuple(int(v) for v in p[:3])) for p in on], minlength=4)
-            out[top + r, dx + c] = int(np.argmax(votes * np.array([1, 1, 1.05, 1.25])))
+            out[top + r, dx + c] = int(np.argmax(votes * np.array(weight)))
+    SOLID[path] = solid
     return out
 
 
@@ -161,16 +170,23 @@ def lum(p):
     return .3 * p[0] + .59 * p[1] + .11 * p[2]
 
 
+def shade(q):
+    """Only two greys are left on the street: light and body share the brighter one."""
+    return np.minimum(q, 2)
+
+
 def sprites():
     green = lambda p: 1 if lum(p) < 90 else 3
     # Machines on the street stay grey: colour 3 would be green there.
-    street_grey = lambda p: 1 if lum(p) < 95 else 2
+    line = (2.2, 1.9, 1, 1)      # keep the thin dark seams of the machines
+    # Result 0 black, 1 shadow, 2 body, 3 light; see shade().
+    street_grey = lambda p: 0 if lum(p) < 55 else 1 if lum(p) < 100 else 2 if lum(p) < 165 else 3
     air = lambda p: 1 if lum(p) < 60 else 2 if lum(p) < 95 else 3
     s = {
         'SOL_0': small('infantry/00.png', 5, 10, 8, 10, green, 1),
         'SOL_1': small('infantry/02.png', 5, 10, 8, 10, green, 1),
         'SOL_FLIP': small('infantry/04.png', 5, 10, 8, 10, green, 1, flip=True),
-        'TANK': small('tank/00.png', 16, 12, 16, 12, street_grey),
+        'TANK': small('tank/00.png', 16, 12, 16, 12, street_grey, weight=line),
         'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, air, flip=True),
         'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, air, flip=True),
         'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, air),
@@ -179,8 +195,17 @@ def sprites():
         'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, air),
         'PARA_0': small('paratrooper/00.png', 8, 12, 8, 12, air),
         'PARA_1': small('paratrooper/02.png', 8, 12, 8, 12, air),
-        'MINE': small('mine-0.png', 8, 5, 8, 5, street_grey),
+        'MINE': small('mine-0.png', 8, 5, 8, 5, street_grey, weight=line),
+        'TRUCK': small('truck/00.png', 24, 12, 24, 12, street_grey, flip=True, weight=line),
+        'CAR': small('train/freight.png', 20, 14, 20, 14, street_grey, weight=line),
+        'TOWER': small('tower-v2.png', 14, 28, 16, 28, street_grey, 1, weight=line),
+        'CRATE': small('supply.png', 8, 12, 8, 12, air),
     }
+    # The top of the tower stands above the street band, where colour 3 is white.
+    top = s['TOWER'][:14].copy()
+    for name in ('TANK', 'TRUCK', 'CAR', 'MINE', 'TOWER'):
+        s[name] = shade(s[name])
+    s['TOWER'][:14] = top
     return s
 
 
@@ -210,9 +235,14 @@ def build():
     src = src.replace('@TABLES@', table('VIEW_OFS', VIEWS) + ''.join(
         table(f'SNIPER_{"XY"[k]}{i}', [s[i][k] for s in spots]) for i in (0, 1) for k in (0, 1)))
     grids = walker()
-    cab, legs = [], []
+    cab, legs, tilt = [], [], {'D': b'', 'M': b'', 'P': b''}
     for n, g in enumerate(grids):
         d, m, p = split_walker(g, 81)
+        if n > 8:
+            tilt['D'] += d[:24].tobytes()
+            tilt['M'] += m[:24].tobytes()
+            tilt['P'] += p[:24].T.tobytes()
+            continue
         if n == 0:
             assets['SPR_WALKER_0_D'], assets['SPR_WALKER_0_M'] = d.tobytes(), m.tobytes()
             cab.append(p[:24].T.tobytes())
@@ -224,9 +254,14 @@ def build():
                 buf = bytearray(assets[key + suffix])
                 buf[half * 144:half * 144 + 144] = part[24:].tobytes()
                 assets[key + suffix] = bytes(buf)
+    src = src.rstrip() + '\n\n' + ''.join(
+        f'  SPR_TILT_{k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
+            ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n'
+        for k, v in tilt.items())
+    assets['SPR_TILT_D'], assets['SPR_TILT_M'] = tilt['D'], tilt['M']
     drawn = sprites()
     for key in list(assets):
-        if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key:
+        if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key or 'TILT' in key:
             continue
         name = key[4:-2]
         wb = int(re.search(r'\b' + name.split('_')[0] + r'_WB\s*=\s*(\d+)', src)[1])
@@ -235,10 +270,9 @@ def build():
         if name in drawn:
             assert drawn[name].shape == q.shape, (name, q.shape)
             q = drawn[name]
-        elif name in ('TRUCK', 'CAR'):
-            q = np.minimum(q, 2)         # green belongs to the soldiers
         assets[key] = pack(q).tobytes()
-        assets[key[:-1] + 'M'] = pack(np.where(keyline(q), 0, 3)).tobytes()
+        body = q + sum(m for f, m in SOLID.items() if name in drawn and FILES.get(name) == f) if name in FILES else q
+        assets[key[:-1] + 'M'] = pack(np.where(keyline(body), 0, 3)).tobytes()
 
     def emit(m):
         data = assets[m[1]]
