@@ -29,7 +29,7 @@ def main():
                         f'c 1f68 20 {TARGET[1]} {TARGET[2]} ee 90 1f ad 90 1f cd 91 1f d0 01 ea 60',
                         f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f76', *loops(120), *grab('start')]
                 cmds += initial_commands()[2:] + [change('PENDINGCNT', [0]), change('WAVENUM', [4]),
-                                                  change('WAVETIMER', [0]), change('GAMESTATE', [0])]
+                                                  change('WAVETIMER', [0]), change('SCROLLX', [VIEW_OFS[3]]), change('GAMESTATE', [0])]
                 cmds += [*loops(40), *grab('leg2'), change('LIVES', [1]), change('SHIELD', [20, 0]),
                          change('BOMBTIMER', [2]), *loops(80), *grab('over'), 'c 02fc 0c',
                          *loops(30), *grab('again'), 'quit']

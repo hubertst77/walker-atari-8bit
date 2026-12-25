@@ -18,7 +18,7 @@
     $0618 - $067F : sound channels, buffers and PMG state
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
     $0340 - $03F1 : players for the sky, state of the train cars
-    $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
+    $0700 - $07FF : disk catalog, later a part of WalkOn
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
     $1000 - $1E87 : Playfield Buffer 1 rows 51..143 (93 * 40 = 3720 B)
     $1E88 - $1F67 : Dirty rectangles for both playfield buffers
@@ -77,6 +77,16 @@ const
   CLEAN_2     = $BE20;   { rows 125..136 }
   STREET      = $F9C8;   { street rows 119..136, 40 bytes each }
   TILT        = $1E88;   { players of the three tilted cabs, 72 bytes each }
+  { While he walks on, buffers 0 and 1 hold other things. }
+  PAN_LIST    = $0800;   { two display lists, 1 KB apart }
+  PAN_CLEAN   = $1000;   { what is behind the walker on his way, 48 rows of 64 }
+  PAN_NIBBLE  = $1C00;   { shape bytes moved by two pixels, four tables of 64 }
+  PAN_EMPTY   = $1D00;   { 48 rows without a walker }
+  PAN_TURN    = $1E20;   { a street row twice }
+  PAN_STREET  = $A000;   { 25 street rows of 96 }
+  PAN_CODE    = $0700;   { a part of WalkOn }
+  PAN_MORE    = $B7A8;   { and another one, behind CLEAN_1 }
+  SECTOR      = $BE20;   { disk buffer, later CLEAN_2 }
   SHAPES      = $0340;   { players for soldiers and aircraft above the walker }
   BOSS        = $9800;   { 768 bytes below the missiles: boss halves or three train cars }
   HIGH_LOAD   = $A000;   { this block arrives with the program file }
@@ -135,28 +145,6 @@ const
     %00010000
   );
 
-  { ANTIC E everywhere. The first interrupt turns colour 3 green for
-    the soldiers on the street, the second one sets the HUD palette. }
-  DLI_CODE: array[0..95] of Byte = (
-    $48, $AD,$0B,$D4,        { save A and read VCOUNT }
-    $C9,$20, $90,$2C,        { top of the screen: colours from the shadows }
-    $C9,$4C, $B0,$42,
-    $8D,$0A,$D4, $A9,$BA, $8D,$18,$D0, $A9,$0A, $8D,$17,$D0, $68,$40,
-    $8D, $0A, $D4,           { STA WSYNC              }
-    $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
-    $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0   }
-    $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1   }
-    $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2   }
-    $68,$40,
-    { The OS skips its colour update while it reads the disk, so do not
-      rely on the vertical blank for the top of the picture. }
-    $AD,$C8,$02, $8D,$1A,$D0, $AD,$C4,$02, $8D,$16,$D0,
-    $AD,$C5,$02, $8D,$17,$D0, $AD,$C6,$02, $8D,$18,$D0,
-    $68,$40,
-    { Below the feet colour 3 is blood. Called two lines ahead, since one is
-      too short; the pushes make sure that WSYNC waits in the second. }
-    $C9,$54, $B0,$C9, $48,$68,$48,$68, $8D,$0A,$D4, $A9,$34, $8D,$18,$D0, $68,$40
-  );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
 
@@ -276,7 +264,7 @@ var
   aliveCnt: Byte absolute $FB;
 
   { Walker & crosshair screen coordinates }
-  wx: Byte absolute $6F;           { Walker left X in pixels (88..136) }
+  wx: Byte absolute $6F;           { Walker left X in pixels (88..134): WalkOn needs a column to his right }
   cx: Byte absolute $D9;           { Crosshair screen coords (6..152, 12..124) }
   cy: Byte absolute $D8;
   prevP0Y: Byte absolute $0438;
@@ -288,6 +276,8 @@ var
   cabDrop: Byte absolute $F9;           { the cab sinks one line during weight transfer }
   gunX: array[0..7] of Byte absolute $0442;
   gunY: array[0..7] of Byte absolute $044A;
+  panFine: Byte absolute $053C;       { pixels, for HSCROL; see WalkOn }
+  topIdx: Byte absolute $0539;    { not $F2: BlitWalker may be interrupted }
   smokeX: Byte absolute $04F2;        { the last wreck smokes there, 0 = none }
   panDue: Byte absolute $04F1;        { 1 = the next view and wave are chosen, walk there }
   trainIn: Byte absolute $0523;       { columns the train still has to drive }
@@ -400,7 +390,7 @@ var
   muzzleT: Byte absolute $6B;
   shotSize: Byte absolute $0524;
   bodyNo: Byte absolute $0525;
-  best: Word absolute $0530;          { best score since power on }
+  best: Word absolute $053A;          { best score since power on }
   splashT: Byte absolute $6A;       { drops of blood, made of M2 and M3 }
   splashX: Byte absolute $0531;
   splashY: Byte absolute $0532;
@@ -422,6 +412,12 @@ var
 procedure BuildDisplayList;
 begin
   asm {
+    ; Runs once, before InitPMG clears this place. Costs nothing afterwards.
+    jsr far_list
+    jmp done_list
+back_list = *
+    org $9B00
+far_list
     ldy #180
     lda #$0E
 list_fill:
@@ -496,18 +492,16 @@ list_at:
 list_op:
     .byte $F0,$70,$70,$4E,$8E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
 list_done:
+    rts
+end_list = *
+    org back_list
+done_list
   };
 end;
 
 procedure InstallDLI;
 begin
   asm {
-    ldy #95
-dli_copy:
-    lda adr.DLI_CODE,y
-    sta DLI_ADDR,y
-    dey
-    bpl dli_copy
     lda #<dli_front
     sta $0200
     lda #>dli_front
@@ -568,8 +562,17 @@ end;
 
 procedure InitRowTable;
 begin
-  zpDst := Word(@ROW_ADDR[0]);
   asm {
+    ; Runs once, before InitPMG clears this place. Costs nothing afterwards.
+    jsr far_rows
+    jmp done_rows
+back_rows = *
+    org $9C00
+far_rows
+    lda #<adr.ROW_ADDR
+    sta $E2
+    lda #>adr.ROW_ADDR
+    sta $E3
     txa
     pha
     ldx #0
@@ -616,6 +619,9 @@ row_cnt:
 row_done:
     pla
     tax
+    rts
+    org back_rows
+done_rows
   };
 end;
 
@@ -954,7 +960,7 @@ top_ink:
     lda #11
     sta topLeft
     ldy adr.pTopY,x
-    stx $F2
+    stx topIdx
     pla
     tax
 top_paint:
@@ -967,7 +973,7 @@ top_paint:
     dec topLeft
     bpl top_paint
 top_painted:
-    ldx $F2
+    ldx topIdx
 top_place:
     lda adr.pTopX,x
     sta adr.topH,x
@@ -1044,6 +1050,12 @@ end;
 procedure StreetBlasts;
 begin
   asm {
+    ; Runs once, before InitPMG clears this place. Costs nothing afterwards.
+    jsr far_blasts
+    jmp done_blasts
+back_blasts = *
+    org $9C60
+far_blasts
     ldy #215
 blast_byte:
     lda adr.SPR_EXPA_D,y
@@ -1055,6 +1067,21 @@ blast_byte:
     dey
     cpy #$FF
     bne blast_byte
+    rts
+    ert * > $9C80
+    org $9C80
+    ; DLI for the page at $0680: the street, the HUD, the top of the picture and
+    ; the blood (see docs/GR15.md)
+    .byte $48,$AD,$0B,$D4,$C9,$20,$90,$2C,$C9,$4C,$B0,$42
+    .byte $8D,$0A,$D4,$A9,$BA,$8D,$18,$D0,$A9,$0A,$8D,$17
+    .byte $D0,$68,$40,$8D,$0A,$D4,$A9,$00,$8D,$1A,$D0,$A9
+    .byte $22,$8D,$16,$D0,$A9,$28,$8D,$17,$D0,$A9,$1E,$8D
+    .byte $18,$D0,$68,$40,$AD,$C8,$02,$8D,$1A,$D0,$AD,$C4
+    .byte $02,$8D,$16,$D0,$AD,$C5,$02,$8D,$17,$D0,$AD,$C6
+    .byte $02,$8D,$18,$D0,$68,$40,$C9,$54,$B0,$C9,$48,$68
+    .byte $48,$68,$8D,$0A,$D4,$A9,$34,$8D,$18,$D0,$68,$40
+    org back_blasts
+done_blasts
   };
 end;
 
@@ -1063,6 +1090,14 @@ end;
   reads, and shows a finished buffer at most every second VBL. }
 procedure InstallKernel;
 begin
+  asm {
+    ; Runs once, before InitPMG clears this place. Costs nothing afterwards.
+    jsr far_kernel
+    jmp done_kernel
+back_kernel = *
+    org $9D00
+far_kernel
+  };
   readyBuf := $FF;
   lastFlip := 0;
   lastKey := $FF;
@@ -1124,6 +1159,24 @@ ker_shape:
     sta SHAPES,y
     dey
     bpl ker_shape
+    ldy #95
+dli_copy:
+    lda $9C80,y
+    sta DLI_ADDR,y
+    dey
+    bpl dli_copy
+    ldy #0
+ker_page7:
+    lda $9E80,y
+    sta PAN_CODE,y
+    iny
+    bne ker_page7
+    ldy #87
+ker_more:
+    lda $9F80,y
+    sta PAN_MORE,y
+    dey
+    bpl ker_more
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
@@ -1134,7 +1187,8 @@ ker_shape:
     sta $FFFF
     lda #$40
     sta $D40E
-    jmp ker_done
+    rts
+    org back_kernel
 
 ker_nmi:
     bit $D40F
@@ -1167,6 +1221,8 @@ ker_clock:
     sta $0230
     lda ker_dl_hi,y
     sta $0231
+    lda panFine
+    sta $D404
     jsr UPDATECROSSHAIRPMG
     lda palNew
     beq ker_no_palette
@@ -1234,10 +1290,10 @@ ker_exit:
 ker_irq:
     rti
 ker_dl_lo:
-    .byte <DL_ADDR,<DL1_ADDR,<DL2_ADDR
+    .byte <DL_ADDR,<DL1_ADDR,<DL2_ADDR,0,0
 ker_dl_hi:
-    .byte >DL_ADDR,>DL1_ADDR,>DL2_ADDR
-ker_done:
+    .byte >DL_ADDR,>DL1_ADDR,>DL2_ADDR,>PAN_LIST,>PAN_LIST+4
+done_kernel
   };
 end;
 
@@ -1455,61 +1511,6 @@ view_clean:
     cpy #$FF
     bne view_clean
   };
-end;
-
-procedure RollBody;
-begin
-  zpSrc := zpDst - 1;
-  asm {
-    ldy #39
-roll_byte:
-    .rept 8
-      lda ($E0),y
-      sta ($E2),y
-      dey
-    .endr
-    bpl roll_byte
-    iny
-    lda $E7
-    sta ($E2),y
-  };
-end;
-
-{ Move the row at zpDst a byte to the right. A clean one goes round, one with
-  bodies gets the byte which came round last. }
-procedure RollRow;
-begin
-  asm {
-    ldy #39
-    lda ($E2),y
-    sta $E7
-  };
-  RollBody;
-end;
-
-{ The walker goes on to the next view: the street rolls by a byte, with all
-  that lies there. What comes in on the left is the clean street. }
-procedure RollStreet;
-var
-  i: Byte;
-  row: Word;
-begin
-  row := 0;
-  for i := 0 to 17 do
-  begin
-    if i < 7 then begin zpDst := CLEAN_1 + row; RollRow; end;
-    if i > 5 then begin zpDst := CLEAN_2 - 240 + row; RollRow; end;
-    zpDst := STREET + row;
-    RollBody;
-    Inc(row, 40);
-  end;
-  for i := 0 to MAX_MINE - 1 do
-  begin
-    Inc(mineX[i], 4);
-    if mineX[i] > 150 then mineAct[i] := 0;
-  end;
-  if smokeX <> 0 then Inc(smokeX, 4);
-  if smokeX > 140 then smokeX := 0;
 end;
 
 { Copy clean background. Up to seven bytes a row go through an unrolled
@@ -2779,7 +2780,7 @@ end;
   Zones from the disk
   ========================================================================= }
 
-{ Read consecutive sectors through $0700. Only the SIO call sees the OS
+{ Read consecutive sectors through SECTOR. Only the SIO call sees the OS
   ROM; the data may go to the RAM below it. A failed read is repeated, so
   the disk can be put back at any time. }
 procedure LoadBlock(dst, len: Word);
@@ -2824,7 +2825,7 @@ load_dcb:
 load_same_page:
     ldy #0
 load_copy:
-    lda $0700,y
+    lda SECTOR,y
     sta ($E2),y
     iny
     lda len+1
@@ -2844,7 +2845,7 @@ load_done:
     tax
     jmp load_exit
 load_table:
-    .byte $31,1,$52,$40,0,7,7,0,0,1,0,0
+    .byte $31,1,$52,$40,<SECTOR,>SECTOR,7,0,0,1,0,0
 load_exit:
   };
 end;
@@ -3760,6 +3761,768 @@ begin
   end;
 end;
 
+{ =========================================================================
+  The way to the next view. Every row of the display list points into the
+  panorama itself, HSCROL does the rest: 25 steps of two pixels a second.
+  The walker is painted into the panorama, one row after the other, behind
+  the beam. Only called while buffer 2 is on the screen.
+  ========================================================================= }
+procedure WalkOn(target: Byte);
+begin
+  FillChar(Pointer($04B0), 100, 0);       { mines, bombs, blasts, all shots }
+  heat := 0;
+  overheated := 0;
+  panDue := 1;
+  DrawHud;
+  panFine := scrollX;      { SetView changes it }
+  SetView(0);
+  asm {
+    ; The entity block of page zero is free now, all of it is 0 again at the end.
+w_first = $52            ; view, may be past the end: the panorama is a loop
+w_dist  = $53            ; bytes to go
+w_n     = $54
+w_x     = $55
+w_page  = $56
+w_back  = $57            ; column of the walker at the target
+w_fine  = $58
+w_left  = $59
+w_row   = $5A            ; running addresses
+w_dirt  = $5C
+w_clean = $5E
+w_line  = $60
+w_k     = $61
+w_turn  = $62
+w_step  = $63
+    txa
+    pha
+    ldx #3
+    lda #0
+way_shots:
+    sta adr.pEshAct,x
+    sta adr.pTopY,x      ; three of them
+    dex
+    bpl way_shots
+    sta pCoreY
+    sta pFlash
+    sta pHead
+    lda panFine
+    cmp target
+    bcs way_ahead
+    adc #PANO_WB
+way_ahead:
+    sta w_first
+    sec
+    sbc target
+    sta w_dist
+    clc
+    adc #4
+    sta w_x
+
+    ; The street of the whole way: the clean one round and round, then the
+    ; one on the screen, with all that lies there. Rows 137.. repeat 119..
+    lda #<PAN_STREET
+    sta w_row
+    lda #>PAN_STREET
+    sta w_row+1
+    lda #<STREET
+    sta w_dirt
+    lda #>STREET
+    sta w_dirt+1
+    jsr low7.way_clean1
+    ldx #0
+way_street:
+    cpx #7
+    bne way_not_low
+    lda #<(CLEAN_2+40)
+    sta w_clean
+    lda #>(CLEAN_2+40)
+    sta w_clean+1
+way_not_low:
+    cpx #18
+    bne way_not_again
+    jsr low7.way_clean1
+    sta w_dirt+1
+    lda w_clean
+    sta w_dirt
+way_not_again:
+    ; Clean part, from the right to the left
+    lda w_row
+    sta $E2
+    lda w_row+1
+    sta $E3
+    sec
+    lda w_clean
+    sbc w_x
+    sta $E0
+    lda w_clean+1
+    sbc #0
+    sta $E1
+    jsr low7.way_add40
+    ldy w_x
+way_round:
+    dey
+    bmi way_rounded
+    tya
+    sec
+    adc #40
+    cmp w_x
+    bne way_same_round
+    pha                   ; the next 40 bytes repeat these
+    jsr low7.way_add40
+    pla
+way_same_round:
+    lda ($E0),y
+    sta ($E2),y
+    jmp way_round
+way_rounded:
+    lda w_dirt
+    sta $E0
+    lda w_dirt+1
+    sta $E1
+    clc
+    lda $E2
+    adc w_x
+    sta $E2
+    bcc way_dirt
+    inc $E3
+way_dirt:
+    ldy #40
+    jsr low7.way_copy
+    ; Row address for column 0 of the panorama
+    clc
+    lda w_row
+    adc #4
+    tay
+    lda w_row+1
+    adc #0
+    sta $E1
+    tya
+    sec
+    sbc target
+    sta BG_LO+PANO_ROWS,x
+    lda $E1
+    sbc #0
+    sta BG_HI+PANO_ROWS,x
+    clc
+    lda w_row
+    adc #96
+    sta w_row
+    bcc way_row_page
+    inc w_row+1
+way_row_page:
+    ldy #w_dirt
+    jsr low7.way_next40
+    ldy #w_clean
+    jsr low7.way_next40
+    inx
+    cpx #25
+    beq way_street_done
+    jmp way_street
+way_street_done:
+
+    ; What is behind the walker
+    lda wx
+    lsr
+    lsr
+    clc
+    adc target
+    sta w_back
+    lda #<PAN_CLEAN
+    sta $E2
+    lda #>PAN_CLEAN
+    sta $E3
+    ldx #81
+way_behind:
+    clc
+    lda BG_LO,x
+    adc w_back
+    sta $E0
+    lda BG_HI,x
+    adc #0
+    sta $E1
+    ldy #64
+    jsr low7.way_copy
+    clc
+    lda $E2
+    adc #64
+    sta $E2
+    bcc way_behind_page
+    inc $E3
+way_behind_page:
+    inx
+    cpx #129
+    bne way_behind
+
+    jsr lowb.way_tables
+    lda #0
+    sta PAN_LIST+463
+    sta PAN_LIST+$400+463
+    sta w_n
+    lda #>PAN_LIST
+    sta PAN_LIST+464
+    lda #>PAN_LIST+4
+    sta PAN_LIST+$400+464
+    sta w_page
+    lda w_dist
+    sta w_left
+    cmp #40
+    bcc way_turn
+    sbc #40
+way_turn:
+    sta w_turn
+
+    ; One step: two pixels in two VBL.
+way_step:
+    ; The last picture has just appeared; its first VBL is for the housework.
+    lda w_n
+    asl
+    and #15
+    sta w_fine
+    bne way_same_list
+    lda w_page
+    eor #4
+    sta w_page
+    jsr way_list
+    lda w_first
+    sec
+    sbc #4
+    sta w_first
+way_same_list:
+    lda w_n
+    cmp #19
+    bcs way_turned
+    ; Turn a row of the clean street
+    tax
+    jsr low7.way_clean1
+    cpx #7
+    bcc way_turn_low
+    lda #<(CLEAN_2-280)
+    sta w_clean
+    lda #>(CLEAN_2-280)
+    sta w_clean+1
+way_turn_low:
+    dex
+    bmi way_turn_row
+    ldy #w_clean
+    jsr low7.way_next40
+    jmp way_turn_low
+way_turn_row:
+    ldy #39
+way_twice:
+    lda (w_clean),y
+    sta PAN_TURN,y
+    sta PAN_TURN+40,y
+    dey
+    bpl way_twice
+    sec
+    lda #40
+    sbc w_turn
+    tax
+    iny
+way_turn_byte:
+    lda PAN_TURN,x
+    sta (w_clean),y
+    inx
+    iny
+    cpy #40
+    bne way_turn_byte
+way_turned:
+    ; In the second VBL the beam leaves the walker: from now on his rows may
+    ; be changed for the next picture.
+    lda $14
+    sec
+    sbc lastFlip
+    beq way_turned
+way_line:
+    lda $D40B
+    cmp #57
+    bne way_line
+    lda w_n
+    beq way_first_step
+    inc walkerFrame
+way_first_step:
+    lda walkerFrame
+    and #7
+    tax
+    inx
+    stx pPose
+    and #2
+    lsr
+    sta pDrop
+    lda w_fine
+    sta panFine
+    lsr
+    and #1
+    sta w_fine
+    clc
+    lda w_page
+    lsr
+    lsr
+    and #1
+    adc #3
+    sta readyBuf
+    ; Column of the walker, and the same in PAN_CLEAN
+    lda w_n
+    lsr
+    adc #0
+    sta $E4
+    sec
+    lda w_dist
+    sbc $E4
+    sta $E4
+    clc
+    adc w_back
+    sta w_k
+    lda #>PAN_CLEAN
+    sta $E5
+    ldx #81
+    stx w_line
+    lda pDrop
+    beq way_cab
+    ldy #1
+    jsr low7.way_no_walker
+way_cab:
+    lda #<adr.SPR_WALKER
+    sta $E0
+    lda #>adr.SPR_WALKER
+    sta $E1
+    lda #24
+    sec
+    sbc pDrop
+    tay
+    jsr low7.way_rows
+    ldx pPose
+    lda way_leg_lo-1,x
+    sta $E0
+    lda way_leg_hi-1,x
+    sta $E1
+    ldy #24
+    jsr low7.way_rows
+    ; The gun points straight ahead: eight pixels in row 99.
+    clc
+    lda BG_LO+99
+    adc w_k
+    sta $E2
+    lda BG_HI+99
+    adc #0
+    sta $E3
+    lda w_fine
+    asl
+    asl
+    ora #2
+    tax
+    ldy #2
+way_gun:
+    lda way_gun_ink,x
+    ora ($E2),y
+    sta ($E2),y
+    dex
+    dey
+    bpl way_gun
+    lda walkerFrame
+    and #3
+    bne way_quiet
+    pla
+    tax
+    pha
+  };
+  PokeyPlay(SFX_STEP, 3);
+  asm {
+way_quiet:
+    lda readyBuf
+    bpl way_quiet
+    lda #<way_front
+    sta $0200
+    lda #>way_front
+    sta $0201
+    inc w_n
+    lda w_dist
+    asl
+    cmp w_n
+    bcc way_there
+    jmp way_step
+way_there:
+    pla
+    tax
+  };
+
+  { Back to the buffers. The third one was not used here. The street comes
+    home, without the walker. }
+  zpSrc := PAN_STREET + 4;
+  zpDst := STREET;
+  asm {
+    txa
+    pha
+    ldx #18
+way_home:
+    ldy #40
+    jsr low7.way_copy
+    clc
+    lda $E0
+    adc #96
+    sta $E0
+    bcc way_home_src
+    inc $E1
+    clc
+way_home_src:
+    lda $E2
+    adc #40
+    sta $E2
+    bcc way_home_dst
+    inc $E3
+way_home_dst:
+    dex
+    bne way_home
+    pla
+    tax
+  };
+  SetView(target);
+  zpMsk := PAN_CLEAN + 38 * 64;
+  asm {
+    lda wx
+    lsr
+    lsr
+    sta w_k
+    txa
+    pha
+    ldx #119
+    ldy #10
+    jsr low7.way_no_walker_plain
+    ; Zero the part of page zero we used, the drawing below looks at it.
+    ldx #w_step-w_first
+    lda #0
+way_zero:
+    sta w_first,x
+    dex
+    bpl way_zero
+    ldx #2
+    lda #$FF
+way_redraw:
+    sta adr.bufScrollX,x
+    dex
+    bpl way_redraw
+    pla
+    tax
+  };
+  curBuf := 2;
+  bufOff := 288;
+  dirtyOff := 2 * MAX_DIRTY;
+  walkMoved := 1;
+  DrawBackground;
+  DrawEntities;
+  SnapshotPMG;
+  readyBuf := 2;
+  asm {
+way_shown:
+    lda readyBuf
+    bpl way_shown
+  };
+  InstallDLI;
+  zpMsk := PAN_CLEAN;
+  asm {
+    lda wx
+    lsr
+    lsr
+    sta w_k
+    txa
+    pha
+    ldx #81
+    ldy #38
+    jsr low7.way_no_walker_plain
+    lda #0
+    sta w_k
+    sta w_line
+    sta w_fine
+    sta w_left
+    sta curBuf
+    sta bufOff
+    sta bufOff+1
+    sta dirtyOff
+    pla
+    tax
+    jmp way_done
+
+    ; DLI on the way: wide lines leave less time, so the one for the street comes
+    ; a line earlier and the pushes make sure that WSYNC waits in the next.
+way_front:
+    pha
+    lda $D40B
+    cmp #$48
+    beq way_front_street
+    jmp INSTALLDLI.dli_front+4
+way_front_street:
+    pha
+    pla
+    pha
+    pla
+    sta $D40A
+    jmp DLI_ADDR+15
+
+way_gun_ink:
+    .byte $3F,$FF,$C0,0,$03,$FF,$FC
+way_leg_lo:
+    .rept 8
+      .byte <(adr.SPR_WALKER+720+144*#)
+    .endr
+way_leg_hi:
+    .rept 8
+      .byte >(adr.SPR_WALKER+720+144*#)
+    .endr
+
+    ; Addresses of all rows for the view w_first, four bytes earlier because
+    ; a scrolled line is fetched wider.
+way_list:
+    sta $E3
+    lda #3
+    sta $E2
+    ldx #0
+way_list_row:
+    ldy #$5E
+    cpx #79
+    beq way_dli
+    cpx #113
+    beq way_dli
+    cpx #127
+    bne way_no_dli
+way_dli:
+    ldy #$DE
+way_no_dli:
+    tya
+    ldy #0
+    sta ($E2),y
+    clc
+    lda BG_LO,x
+    adc w_first
+    sta $E0
+    lda BG_HI,x
+    adc #0
+    sta $E1
+    sec
+    lda $E0
+    sbc #4
+    sta $E0
+    bcs way_list_page
+    dec $E1
+way_list_page:
+    ; The row above serves where ANTIC cannot go on: at the end of 4 KB and
+    ; past the end of the two parts of the panorama.
+    cmp #209
+    bcc way_no_wrap
+    lda $E1
+    and #15
+    cmp #15
+    beq way_above
+way_no_wrap:
+    lda w_first
+    cmp #49
+    bcc way_list_put
+    cpx #PANO_LOW-1
+    beq way_above
+    cpx #PANO_ROWS-1
+    bne way_list_put
+way_above:
+    sec
+    lda $E0
+    sbc #PANO_WB
+    sta $E0
+    bcs way_list_put
+    dec $E1
+way_list_put:
+    iny
+    lda $E0
+    sta ($E2),y
+    iny
+    lda $E1
+    sta ($E2),y
+    clc
+    lda $E2
+    adc #3
+    sta $E2
+    bcc way_list_next
+    inc $E3
+way_list_next:
+    inx
+    cpx #SCR_H
+    bne way_list_row
+    rts
+
+way_here = *
+    org $9E80
+    .local low7,PAN_CODE
+way_no_walker_plain:
+    lda #0
+    sta w_fine
+way_no_walker:            ; the same without a shape
+    lda #<PAN_EMPTY
+    sta $E0
+    lda #>PAN_EMPTY
+    sta $E1
+    stx w_line
+    ; Paint Y rows of the shape at $E0, from w_line on, at column w_k, over the
+    ; clean ones at $E4. w_fine: moved by two pixels.
+way_rows:
+    sty w_left
+way_next_row:
+    ldx w_line
+    clc
+    lda BG_LO,x
+    adc w_k
+    sta $E2
+    lda BG_HI,x
+    adc #0
+    sta $E3
+    ldy #0
+    lda w_fine
+    bne way_moved
+way_plain:
+    lda ($E0),y
+    tax
+    lda ($E4),y
+    and adr.WALKER_HOLE,x
+    ora adr.WALKER_INK,x
+    sta ($E2),y
+    iny
+    cpy #6
+    bne way_plain
+    lda ($E4),y
+    jmp way_seventh
+way_moved:
+    sty $E7               ; ink and hole which come over from the byte before
+    lda #$F0
+    sta $E6
+way_moved_byte:
+    .rept 3
+      lda ($E0),y
+      tax
+      lda PAN_NIBBLE,x
+      ora $E6
+      and ($E4),y
+      ora PAN_NIBBLE+64,x
+      ora $E7
+      sta ($E2),y
+      lda PAN_NIBBLE+192,x
+      sta $E7
+      lda PAN_NIBBLE+128,x
+      sta $E6
+      iny
+    .endr
+    cpy #6
+    bne way_moved_byte
+    ora #$0F
+    and ($E4),y
+    ora $E7
+way_seventh:
+    sta ($E2),y
+    clc
+    lda $E0
+    adc #6
+    sta $E0
+    bcc way_shape_page
+    inc $E1
+    clc
+way_shape_page:
+    lda $E4
+    adc #64
+    sta $E4
+    bcc way_clean_page
+    inc $E5
+way_clean_page:
+    inc w_line
+    dec w_left
+    beq way_rows_done
+    jmp way_next_row
+way_rows_done:
+    rts
+way_clean1:
+    lda #<CLEAN_1
+    sta w_clean
+    lda #>CLEAN_1
+    sta w_clean+1
+    rts
+way_add40:
+    clc
+    lda $E0
+    adc #40
+    sta $E0
+    bcc way_added
+    inc $E1
+way_added:
+    rts
+way_next40:               ; the pointer at Y
+    clc
+    lda $0000,y
+    adc #40
+    sta $0000,y
+    lda $0001,y
+    adc #0
+    sta $0001,y
+    rts
+way_halves:               ; A = high half moved down, Y = low half moved up
+    pha
+    asl
+    asl
+    asl
+    asl
+    tay
+    pla
+    lsr
+    lsr
+    lsr
+    lsr
+    rts
+way_copy:                 ; Y bytes
+    dey
+    lda ($E0),y
+    sta ($E2),y
+    tya
+    bne way_copy
+    rts
+
+way_code_end = *
+    ert way_code_end > PAN_CODE+$100
+    .endl
+    org $9F80
+    .local lowb,PAN_MORE
+way_tables:
+    ldy #0
+    lda #11               ; the pair which covers nothing
+way_empty:
+    sta PAN_EMPTY,y
+    sta PAN_EMPTY+$20,y
+    iny
+    bne way_empty
+    ldx #49
+way_nibble:
+    lda adr.WALKER_HOLE,x
+    jsr low7.way_halves
+    sta PAN_NIBBLE,x
+    tya
+    sta PAN_NIBBLE+128,x
+    lda adr.WALKER_INK,x
+    jsr low7.way_halves
+    sta PAN_NIBBLE+64,x
+    tya
+    sta PAN_NIBBLE+192,x
+    dex
+    bpl way_nibble
+    ldx #29
+way_tail:
+    lda DL_ADDR,x         ; three of them, the rest is overwritten
+    sta PAN_LIST,x
+    sta PAN_LIST+$400,x
+    lda DL_ADDR+151,x
+    sta PAN_LIST+435,x
+    sta PAN_LIST+$400+435,x
+    dex
+    bpl way_tail
+    rts
+    ert * > $B800
+    .endl
+    org way_here
+way_done:
+  };
+end;
+
 procedure UpdateGame;
 var
   i, j, deadCars: Byte;
@@ -3787,14 +4550,7 @@ begin
 
   { Walker movement on the current screen + stomp infantry + mine step }
   walkMoved := 0;
-  if panDue <> 0 then
-  begin
-    { He goes on to the next view by himself. }
-    Inc(walkerFrame, 2);
-    walkMoved := 1;
-    if (walkerFrame and 2) = 0 then PokeyPlay(SFX_STEP, 3);
-  end
-  else if walkDir <> 0 then
+  if walkDir <> 0 then
   begin
     if walkDir < 0 then
     begin
@@ -3802,7 +4558,7 @@ begin
     end
     else
     begin
-      if wx < 136 then begin Inc(wx, 2); Dec(walkerFrame); walkMoved := 1; end;
+      if wx < 134 then begin Inc(wx, 2); Dec(walkerFrame); walkMoved := 1; end;
     end;
 
     if (stepTimer <> walkerFrame) and ((walkerFrame and 3) = 0) then
@@ -4318,19 +5074,8 @@ begin
       end
       else if scrollX <> i then
       begin
-        { On the way to the next view. The panorama is a loop. }
-        if scrollX < i then i := i - PANO_WB;
-        j := 1;
-        if Byte(scrollX - i) > 16 then j := 2;
-        i := scrollX;
-        while j > 0 do
-        begin
-          if i = 0 then i := PANO_WB;
-          Dec(i);
-          Dec(j);
-          RollStreet;
-        end;
-        SetView(i);
+        { Buffer 2 is on the screen then, WalkOn needs the others. }
+        if curBuf = 0 then WalkOn(i);
       end
       else
       begin
@@ -4429,7 +5174,6 @@ zero_low:
   color4 := $00;     { four greys, as in the HTML version }
   color2 := $0E;
 
-  SaveStreet;
   InitRowTable;
   BuildDisplayList;
   sdlstl := DL_ADDR;
@@ -4438,6 +5182,7 @@ zero_low:
   PokeyInit;
   PokeyTick;
   if pictBase <> 0 then ShowPicture(0);
+  SaveStreet;          { its second part was the disk buffer }
   sdmctl := 0;
   color0 := $04;
   color1 := $08;

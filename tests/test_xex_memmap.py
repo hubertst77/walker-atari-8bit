@@ -53,6 +53,8 @@ def main():
             continue  # moved under the OS ROM before the screen is cleared
         if (s, e) == (0x9800, 0x9ACF):
             continue  # the train, below the missiles
+        if 0x9B00 <= s and e <= 0x9FFF:
+            continue  # runs once, before the players are cleared
         for name, rs, re_ in RESERVED:
             if not (e < rs or s > re_):
                 raise AssertionError(

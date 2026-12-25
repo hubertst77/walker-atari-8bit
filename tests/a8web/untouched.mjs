@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const { Atari, AtrImage, Joystick } = await import(pathToFileURL(path.join(process.cwd(), 'node_modules/@sfotty-pie/a8/dist/index.js')));
 const [file, listing] = process.argv.slice(2), rd = f => new Uint8Array(fs.readFileSync(f)), text = fs.readFileSync(listing, 'latin1');
-const sym = n => parseInt(text.match(new RegExp(`^[ \\t]*\\d+\\s*= ([0-9A-F]{4})\\s+${n.replace('.', '\\.')}\\s*=`, 'm'))[1], 16);
+const names = {}, sym = n => names[n] ??= parseInt(text.match(new RegExp(`^[ \\t]*\\d+\\s*= ([0-9A-F]{4})\\s+${n.replace('.', '\\.')}\\s*=`, 'm'))[1], 16);
 const m = new Atari({ xl: true, tvSystem: 'pal', os: rd('os.rom') });
 m.insertDisk(new AtrImage(rd(file)));
 const mem = a => m.mmu.read(a, 0), put = (n, ...v) => v.forEach((b, i) => m.mmu.write(sym(n) + i, b, 0));
@@ -21,7 +21,7 @@ const buffers = () => settle() ?? [[0xA000, 4080], [0xB000, 1680], [0x0800, 2040
   .map(([a, n]) => Array.from({ length: n }, (_, i) => mem(a + i)));
 const GONE = { 'adr.SOLACT': 6, 'adr.TANKACT': 2, 'adr.MINEACT': 3, 'adr.SNACT': 2, 'adr.PARAACT': 3, 'adr.BOMBACT': 3, 'adr.EXPACT': 3,
   'adr.PSHACT': 3, 'adr.ESHACT': 4, 'adr.FALLY': 2, HELIACT: 1, CLIMBERACT: 1, BOMBTIMER: 1, BOMBERACT: 1, PLANEACT: 1, TRUCKACT: 1,
-  TOWERACT: 1, CRATEACT: 1, FIRECOOL: 1, SPLASHT: 1, MUZZLET: 1 };
+  TOWERACT: 1, CRATEACT: 1, FIRECOOL: 1, SPLASHT: 1, SMOKEX: 1, MUZZLET: 1 };
 let bad = 0, key = -1, cars = 0;
 for (let round = 0; round < 60; round++) {
   if (round === 20) { m.keyboard.pressKey(31); frames(6); m.keyboard.releaseKey(31); frames(200); }   // key 1: the train
@@ -36,6 +36,7 @@ for (let round = 0; round < 60; round++) {
   }
   if (key >= 0) m.keyboard.releaseKey(key);
   key = -1; joy.trigger = false; joy.direction = 0;
+  while (mem(sym('PANDUE'))) frames(1);    // on the way to the next view the enemy block has another use
   put('GAMESTATE', 3); put('OVERTIMER', 255);
   frames(10);
   for (const [n, k] of Object.entries(GONE)) put(n, ...Array(k).fill(0));

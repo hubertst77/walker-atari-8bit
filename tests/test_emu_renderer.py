@@ -143,15 +143,13 @@ def read_byte(output, address):
 
 
 def check_transition(tmp):
-    # One tick chooses the wave, the next ones walk there byte by byte.
-    cmds = initial_commands() + [change('WAVETIMER', [0]), 'cont', change('SCROLLX', [VIEW_OFS[1] + 1]),
-                                'cont', f'm {sym("WAVENUM"):04x} l1',
+    # One tick chooses the wave. Up to three wait for the third buffer, then he walks there.
+    cmds = initial_commands() + [change('WAVETIMER', [0]), *['cont'] * 4, f'm {sym("WAVENUM"):04x} l1',
                                 f'm {sym("SCROLLX"):04x} l1']
     output = run(cmds)
     assert read_byte(output, sym('WAVENUM')) == 2
     assert read_byte(output, sym('SCROLLX')) == VIEW_OFS[1]
-    cmds = initial_commands() + [change('WAVETIMER', [0]), change('WAVENUM', [4]), 'cont',
-                                change('SCROLLX', [VIEW_OFS[4] + 1]), 'cont',
+    cmds = initial_commands() + [change('WAVETIMER', [0]), change('WAVENUM', [4]), change('SCROLLX', [VIEW_OFS[3]]), *['cont'] * 4,
                                 f'm {sym("ZONELEG"):04x} l1', f'm {sym("SCROLLX"):04x} l1',
                                 f'write dfe0 e0ff {tmp}/rows']
     output = run(cmds)

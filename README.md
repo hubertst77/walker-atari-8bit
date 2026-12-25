@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.9
+# Walker 0.3.0-gr15.10
+
+- Płynne przewijanie między falami: 25 kroków na sekundę po 2 piksele, sprzętowo (LMS w każdej linii i HSCROL). Robot idzie w miejscu, a kroki nóg zgadzają się z przesuwem ulicy. Razem z ulicą jadą ciała i wraki.
+- Przejście między falami trwa ok. 1,3 s ruchu (wcześniej 2 s), do drugiej części etapu ok. 4 s.
+- Podczas przejścia broń stygnie. Stare miny, skrzynie i dym znikają.
+- Naprawione: najlepszy wynik dzielił bajt pamięci z rozbryzgiem krwi i mógł pokazać złą liczbę (błąd od gr15.8). Przerwanie obrazu mogło też zepsuć jeden wiersz robota.
+- Kod uruchamiany tylko raz przy starcie leży teraz tam, gdzie potem są duszki, więc nie zajmuje pamięci gry.
+
+## Poprzednio, 0.3.0-gr15.9
+
 
 - Przewijanie tła między falami: robot sam idzie do następnego widoku, a miasto przesuwa się po 4 piksele razem z ciałami, wrakami, minami i dymem. Panorama jest zapętlona, więc przejście do drugiej części etapu też jest ciągłe. Podczas walki tło stoi.
 - Czołg, ciężarówka, mina i skrzynia narysowane od nowa: plandeka i pancerz mają kolor armii danej strefy, widać lufę, koła i szoferkę.

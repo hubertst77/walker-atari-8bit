@@ -29,4 +29,5 @@ sed "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_a
 python3 tools/append_panorama.py build/walker.xex
 python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
 python3 tools/make_atr.py --layout dsdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker-test.atr --no-pictures
+python3 tests/test_overlap.py
 ls -l build/walker.xex build/walker.atr
