@@ -50,9 +50,9 @@ ZONE_SECTORS = 48                # 1 table, 20 upper rows, 24 lower rows and str
 # art box, half width in bytes, height, shades, hp, ticks between shots, muzzle x, y, name
 BOSSES = (
     (None, 0, 0, (), 0, 0, 0, 0, 'ARMORED TRAIN '),
-    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 36, 46, 42, 4, 'SIEGE DOZER   '),
-    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 40, 62, 26, 6, 'ROCKET CARRIER'),
-    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 44, 42, 44, 18, 'ASSAULT SHIP  '),
+    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 36, 46, 38, 5, 'SIEGE DOZER   '),
+    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 40, 62, 22, 4, 'ROCKET CARRIER'),
+    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 44, 42, 46, 18, 'ASSAULT SHIP  '),
 )
 
 
@@ -76,15 +76,107 @@ def boss_sprite(n):
             q[r + 1, c + 1], solid[r + 1, c + 1] = votes.argmax(), True
     if n < 3:                    # stands on the street, where colour 3 belongs to the soldiers
         q[115 - (129 - h):] = np.minimum(q[115 - (129 - h):], 2)
+    if n == 1:                   # the barrel is too thin to survive the shrinking
+        q[4, 27:38], q[5, 27:38], solid[4:6, 27:38] = 3, 2, True
+        q[3:7, 34:37], solid[3:7, 34:37] = 3, True
+        solid[7:12, 25:36] = True   # no flames of the background under it
     key = np.asarray(Image.fromarray((solid * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
     d, m = pack(q), pack(np.where(key, 0, 3))
     return b''.join(a.tobytes() for a in (d[:, :half], d[:, half:], m[:, :half], m[:, half:]))
 
 
-def train_car():
-    car = sprites()['CAR']
-    solid = SOLID[FILES['CAR']]
-    return pack(car).tobytes() + pack(np.where(keyline(car + solid), 0, 3)).tobytes()
+# Armoured train, drawn by hand: . empty, 0 black, 1 shadow, 2 plate, 3 light. The lower
+# 14 rows are on the street, where colour 3 belongs to the soldiers. It drives to the right.
+TRAIN = (
+    """
+    ....................
+    .....33333..........
+    ....3222223.........
+    ....32222223333333..
+    ....32112222222223..
+    ....21222221111111..
+    .....111111.........
+    .333333333333333333.
+    .322222222222222223.
+    .212121212121212121.
+    .222222222222222222.
+    .211112211112211112.
+    .210012210012210012.
+    .222222222222222222.
+    .121212121212121212.
+    .111111111111111111.
+    22222222222222222222
+    11111111111111111111
+    ..222..222....222...
+    .21012.1012..21012..
+    .20202.0202..20202..
+    .21012.1012..21012..
+    ..222..222....222...
+    ....................
+    """, """
+    ....................
+    ....................
+    ....................
+    ....................
+    ....................
+    ...33333333333333...
+    ..3222222222222223..
+    .333333333333333333.
+    .111111111111111111.
+    .232212333332122232.
+    .222212221222122222.
+    .211212212122121122.
+    .200212122212120022.
+    .211212212122121122.
+    .222212221222122222.
+    .111111111111111111.
+    22222222222222222222
+    11111111111111111111
+    ..222..222....222...
+    .21012.1012..21012..
+    .20202.0202..20202..
+    .21012.1012..21012..
+    ..222..222....222...
+    ....................
+    """, """
+    ............33333...
+    .33333333....3221...
+    .32222222....3221...
+    ..211112.....3221...
+    ..213312.33..3221...
+    ..213312322..3221...
+    ..2133123333333333..
+    ..21111232222222223.
+    ..222222222122221223
+    ..211112212122221221
+    ..222222212122221221
+    ..211112221122221120
+    ..212212221122221121
+    ..211112221122221122
+    ..222222111111111112
+    .111111111111111111.
+    22222222222222222222
+    11111111111111111122
+    ..222...222..222.122
+    .21012.21012.1012.12
+    .20202.20202.0202.12
+    .21012.21012.1012...
+    ..222...222..222....
+    ....................
+    """)
+
+
+def train_cars():
+    """Gun car, wagon, engine: 120 bytes of picture and 120 of mask each."""
+    out = b''
+    for art in TRAIN:
+        rows = art.split()
+        assert len(rows) == 24 and all(len(r) == 20 for r in rows)
+        q = np.array([[max(' 0123'.find(c) - 1, 0) for c in r] for r in rows])
+        solid = np.array([[c != '.' for c in r] for r in rows])
+        assert q[10:].max() < 3
+        out += pack(q).tobytes() + pack(np.where(keyline(solid), 0, 3)).tobytes()
+    return out
 
 
 def zone_panorama(art):
@@ -130,7 +222,7 @@ def zone_blob(n):
     strip = pack(pano)[:SKY_ROWS]
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
-    blob += (boss_sprite(n) if n else train_car()).ljust(3 * 256, b'\0')
+    blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
     return blob
 
@@ -218,7 +310,7 @@ def keyline(q):
 
 
 SOLID = {}
-FILES = {'TANK': 'tank/00.png', 'TRUCK': 'truck/00.png', 'CAR': 'train/freight.png', 'TOWER': 'tower-v2.png', 'MINE': 'mine-0.png'}
+FILES = {'TANK': 'tank/00.png', 'TRUCK': 'truck/00.png', 'TOWER': 'tower-v2.png', 'MINE': 'mine-0.png'}
 
 
 def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True, weight=(1, 1, 1.05, 1.25)):
@@ -299,13 +391,12 @@ def sprites():
         'PARA_1': small('paratrooper/02.png', 8, 12, 8, 12, air),
         'MINE': small('mine-0.png', 8, 5, 8, 5, street_grey, weight=line),
         'TRUCK': small('truck/00.png', 24, 12, 24, 12, street_grey, flip=True, weight=line),
-        'CAR': small('train/freight.png', 20, 14, 20, 14, street_grey, weight=line),
         'TOWER': small('tower-v2.png', 14, 28, 16, 28, street_grey, 1, weight=line),
         'CRATE': small('supply.png', 8, 12, 8, 12, air),
     }
     # The top of the tower stands above the street band, where colour 3 is white.
     top = s['TOWER'][:14].copy()
-    for name in ('TANK', 'TRUCK', 'CAR', 'MINE', 'TOWER'):
+    for name in ('TANK', 'TRUCK', 'MINE', 'TOWER'):
         s[name] = shade(s[name])
     s['TOWER'][:14] = top
     return s
@@ -318,6 +409,7 @@ def build():
                  f'  STREET_ROWS = {STREET_ROWS};\n@TABLES@', src)
     # One table per blast colour set, six phases of 36 bytes each.
     src = re.sub(r'  SPR_CAR_[DM]:[^;]*;\n?', '', src)
+    src = re.sub(r'CAR_H     = 14;.*', 'CAR_H     = 24;', src)
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
     phases = [explosion(n, 12, 12) for n in range(6)]
     exp = {'SPR_EXPA_D': phases}     # the game derives the street set, see StreetBlasts
@@ -379,7 +471,7 @@ def build():
     high = players + strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     assert len(high) == 720 + (SKY_ROWS - LOW_ROWS) * STRIP_WB + STREET_ROWS * 40 == 6808
     high += tilted                   # goes to $1E88
-    high += train_car()              # goes to $9800, below the missiles
+    (ROOT / 'assets_bin/train.bin').write_bytes(train_cars())      # goes to $9800
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
     (ROOT / 'assets_bin/campaign.bin').write_bytes(b''.join(map(zone_blob, range(len(ZONES)))))
     return assets, pano, players

@@ -25,7 +25,7 @@ const
   CRATE_H   = 12;   { 12 rows tall }
 
   CAR_WB    = 5;    { 20 px wide }
-  CAR_H     = 14;   { 14 rows tall }
+  CAR_H     = 24;
 
   HELI_WB   = 4;    { 16 px wide }
   HELI_H    = 12;   { 12 rows tall }
