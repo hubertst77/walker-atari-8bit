@@ -155,7 +155,7 @@ def test_embedded_asset_budget():
     required_syms = [
         "BG_BERLIN_DATA", "SPR_WALKER_0_D", "SPR_CAR_D", "SPR_SOL_FLIP_D",
         "SPR_BOMBER_0_D", "SPR_PLANE_0_D", "SPR_PARA_0_D",
-        "SPR_TRUCK_D", "SPR_TOWER_D", "SPR_EXP_0_D",
+        "SPR_TRUCK_D", "SPR_TOWER_D", "SPR_EXPA_D",
     ]
     for sym in required_syms:
         assert sym in text, f"Missing symbol {sym} in stage1_assets.inc"
