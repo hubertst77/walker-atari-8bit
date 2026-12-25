@@ -13,7 +13,7 @@
     $0400 - $047F : game state
     $0480 - $052F : entity arrays
     $0540 - $0617 : blasts for the street palette
-    $0618 - $067F : more game state
+    $0618 - $067F : sound channels, buffers and PMG state
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
     $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
@@ -158,22 +158,32 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   ROW_ADDR: array[0..431] of Word absolute $FC98;
-  curBuf: Byte;
-  bufOff: Word;
-  dirtyOff: Byte;
-  bufScrollX: array[0..2] of Byte;
-  dirtyCnt:   array[0..2] of Byte;
-  readyBuf: Byte;          { finished buffer waiting for a VBL, or $FF }
-  lastFlip: Byte;          { clock value of the last buffer change }
-  lastKey:  Byte;
-  drawPose: Byte;          { legs of the frame being drawn: 0 idle, 1..8 stride }
-  headPose: Byte;          { 0 level, 1 and 2 raised, 3 lowered; follows the gun }
-  bufWalk: array[0..2] of Byte;  { byte column of the walker in each buffer }
-  drawDrop: Byte;          { cab lines missing at the top, 24 for a wreck }
-  oldPose, oldDrop, oldHead: Byte;  { what the players hold now }
+  curBuf: Byte absolute $0634;
+  bufOff: Word absolute $0635;
+  dirtyOff: Byte absolute $0637;
+  bufScrollX: array[0..2] of Byte absolute $0638;
+  dirtyCnt: array[0..2] of Byte absolute $063B;
+  readyBuf: Byte absolute $063E;          { finished buffer waiting for a VBL, or $FF }
+  lastFlip: Byte absolute $063F;          { clock value of the last buffer change }
+  lastKey: Byte absolute $0640;
+  drawPose: Byte absolute $0641;          { legs of the frame being drawn: 0 idle, 1..8 stride }
+  headPose: Byte absolute $0642;          { 0 level, 1 and 2 raised, 3 lowered; follows the gun }
+  bufWalk: array[0..2] of Byte absolute $0643;  { byte column of the walker in each buffer }
+  drawDrop: Byte absolute $0646;          { cab lines missing at the top, 24 for a wreck }
+  oldPose: Byte absolute $0647;  { what the players hold now }
+  oldDrop: Byte absolute $0648;
+  oldHead: Byte absolute $0649;
   { State belonging to the finished buffer. PMG follows its flip. }
-  pEshAct, pEshX, pEshY: array[0..3] of Byte;
-  pHpos0, pCy, pFlash, pCab, pPose, pDrop, pHead: Byte;
+  pEshAct: array[0..3] of Byte absolute $064A;
+  pEshX: array[0..3] of Byte absolute $064E;
+  pEshY: array[0..3] of Byte absolute $0652;
+  pHpos0: Byte absolute $0656;
+  pCy: Byte absolute $0657;
+  pFlash: Byte absolute $0658;
+  pCab: Byte absolute $0659;
+  pPose: Byte absolute $065A;
+  pDrop: Byte absolute $065B;
+  pHead: Byte absolute $065C;
   dirtyX:     array[0..83] of Byte absolute $DE90;
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;

@@ -41,7 +41,13 @@ const
   SFX_DECAY:  array[0..12] of Byte = ( 18,  24,  12,  12,  24,  24,  10,  12,  28,  20,  14,  16,  12);
 
 var
-  chFrames, chPrio, chAudf, chStep, chDist, chVol, chDecay: array[0..3] of Byte;
+  chFrames: array[0..3] of Byte absolute $0618;
+  chPrio: array[0..3] of Byte absolute $061C;
+  chAudf: array[0..3] of Byte absolute $0620;
+  chStep: array[0..3] of Byte absolute $0624;
+  chDist: array[0..3] of Byte absolute $0628;
+  chVol: array[0..3] of Byte absolute $062C;
+  chDecay: array[0..3] of Byte absolute $0630;
 
 procedure PokeyInit;
 begin
