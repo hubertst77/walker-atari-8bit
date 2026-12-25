@@ -356,6 +356,7 @@ var
   muzzleX: Byte absolute $0521;       { flash at the gun of the boss }
   muzzleY: Byte absolute $0522;
   muzzleT: Byte absolute $0523;
+  shotSize: Byte absolute $0524;
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
   carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
@@ -591,8 +592,23 @@ next_m:
     dex
     bpl draw_m
     ; Heart of a blast: M2 and M3 side by side, two pixels per bit.
+    ; Rockets of the carrier are four times wider than bullets, and white.
     ldx #0
+    lda trainAct
+    beq shot_size
+    lda zoneNum
+    cmp #2
+    bne shot_size
+    dex
+shot_size:
+    stx shotSize
+    clc
     lda #$3C
+    inx
+    bne shot_plain
+    lda #$0E
+shot_plain:
+    ldx shotSize
     ldy pCoreY
     sty oldCore
     beq core_size
@@ -611,7 +627,10 @@ core_line:
     and #15
     cmp #12
     bne core_line
-    ldx #$50
+    lda shotSize
+    and #$0F
+    ora #$50
+    tax
     lda #$2A
 core_size:
     stx $D00C
@@ -1771,10 +1790,10 @@ end;
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
-  { ...3.... / .3.33.3. / 33333333, then its mask }
+  { A star of 8x5 pixels, then its mask }
   MuzzleFlash: array[0..19] of Byte = (
-    $03,$00, $33,$CC, $FF,$FF, $33,$CC, $03,$00,
-    $FC,$FF, $CC,$33, $00,$00, $CC,$33, $FC,$FF);
+    $03,$C0, $3F,$FC, $FA,$AF, $3F,$FC, $03,$C0,
+    $F0,$0F, $00,$00, $00,$00, $00,$00, $F0,$0F);
 var
   i, wf, sxb, r: Byte;
   bossPtr: Word;
