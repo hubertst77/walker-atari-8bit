@@ -1,5 +1,5 @@
 {
-  Walker Atari 8-bit - Playable Stage 1: BERLIN 1944
+  Walker Atari 8-bit - Berlin, Los Angeles, Middle East, War 2420
   Compiler: Mad-Pascal 1.7.x + MADS
   Target:   Atari 800XL / 65XE / 130XE (64 KB RAM), PAL/NTSC
 
@@ -2133,6 +2133,8 @@ load_flip:
   PokeyInit;
   lastKey := $FF;
   CH := KEY_NONE;
+  { Yellow would be lost against the desert sun. }
+  if zoneNum = 2 then pcolr0 := $AE else pcolr0 := $1E;
   palNew := 1;
 end;
 

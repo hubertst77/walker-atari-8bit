@@ -31,6 +31,10 @@ const m = new Atari({ xl: true, tvSystem: 'pal', os: rd('os.rom'), basic: has('-
 m.insertDisk(file.endsWith('.xex') ? buildBootDisk(rd(file)) : new AtrImage(rd(file)));
 const reg = new Uint8Array(0x20);
 for (let a = 0; a < 0x20; a++) m.observeWrite(0xD000 + a, (_, v) => { reg[a] = v; });
+// The list ANTIC runs now; the shadow may already name the next one.
+let list = 0;
+m.observeWrite(0xD402, (_, v) => { list = list & 0xFF00 | v; });
+m.observeWrite(0xD403, (_, v) => { list = list & 0xFF | v << 8; });
 const mem = a => m.mmu.read(a, 0);
 const S = Object.fromEntries(['GAMESTATE', 'ZONENUM', 'LIVES', 'SHIELD', 'ZONELEG', 'WAVENUM', 'TRAINACT', 'FRAMECNT', 'CX', 'CY', 'WX',
   'WALKERFRAME', 'WALKMOVED', 'SCROLLX', 'FIRECOOL'].map(n => [n, sym(n)]));
@@ -41,7 +45,7 @@ let seed = 7;
 const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff, (seed >> 8) % n);
 
 function expected() {
-  const dl = mem(0x230) | mem(0x231) << 8, map = DLS[dl];
+  const dl = list, map = DLS[dl];
   if (!map) return false;
   const [a, split, b] = map, pf = [mem(0x2C8), mem(0x2C4), mem(0x2C5), mem(0x2C6)];
   const street = [pf[0], pf[1], mem(0x691), mem(0x68C)], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
@@ -72,7 +76,7 @@ const gaps = {}, ticks = {}, seen = new Set(), rowsBad = {};
 const N = +count, poses = {};
 for (let f = 0; f < N; f++) {
   for (let i = 0; i < SAMPLE; i++) m.cycle();
-  const dl = mem(0x230) | mem(0x231) << 8, ready = started || (mem(0xD301) === 0xFE && DLS[dl] && mem(S.FRAMECNT) > 6);
+  const dl = list, ready = started || (mem(0xD301) === 0xFE && DLS[dl] && mem(S.FRAMECNT) > 6);
   let valid = false;
   if (ready) { if (!started) started = f; valid = f > started + 4 && expected(); }
   for (let i = SAMPLE; i < FRAME; i++) m.cycle();
@@ -91,8 +95,8 @@ for (let f = 0; f < N; f++) {
     }
   }
   const state = mem(S.GAMESTATE), scene = `${mem(S.ZONENUM)}${mem(S.ZONELEG)}${mem(S.WAVENUM)}${mem(S.TRAINACT)}${state}`;
-  // --hop N: clear the zone every N frames to visit all of them.
-  if (has('--hop') && f % +after('--hop') === 0 && state === 0) m.mmu.write(S.GAMESTATE, 2, 0);
+  // --hop N: clear the zone every N frames to visit all of them; --hold Z: play zone Z in full.
+  if (has('--hop') && !(has('--hold') && mem(S.ZONENUM) === +after('--hold')) && f % +after('--hop') === 0 && state === 0) m.mmu.write(S.GAMESTATE, 2, 0);
   if (state === 2 && prevState !== 2) clears++;
   prevState = state;
   if (!seen.has(scene)) { seen.add(scene); if (dir) fs.writeFileSync(`${dir}/scene-${scene}.raw`, m.frame); }
