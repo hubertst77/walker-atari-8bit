@@ -1290,27 +1290,77 @@ sn_split_done:
   end;
 end;
 
-{ Double-size caption from the OS ROM font, 16 rows high on black. }
-procedure DrawBigText(s: string[12]; xb, y: Byte);
+{ Double-size caption, 12 cells of the OS ROM font. Bytes are the low
+  halves of glyph addresses in page $E1 (A..Z), 0 skips a cell. All rows
+  used are above the ANTIC split, so they are 40 bytes apart. }
+procedure DrawCaption(ofs, y: Byte);
 const
   Wide: array[0..15] of Byte = (
     $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF);
-var
-  i, r, b: Byte;
-  font, dst: Word;
+  Caption: array[0..35] of Byte = (   { STAGE CLEAR, GAME OVER, PRESS RETURN }
+    $98,$A0,$08,$38,$28,$00,$18,$60,$28,$08,$90,$00,
+    $00,$38,$08,$68,$28,$00,$78,$B0,$28,$90,$00,$00,
+    $80,$90,$28,$98,$98,$00,$90,$28,$A0,$A8,$90,$70);
 begin
-  for i := 1 to Length(s) do
-  begin
-    font := $E000 + Word(Ord(s[i]) - 32) shl 3;
-    for r := 0 to 15 do
-    begin
-      b := Peek(font + (r shr 1));
-      dst := ROW_ADDR[bufOff + y + r] + xb;
-      Poke(dst, Wide[b shr 4]);
-      Poke(dst + 1, Wide[b and 15]);
-    end;
-    Inc(xb, 2);
-  end;
+  zpDst := ROW_ADDR[bufOff + y] + 8;
+  asm {
+    txa
+    pha
+    lda #$E1
+    sta $E1
+    lda #12
+    sta $E6
+cap_next:
+    ldx ofs
+    lda adr.Caption,x
+    beq cap_skip
+    sta $E0
+    lda $E2
+    sta $E4
+    lda $E3
+    sta $E5
+    lda #0
+    sta $E7
+cap_row:
+    lda $E7
+    lsr
+    tay
+    lda ($E0),y
+    pha
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda adr.Wide,x
+    ldy #0
+    sta ($E4),y
+    pla
+    and #15
+    tax
+    lda adr.Wide,x
+    iny
+    sta ($E4),y
+    clc
+    lda $E4
+    adc #40
+    sta $E4
+    bcc cap_same_page
+    inc $E5
+cap_same_page:
+    inc $E7
+    lda $E7
+    cmp #16
+    bne cap_row
+cap_skip:
+    inc ofs
+    inc $E2
+    inc $E2
+    dec $E6
+    bne cap_next
+    pla
+    tax
+  };
 end;
 
 procedure DrawEntities;
@@ -1520,15 +1570,10 @@ begin
     end;
 
   { Restart clears both buffers, so the caption needs no dirty rectangle. }
-  if gameState = ST_CLEAR then
+  if (gameState <> ST_PLAY) and (overTimer < WRECK_TICK) then
   begin
-    DrawBigText('STAGE CLEAR', 9, 3);
-    DrawBigText('PRESS RETURN', 8, 22);
-  end
-  else if (gameState = ST_OVER) and (overTimer < WRECK_TICK) then
-  begin
-    DrawBigText('GAME OVER', 11, 3);
-    DrawBigText('PRESS RETURN', 8, 22);
+    if gameState = ST_CLEAR then DrawCaption(0, 3) else DrawCaption(12, 3);
+    DrawCaption(24, 22);
   end;
 end;
 
