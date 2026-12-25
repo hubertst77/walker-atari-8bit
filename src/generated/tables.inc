@@ -22,7 +22,7 @@ const
   );
 
   { Zone palettes: (COLBK, COLPF0, COLPF1, COLPF2) }
-  ZONE_PAL_BERLIN: array[0..3] of Byte = ($00, $04, $08, $0C);
+  ZONE_PAL_BERLIN: array[0..3] of Byte = ($00, $02, $06, $0E);
   ZONE_PAL_LA:     array[0..3] of Byte = ($60, $62, $66, $6C);
   ZONE_PAL_ME:     array[0..3] of Byte = ($10, $14, $28, $1E);
   ZONE_PAL_WAR:    array[0..3] of Byte = ($B0, $B2, $B6, $BC);

@@ -836,8 +836,10 @@ body_third:
       dex
       dey
       cpy xb
-      bcc body_finish0
+      bcc body_finish2
       jmp body_third
+body_finish2:
+      jmp body_done
 body_first:
       .rept 17
         lda adr.BG_BERLIN_DATA+64*(63+#),x
