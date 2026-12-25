@@ -784,6 +784,13 @@ ker_clock:
     sta DLI_ADDR+17
     lda adr.ZONE_INFO+44
     sta DLI_ADDR+12
+    ldx #$1E             ; yellow crosshair, lost against the desert sun
+    lda zoneNum
+    cmp #2
+    bne ker_cross
+    ldx #$AE
+ker_cross:
+    stx $02C0
     lda #0
     sta palNew
 ker_no_palette:
@@ -2133,8 +2140,6 @@ load_flip:
   PokeyInit;
   lastKey := $FF;
   CH := KEY_NONE;
-  { Yellow would be lost against the desert sun. }
-  if zoneNum = 2 then pcolr0 := $AE else pcolr0 := $1E;
   palNew := 1;
 end;
 
