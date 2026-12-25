@@ -56,7 +56,7 @@ def main():
                 raise AssertionError(
                     f"MEMORY OVERLAP: segment ${s:04X}..${e:04X} collides with {name} ${rs:04X}..${re_:04X}!"
                 )
-    assert (0xA000, 0xBB6F, 7024) in segs, "Missing high RAM segment"
+    assert (0xA000, 0xBBFB, 7164) in segs, "Missing high RAM segment"
     assert runad is not None, "Missing RUNAD ($02E0) vector in XEX!"
     # Check RUNAD points inside a loaded segment
     assert any(s <= runad <= e for s, e, _ in segs), f"RUNAD ${runad:04X} outside all segments!"

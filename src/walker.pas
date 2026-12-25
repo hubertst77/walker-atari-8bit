@@ -10,8 +10,10 @@
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
+    $0400 - $047F : game state
     $0480 - $052F : entity arrays
     $0540 - $0617 : blasts for the street palette
+    $0618 - $067F : more game state
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
     $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
@@ -179,49 +181,66 @@ var
   zpVal: Byte absolute $E7;
 
   { Game state }
-  gameState:   Byte;
-  zoneNum:     Byte;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
-  zoneSec:     Word;       { next disk sector of the zone being loaded }
-  zoneBase:    Word;       { first sector of the zones, 0 = not started from our disk }
-  trainer:     Byte;       { E: shots do no harm, for tests }
-  jumpBoss:    Byte;       { keys 1..4: start just before the boss }
-  bossCol:     Byte;       { byte column + 16 }
-  bossRow:     Byte;       { top line }
-  bossDir, bossTick, bossHp, hudBoss: Byte;
-  blitCut:     Byte;       { columns hidden behind the left edge }
-  pCoreX, pCoreY, pCore, oldCore: Byte;  { orange heart of a blast, made of M2 and M3 }
-  palNew:      Byte;       { 1 = take the zone palette with the next picture }
-  zoneLeg:     Byte;       { 0 = 1/2, 1 = 2/2 }
-  waveNum:     Byte;       { 0..4 }
-  waveTimer:   Byte;
-  score:       Word;
-  lives:       Byte;
-  overTimer:   Byte;       { destruction sequence after the last life }
-  shield:      SmallInt;
-  heat:        SmallInt;
-  overheated:  Byte;       { 0 or 1 }
-  hudLeg, hudWave, hudLives, hudHeat, hudShield, hudOverheat, hudMessage: Byte;
-  hudScore: Word;
-  hudDirty:    Byte;       { 0 or 1 }
-  fireCool:    Byte;
-  walkDir:     SmallInt;   { -1 left, 0 idle, 1 right }
-  walkerFrame: Byte;
-  walkMoved:   Byte;       { 1 if the walker actually moved this frame }
-  stepTimer:   Byte;
-  flashTimer:  Byte;
-  scrollX:     Byte;       { byte offset of the view in the panorama }
-  frameCnt:    Byte;
-  frameStart:  Byte;
-  aliveCnt:    Byte;
+  gameState: Byte absolute $0400;
+  zoneNum: Byte absolute $0401;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
+  zoneSec: Word absolute $0402;       { next disk sector of the zone being loaded }
+  zoneBase: Word absolute $0404;       { first sector of the zones, 0 = not started from our disk }
+  trainer: Byte absolute $0406;       { E: shots do no harm, for tests }
+  jumpBoss: Byte absolute $0407;       { keys 1..4: start just before the boss }
+  bossCol: Byte absolute $0408;       { byte column + 16 }
+  bossRow: Byte absolute $0409;       { top line }
+  bossDir: Byte absolute $040A;
+  bossTick: Byte absolute $040B;
+  bossHp: Byte absolute $040C;
+  hudBoss: Byte absolute $040D;
+  blitCut: Byte absolute $040E;       { columns hidden behind the left edge }
+  pCoreX: Byte absolute $040F;  { orange heart of a blast, made of M2 and M3 }
+  pCoreY: Byte absolute $0410;
+  pCore: Byte absolute $0411;
+  oldCore: Byte absolute $0412;
+  palNew: Byte absolute $0413;       { 1 = take the zone palette with the next picture }
+  zoneLeg: Byte absolute $0414;       { 0 = 1/2, 1 = 2/2 }
+  waveNum: Byte absolute $0415;       { 0..4 }
+  waveTimer: Byte absolute $0416;
+  score: Word absolute $0417;
+  lives: Byte absolute $0419;
+  overTimer: Byte absolute $041A;       { destruction sequence after the last life }
+  shield: SmallInt absolute $041B;
+  heat: SmallInt absolute $041D;
+  overheated: Byte absolute $041F;       { 0 or 1 }
+  hudLeg: Byte absolute $0420;
+  hudWave: Byte absolute $0421;
+  hudLives: Byte absolute $0422;
+  hudHeat: Byte absolute $0423;
+  hudShield: Byte absolute $0424;
+  hudOverheat: Byte absolute $0425;
+  hudMessage: Byte absolute $0426;
+  hudScore: Word absolute $0427;
+  hudDirty: Byte absolute $0429;       { 0 or 1 }
+  fireCool: Byte absolute $042A;
+  walkDir: SmallInt absolute $042B;   { -1 left, 0 idle, 1 right }
+  walkerFrame: Byte absolute $042D;
+  walkMoved: Byte absolute $042E;       { 1 if the walker actually moved this frame }
+  stepTimer: Byte absolute $042F;
+  flashTimer: Byte absolute $0430;
+  scrollX: Byte absolute $0431;       { byte offset of the view in the panorama }
+  frameCnt: Byte absolute $0432;
+  frameStart: Byte absolute $0433;
+  aliveCnt: Byte absolute $0434;
 
   { Walker & crosshair screen coordinates }
-  wx:      Byte;           { Walker left X in pixels (88..136) }
-  cx, cy:  Byte;           { Crosshair screen coords (6..152, 12..124) }
-  prevP0Y, prevP3Y: Byte;
-  oldShotY: array[0..3] of Byte;
-  gunPrevWX, gunPrevCX, gunPrevCY, gunPrevDrop: Byte;
-  cabDrop: Byte;           { the cab sinks one line during weight transfer }
-  gunX, gunY: array[0..7] of Byte;
+  wx: Byte absolute $0435;           { Walker left X in pixels (88..136) }
+  cx: Byte absolute $0436;           { Crosshair screen coords (6..152, 12..124) }
+  cy: Byte absolute $0437;
+  prevP0Y: Byte absolute $0438;
+  oldShotY: array[0..3] of Byte absolute $0439;
+  gunPrevWX: Byte absolute $043D;
+  gunPrevCX: Byte absolute $043E;
+  gunPrevCY: Byte absolute $043F;
+  gunPrevDrop: Byte absolute $0440;
+  cabDrop: Byte absolute $0441;           { the cab sinks one line during weight transfer }
+  gunX: array[0..7] of Byte absolute $0442;
+  gunY: array[0..7] of Byte absolute $044A;
 
   { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
   { Entities live in the free OS page 4, set to zero at the start }
@@ -230,7 +249,7 @@ var
   solCd:   array[0..MAX_SOL-1] of Byte absolute $048C;
   solReserved: array[0..MAX_SOL-1] of Byte absolute $0492;
   pendingEnemy: array[0..MAX_PENDING-1] of Byte absolute $0498;
-  pendingCnt: Byte;
+  pendingCnt: Byte absolute $0452;
 
   tankAct: array[0..MAX_TANK-1] of Byte absolute $04A8;
   tankX:   array[0..MAX_TANK-1] of Byte absolute $04AA;
@@ -240,8 +259,14 @@ var
   mineAct: array[0..MAX_MINE-1] of Byte absolute $04B0;
   mineX:   array[0..MAX_MINE-1] of Byte absolute $04B3;
 
-  heliAct, heliX, heliY, heliHp, heliCd: Byte;
-  crateAct, crateX, crateY: Byte;
+  heliAct: Byte absolute $0453;
+  heliX: Byte absolute $0454;
+  heliY: Byte absolute $0455;
+  heliHp: Byte absolute $0456;
+  heliCd: Byte absolute $0457;
+  crateAct: Byte absolute $0458;
+  crateX: Byte absolute $0459;
+  crateY: Byte absolute $045A;
 
   snAct:   array[0..MAX_SNIPER-1] of Byte absolute $04B6;
   snX:     array[0..MAX_SNIPER-1] of Byte absolute $04B8;
@@ -249,24 +274,45 @@ var
   snCd:    array[0..MAX_SNIPER-1] of Byte absolute $04BC;
   snFlash: array[0..MAX_SNIPER-1] of Byte absolute $04BE;
 
-  climberAct, climberPhase, climberX, climberY: Byte;
-  climberShakes, climberLastShake, bombTimer: Byte;
-  climberDir: SmallInt;
+  climberAct: Byte absolute $045B;
+  climberPhase: Byte absolute $045C;
+  climberX: Byte absolute $045D;
+  climberY: Byte absolute $045E;
+  climberShakes: Byte absolute $045F;
+  climberLastShake: Byte absolute $0460;
+  bombTimer: Byte absolute $0461;
+  climberDir: SmallInt absolute $0462;
 
-  bomberAct, bomberX, bomberY, bomberHp, bomberCd: Byte;
+  bomberAct: Byte absolute $0464;
+  bomberX: Byte absolute $0465;
+  bomberY: Byte absolute $0466;
+  bomberHp: Byte absolute $0467;
+  bomberCd: Byte absolute $0468;
   bombAct: array[0..MAX_BOMB-1] of Byte absolute $04C0;
   bombX:   array[0..MAX_BOMB-1] of Byte absolute $04C3;
   bombY:   array[0..MAX_BOMB-1] of Byte absolute $04C6;
   bombVy:  array[0..MAX_BOMB-1] of Byte absolute $04C9;
 
-  planeAct, planeX, planeY, planeHp, planeDrop: Byte;
+  planeAct: Byte absolute $0469;
+  planeX: Byte absolute $046A;
+  planeY: Byte absolute $046B;
+  planeHp: Byte absolute $046C;
+  planeDrop: Byte absolute $046D;
   paraAct:  array[0..MAX_PARA-1] of Byte absolute $04CC;
   paraX:    array[0..MAX_PARA-1] of Byte absolute $04CF;
   paraY:    array[0..MAX_PARA-1] of Byte absolute $04D2;
   paraReserved: array[0..MAX_PARA-1] of Byte absolute $04D5;
 
-  truckAct, truckX, truckHp, truckParked, truckCargo, truckCd: Byte;
-  towerAct, towerX, towerHp, towerCd: Byte;
+  truckAct: Byte absolute $046E;
+  truckX: Byte absolute $046F;
+  truckHp: Byte absolute $0470;
+  truckParked: Byte absolute $0471;
+  truckCargo: Byte absolute $0472;
+  truckCd: Byte absolute $0473;
+  towerAct: Byte absolute $0474;
+  towerX: Byte absolute $0475;
+  towerHp: Byte absolute $0476;
+  towerCd: Byte absolute $0477;
 
   expAct:   array[0..MAX_EXP-1] of Byte absolute $04D8;
   expX:     array[0..MAX_EXP-1] of Byte absolute $04DB;
@@ -289,7 +335,7 @@ var
 
   SPR_EXP_D: array[0..215] of Byte absolute $0540;  { blasts without colour 3 }
 
-  trainAct: Byte;
+  trainAct: Byte absolute $0478;
   carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
   carArmed: array[0..MAX_CAR-1] of Byte absolute $0521;
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
@@ -338,18 +384,21 @@ begin
 end;
 
 procedure InstallDLI;
-var
-  dst: PByte;
-  i: Byte;
 begin
-  dst := Pointer(DLI_ADDR);
-  for i := 0 to 47 do
-  begin
-    dst^ := DLI_CODE[i];
-    Inc(dst);
-  end;
-  VDSLST := DLI_ADDR;
-  NMIEN_HW := $C0;
+  asm {
+    ldy #47
+dli_copy:
+    lda adr.DLI_CODE,y
+    sta DLI_ADDR,y
+    dey
+    bpl dli_copy
+    lda #<DLI_ADDR
+    sta $0200
+    lda #>DLI_ADDR
+    sta $0201
+    lda #$C0
+    sta $D40E
+  };
 end;
 
 procedure InitRowTable;
@@ -408,23 +457,28 @@ end;
 procedure InitPMG;
 begin
   FillChar(Pointer(PMG_BASE + $300), $0500, 0);
-  pmbase := Hi(PMG_BASE);
-  gractl := 3;
-  pcolr0 := $1E;    { bright gold crosshair }
-  pcolr1 := $86;    { P1..P3 are the blue body of the walker }
-  pcolr2 := $86;
-  pcolr3 := $86;
-  sizep1 := 0;
-  sizep2 := 0;
-  sizep0 := 0;
-  color3 := $3C;     { GTIA fifth player, common tracer colour }
-  Poke($D00C, 0);
-  FillChar(@oldShotY, 4, 0);
-  gprior := $11;    { players above playfield }
-  prevP0Y := 0;
-  prevP3Y := 0;
-  sizep3 := 0;
-  oldPose := $FF;
+  asm {
+    lda #>PMG_BASE
+    sta $D407
+    lda #3
+    sta $D01D
+    lda #$11             ; players above playfield, missiles are a fifth one
+    sta $026F
+    lda #$1E             ; yellow crosshair, the VBI colours the rest
+    sta $02C0
+    lda #0
+    ldy #3
+pmg_clear:
+    sta $D008,y          ; single width
+    sta adr.oldShotY,y
+    dey
+    bpl pmg_clear
+    sta $D00C
+    sta prevP0Y
+    sta oldCore
+    lda #$FF
+    sta oldPose
+  };
 end;
 
 procedure UpdateCrosshairPMG;
@@ -3546,14 +3600,8 @@ begin
   sdmctl := 0;
   Pause;
 
+  FillChar(Pointer($0400), $0140, 0);
   InstallKernel;
-  zoneNum := 0;
-  palNew := 0;
-  trainer := 0;
-  jumpBoss := 0;
-  blitCut := 0;
-  oldCore := 0;
-  FillChar(Pointer($0480), $00C0, 0);
   StreetBlasts;
 
   color4 := $00;     { four greys, as in the HTML version }
