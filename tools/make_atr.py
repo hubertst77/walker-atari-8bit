@@ -148,37 +148,9 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
 
 
 def collect_assets(assets_root: str) -> list[tuple[str, bytes]]:
-    blobs: list[tuple[str, bytes]] = []
-    # Zones (8 panoramas)
-    zdir = os.path.join(assets_root, "zones")
-    for fname in sorted(os.listdir(zdir)):
-        if fname.endswith(".bin"):
-            tag = fname[:-4].upper()[:8]
-            with open(os.path.join(zdir, fname), "rb") as f:
-                blobs.append((tag, f.read()))
-    # Concatenate sprites into one blob SPRITES
-    sdir = os.path.join(assets_root, "sprites")
-    sbuf = bytearray()
-    for fname in sorted(os.listdir(sdir)):
-        if fname.endswith(".bin"):
-            with open(os.path.join(sdir, fname), "rb") as f:
-                sbuf.extend(f.read())
-    blobs.append(("SPRITES", bytes(sbuf)))
-    # Concatenate bosses into one blob BOSSES
-    bdir = os.path.join(assets_root, "bosses")
-    bbuf = bytearray()
-    for fname in sorted(os.listdir(bdir)):
-        if fname.endswith(".bin"):
-            with open(os.path.join(bdir, fname), "rb") as f:
-                bbuf.extend(f.read())
-    blobs.append(("BOSSES", bytes(bbuf)))
-    # Compact Stage 1 Leg 1 & Leg 2 skyline strips (256x96 = 6144 B) for SIOV streaming
-    for tag, fname in [("BERLINA", "berlin_a_strip.bin"), ("BERLINB", "berlin_b_strip.bin")]:
-        fpath = os.path.join(assets_root, fname)
-        if os.path.exists(fpath):
-            with open(fpath, "rb") as f:
-                blobs.append((tag, f.read()))
-    return blobs
+    """Four zones of 45 sectors, read by LoadZone in walker.pas (second catalog entry)."""
+    with open(os.path.join(assets_root, "campaign.bin"), "rb") as f:
+        return [("ZONES", f.read())]
 
 
 def main():

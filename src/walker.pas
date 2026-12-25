@@ -174,6 +174,10 @@ var
 
   { Game state }
   gameState:   Byte;
+  zoneNum:     Byte;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
+  zoneSec:     Word;       { next disk sector of the zone being loaded }
+  zoneBase:    Word;       { first sector of the zones, 0 = not started from our disk }
+  palNew:      Byte;       { 1 = take the zone palette with the next picture }
   zoneLeg:     Byte;       { 0 = 1/2, 1 = 2/2 }
   waveNum:     Byte;       { 0..4 }
   waveTimer:   Byte;
@@ -652,6 +656,11 @@ begin
   readyBuf := $FF;
   lastFlip := 0;
   lastKey := $FF;
+  { The boot loader leaves the disk catalog at $0700. A plain program
+    file has none and plays Berlin only. }
+  zoneBase := 0;
+  if (Peek($0700) = $57) and (Peek($0701) = $4C) and (Peek($0702) = $4B) and (Peek($0718) = $5A) then
+    zoneBase := Peek($0720) + Word(Peek($0721)) shl 8;
   Poke($0244, 1);          { RESET restarts the machine, the OS RAM is gone }
   asm {
     lda #0
@@ -739,6 +748,21 @@ ker_clock:
     lda ker_dl_hi,y
     sta $0231
     jsr UPDATECROSSHAIRPMG
+    lda palNew
+    beq ker_no_palette
+    lda adr.ZONE_INFO+40
+    sta $02C4
+    lda adr.ZONE_INFO+41
+    sta $02C5
+    lda adr.ZONE_INFO+42
+    sta $02C6
+    lda adr.ZONE_INFO+43
+    sta DLI_ADDR+17
+    lda adr.ZONE_INFO+44
+    sta DLI_ADDR+12
+    lda #0
+    sta palNew
+ker_no_palette:
     lda #$FF
     sta readyBuf
 ker_shadow:
@@ -1898,6 +1922,9 @@ begin
     ClearHudField(7, 3, 2);
     HudChar(Chr(49 + zoneLeg), 31, 3);
     HudChar('/', 35, 3);
+    ClearHudField(0, 3, 7);
+    for messageId := 0 to 5 do
+      HudChar(Chr(ZONE_INFO[45 + messageId]), 3 + messageId shl 2, 3);
     hudLeg := zoneLeg;
   end;
   if hudWave <> waveNum then
@@ -1939,7 +1966,7 @@ begin
     ClearHudField(0, 17, 18);
     case messageId of
       0: HudText('Z/X MOVE FIRE', 3, 17);
-      1: HudText('STAGE 1 CLEAR-RET', 3, 17);
+      1: HudText('ZONE CLEAR-RETURN', 3, 17);
       2: HudText('GAME OVER-RET', 3, 17);
       3: HudText('SHAKE Z/X-BOMB!', 3, 17);
       4: HudText('ARMORED TRAIN', 3, 17);
@@ -1961,7 +1988,6 @@ begin
   FillChar(Pointer(HUD_ADDR), 40, $AA);
   FillChar(Pointer(HUD_ADDR + 40), 880, $55);
   FillChar(Pointer(HUD_ADDR + 920), 40, $00);
-  HudText('BERLIN', 3, 3);
   HudText('/2', 35, 3);
   HudText('W', 54, 3);
   HudText('/4', 62, 3);
@@ -1978,6 +2004,112 @@ begin
   hudMessage := 255;
   hudScore := score xor $FFFF;
   DrawHud;
+end;
+
+{ =========================================================================
+  Zones from the disk
+  ========================================================================= }
+
+{ Read consecutive sectors through $0700. Only the SIO call sees the OS
+  ROM; the data may go to the RAM below it. A failed read is repeated, so
+  the disk can be put back at any time. }
+procedure LoadBlock(dst, len: Word);
+begin
+  zpDst := dst;
+  asm {
+    txa
+    pha
+load_sector:
+    lda $E2
+    pha
+    lda $E3
+    pha
+    lda #$FF
+    sta $D301
+    cli
+    ldx #11
+load_dcb:
+    lda load_table,x
+    sta $0300,x
+    dex
+    bpl load_dcb
+    lda zoneSec
+    sta $030A
+    lda zoneSec+1
+    sta $030B
+    jsr $E459
+    sei
+    lda #0
+    sta $D20E
+    lda #$FE
+    sta $D301
+    pla
+    sta $E3
+    pla
+    sta $E2
+    lda $0303
+    bmi load_sector
+    inc zoneSec
+    bne load_same_page
+    inc zoneSec+1
+load_same_page:
+    ldy #0
+load_copy:
+    lda $0700,y
+    sta ($E2),y
+    iny
+    lda len+1
+    bne load_whole
+    cpy len
+    beq load_done
+load_whole:
+    cpy #0
+    bne load_copy
+    inc $E3
+    dec len+1
+    bne load_sector
+    lda len
+    bne load_sector
+load_done:
+    pla
+    tax
+    jmp load_exit
+load_table:
+    .byte $31,1,$52,$40,0,7,7,0,0,1,0,0
+load_exit:
+  };
+end;
+
+procedure LoadZone(n: Byte);
+begin
+  ClearHudField(0, 17, 18);
+  HudText('LOADING', 3, 17);
+  asm {
+load_flip:
+    lda readyBuf
+    bpl load_flip
+  };
+  PokeyInit;
+  { Buffer 2 disappears under the ROM. If it is on screen now, buffer 0
+    holds the same still scene. }
+  if curBuf = 0 then sdlstl := DL_ADDR;
+  Pause;
+  zoneNum := n;
+  zoneSec := zoneBase;
+  while n > 0 do
+  begin
+    Inc(zoneSec, ZONE_SECTORS);
+    Dec(n);
+  end;
+  LoadBlock(Word(@ZONE_INFO), 51);
+  LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
+  LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
+  if curBuf = 0 then sdlstl := DL2_ADDR;
+  Pause;
+  PokeyInit;
+  lastKey := $FF;
+  CH := KEY_NONE;
+  palNew := 1;
 end;
 
 { =========================================================================
@@ -2006,7 +2138,7 @@ begin
   trainAct := 1;
   for i := 0 to MAX_CAR - 1 do
   begin
-    carHp[i] := TRAIN_HP_INIT[i];
+    carHp[i] := TRAIN_HP_INIT[i] + zoneNum shl 1;
     if i < 3 then carArmed[i] := 1 else carArmed[i] := 0;
     carCd[i] := 35 + i * 14;
     carSx[i] := 4 + i * 20;
@@ -2021,7 +2153,7 @@ procedure SpawnWave(leg, num: Byte);
 var
   i, solCnt: Byte;
 begin
-  solCnt := 2 + num + leg;
+  solCnt := 2 + num + leg + zoneNum;
   if solCnt > MAX_SOL then solCnt := MAX_SOL;
   for i := 0 to solCnt - 1 do
   begin
@@ -2033,15 +2165,15 @@ begin
   { Window snipers (1 per wave, 2 in Leg 2 W3..W4) }
   snAct[0] := 1;
   i := (leg shl 2) + num - 1;
-  snX[0] := SNIPER_X0[i];
-  snY[0] := SNIPER_Y0[i];
+  snX[0] := ZONE_INFO[8 + i];
+  snY[0] := ZONE_INFO[16 + i];
   snCd[0] := 75;
   snFlash[0] := 0;
   if (leg = 1) and (num >= 3) then
   begin
     snAct[1] := 1;
-    snX[1] := SNIPER_X1[i];
-    snY[1] := SNIPER_Y1[i];
+    snX[1] := ZONE_INFO[24 + i];
+    snY[1] := ZONE_INFO[32 + i];
     snCd[1] := 110;
     snFlash[1] := 0;
   end;
@@ -2101,7 +2233,7 @@ begin
   end;
 
   { Tanks & Mines }
-  if ((leg = 0) and (num >= 2)) or (leg = 1) then
+  if (num >= 2) or (leg = 1) or (zoneNum <> 0) then
   begin
     tankAct[0] := 1;
     if truckAct <> 0 then tankX[0] := 28 else tankX[0] := 8;
@@ -2128,8 +2260,8 @@ begin
     heliCd := 45;
   end;
 
-  { Gun Tower on Leg 2 W3 }
-  if (leg = 1) and (num = 3) then
+  { Gun Tower on Leg 2 W3, later zones have one on Leg 1 W2 too }
+  if ((leg = 1) and (num = 3)) or ((zoneNum >= 2) and (leg = 0) and (num = 2)) then
   begin
     towerAct := 1;
     towerX := 20;
@@ -2161,7 +2293,7 @@ begin
   walkerFrame := 0;
   stepTimer := 0;
   flashTimer := 0;
-  SetView(VIEW_OFS[0]);
+  SetView(ZONE_INFO[0]);
   gunPrevWX := $FF;
   cabDrop := 0;
   wx := 124;
@@ -2202,6 +2334,8 @@ begin
     dirtyCnt[i] := 0;
     bufWalk[i] := $FF;
   end;
+
+  hudLeg := 255;
 
   { Immediately deploy Wave 1 so action begins right on boot! }
   SpawnWave(0, 1);
@@ -2404,6 +2538,7 @@ end;
 procedure UpdateInput;
 var
   heldKey, latchKey: Byte;
+  kept: Word;
 begin
   if (STICK0 and 4) = 0 then if cx > 6 then Dec(cx, 3);
   if (STICK0 and 8) = 0 then if cx < 152 then Inc(cx, 3);
@@ -2431,7 +2566,15 @@ begin
     if (latchKey and $3F) = KEY_RETURN then
       if gameState <> ST_PLAY then
       begin
+        { A cleared zone leads to the next one, a lost game repeats it. }
+        kept := 0;
+        if (gameState = ST_CLEAR) and (zoneBase <> 0) then
+        begin
+          LoadZone((zoneNum + 1) and 3);
+          if zoneNum <> 0 then kept := score;
+        end;
         ResetGame;
+        score := kept;
         Exit;
       end;
   end;
@@ -3129,7 +3272,7 @@ begin
         if (eshX[i] >= wx) and (eshX[i] < wx + 20) and (eshY[i] >= GY - WALKER_H) then
         begin
           eshAct[i] := 0;
-          DamageWalker(8);
+          DamageWalker(8 + zoneNum);
         end;
       end;
     end;
@@ -3147,7 +3290,7 @@ begin
       begin
         Inc(waveNum);
         { Advance the backdrop only when the previous wave is cleared. }
-        SetView(VIEW_OFS[(zoneLeg shl 2) + waveNum - 1]);
+        SetView(ZONE_INFO[(zoneLeg shl 2) + waveNum - 1]);
         SpawnWave(zoneLeg, waveNum);
         waveTimer := 20;
       end
@@ -3155,7 +3298,7 @@ begin
       begin
         zoneLeg := 1;
         waveNum := 1;
-        SetView(VIEW_OFS[4]);
+        SetView(ZONE_INFO[4]);
         SpawnWave(1, 1);
         waveTimer := 20;
       end
@@ -3174,6 +3317,8 @@ begin
   Pause;
 
   InstallKernel;
+  zoneNum := 0;
+  palNew := 0;
 
   color4 := $00;     { four greys, as in the HTML version }
   color0 := $04;

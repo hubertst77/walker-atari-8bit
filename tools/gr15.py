@@ -38,6 +38,60 @@ def panorama():
     return q
 
 
+# Zones 2..4 come from the disk. The HTML art of each uses exactly four colours.
+# name, art, colours 0..2 of the shadows, street colour 1, soldiers, class of a wall
+ZONES = (
+    ('BERLIN', None, (0x04, 0x08, 0x0E), 0x0A, 0xBA, None),
+    ('LA    ', 'la', (0x54, 0x58, 0x5C), 0x5A, 0x8C, 1),
+    ('EAST  ', 'me', (0x12, 0x18, 0x1C), 0x1A, 0x0C, 2),
+    ('WAR   ', 'war', (0x94, 0x98, 0x9C), 0x9A, 0x2A, 1),
+)
+ZONE_SECTORS = 45                # 1 table, 20 upper rows, 24 lower rows and street
+
+
+def zone_panorama(art):
+    """176 px of route a and 176 px of route b; 1.4 art pixels each, ground at row 119."""
+    halves = []
+    for route, x0 in (('a', 0), ('b', 170)):
+        rgb = np.asarray(Image.open(ART / 'zones' / f'{art}-{route}.png').convert('RGB')).astype(int).sum(2)
+        cls = np.unique(rgb, return_inverse=True)[1].reshape(rgb.shape)
+        im = Image.fromarray((cls * 80).astype(np.uint8)).crop((x0, 0, x0 + 246, 192))
+        top = np.asarray(im.crop((0, 0, 246, 178)).resize((176, SKY_ROWS), Image.BOX))
+        low = np.asarray(im.crop((0, 178, 246, 192)).resize((176, VIEW_H - SKY_ROWS), Image.BOX))
+        halves.append(np.vstack([top, low]).astype(float) / 80)
+    q = np.digitize(np.hstack(halves), [.5, 1.4, 2.2])
+    for _ in range(2):           # stray dots would look like bullets
+        p = np.pad(q, 1, mode='edge')
+        near = np.stack([p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]])
+        lone = np.all(near != q, axis=0)
+        q = np.where(lone, np.sort(near, axis=0)[1], q)
+    q[115:] = np.minimum(q[115:], 2)
+    return q
+
+
+def zone_pano(n):
+    return panorama() if n == 0 else zone_panorama(ZONES[n][1])
+
+
+def zone_info(n, pano):
+    """51 bytes: views, sniper windows (x0, y0, x1, y1), five colours, name."""
+    name, _, shades, road, men, wall = ZONES[n]
+    spots = sniper_spots(pano, wall)
+    info = list(VIEWS) + [s[i][k] for i in (0, 1) for k in (0, 1) for s in spots]
+    info = bytes(info + [*shades, road, men]) + name.encode()
+    assert len(info) == 51
+    return info
+
+
+def zone_blob(n):
+    pano = zone_pano(n)
+    strip = pack(pano)[:SKY_ROWS]
+    low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
+    blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
+    assert len(blob) == ZONE_SECTORS * 256
+    return blob
+
+
 def street(q):
     s = q[SKY_ROWS:SKY_ROWS + STREET_ROWS, 160:320].copy()
     s[:12] = np.minimum(s[:12], 1)       # calm asphalt behind soldiers and feet
@@ -149,8 +203,9 @@ def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bot
     return out
 
 
-def sniper_spots(pano):
-    """Two darkest window-sized places left of the walker for each view."""
+def sniper_spots(pano, wall=None):
+    """Two window-sized places left of the walker for each view: the darkest ones in
+    Berlin, otherwise the ones best surrounded by the wall colour."""
     spots = []
     for ofs in VIEWS:
         found = []
@@ -158,6 +213,10 @@ def sniper_spots(pano):
             for x in range(12, 81, 4):
                 box = pano[sy - 6:sy + 5, ofs * 4 + x:ofs * 4 + x + 8]
                 around = pano[sy - 9:sy + 8, ofs * 4 + x - 4:ofs * 4 + x + 12]
+                if wall:
+                    cost = np.array([2, 0, .7, 1.5] if wall == 1 else [1, 2, 0, 1])
+                    found.append((cost[around].sum() + abs(sy - 60) * .15, x, sy))
+                    continue
                 found.append((box.sum() * 2 - around.sum() * .35 + abs(sy - 60) * .15, x, sy))
         found.sort()
         first = found[0]
@@ -230,10 +289,10 @@ def build():
     pano = panorama()
     strip = pack(pano)[:SKY_ROWS]
     assets['BG_BERLIN_DATA'] = strip[:LOW_ROWS].tobytes()
-    spots = sniper_spots(pano)
-    table = lambda name, v: f'  {name}: array[0..7] of Byte = ({", ".join(map(str, v))});\n'
-    src = src.replace('@TABLES@', table('VIEW_OFS', VIEWS) + ''.join(
-        table(f'SNIPER_{"XY"[k]}{i}', [s[i][k] for s in spots]) for i in (0, 1) for k in (0, 1)))
+    info = ', '.join(map(str, zone_info(0, pano)))
+    src = src.replace('@TABLES@', f'  ZONE_SECTORS = {ZONE_SECTORS};\n'
+                      '  { eight views, sniper windows, five colours, name; the disk loader replaces it }\n'
+                      f'  ZONE_INFO: array[0..50] of Byte = ({info});\n')
     grids = walker()
     # One table: four cabs (level, 18 and 36 degrees up, 18 down), then nine leg poses.
     cabs, legs = [], []
@@ -277,6 +336,7 @@ def build():
     assert len(high) == 720 + (SKY_ROWS - LOW_ROWS) * STRIP_WB + STREET_ROWS * 40 == 6808
     high += tilted                   # goes to $1E88
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
+    (ROOT / 'assets_bin/campaign.bin').write_bytes(b''.join(map(zone_blob, range(len(ZONES)))))
     return assets, pano, players
 
 

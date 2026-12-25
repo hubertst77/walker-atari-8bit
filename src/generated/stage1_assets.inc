@@ -5,11 +5,9 @@ const
   PANO_ROWS = 119;
   PANO_LOW  = 58;   { rows kept in the program, the rest is under the ROM }
   STREET_ROWS = 18;
-  VIEW_OFS: array[0..7] of Byte = (48, 32, 16, 0, 40, 24, 8, 44);
-  SNIPER_X0: array[0..7] of Byte = (28, 64, 80, 52, 60, 48, 20, 44);
-  SNIPER_Y0: array[0..7] of Byte = (60, 24, 60, 40, 60, 60, 40, 60);
-  SNIPER_X1: array[0..7] of Byte = (52, 16, 36, 24, 32, 80, 68, 16);
-  SNIPER_Y1: array[0..7] of Byte = (24, 60, 72, 40, 24, 24, 72, 24);
+  ZONE_SECTORS = 45;
+  { eight views, sniper windows, five colours, name; the disk loader replaces it }
+  ZONE_INFO: array[0..50] of Byte = (48, 32, 16, 0, 40, 24, 8, 44, 28, 64, 80, 52, 60, 48, 20, 44, 60, 24, 60, 40, 60, 60, 40, 60, 52, 16, 36, 24, 32, 80, 68, 16, 24, 60, 72, 40, 24, 24, 72, 24, 4, 8, 14, 10, 186, 66, 69, 82, 76, 73, 78);
 
   WALKER_WB = 6;    { 24 px wide }
   WALKER_H  = 48;   { 48 rows tall (legs + armored turret head!) }

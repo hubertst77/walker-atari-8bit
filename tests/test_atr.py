@@ -34,7 +34,7 @@ def validate_atr(path: str, expect_engine: bool = False):
         cat = f.read(256)
         assert cat[:4] == b"WLK1", f"Bad catalog magic: {cat[:4]!r}"
         count = cat[4]
-        assert count >= 10, f"Too few entries in WLK1 catalog: {count}"
+        assert count >= 1, f"Too few entries in WLK1 catalog: {count}"
 
         max_sectors = 3 + (payload_bytes - 3 * 128) // secsize
         used_sectors = {1, 2, 3, 4}
@@ -50,12 +50,16 @@ def validate_atr(path: str, expect_engine: bool = False):
                 assert s not in used_sectors, f"{name}: overlapping sector {s}"
                 used_sectors.add(s)
 
-        required = {"BERLIN_A", "BERLIN_B", "LA_A", "LA_B", "ME_A", "ME_B", "WAR_A", "WAR_B", "SPRITES", "BOSSES"}
+        required = {"ZONES"}
         missing = required - set(names)
         assert not missing, f"Missing required catalog entries: {missing}"
         if expect_engine:
             assert "ENGINE" in names, "Missing ENGINE entry in bootable ATR"
-            assert "BERLINA" in names and "BERLINB" in names, "Missing BERLINA/BERLINB strips in bootable ATR"
+            assert names[1] == "ZONES", "The game reads the second catalog entry"
+            start = struct.unpack("<H", cat[32:34])[0]
+            f.seek(16 + 3 * 128 + (start - 4) * 256)
+            campaign = open(os.path.join(ROOT, "assets_bin/campaign.bin"), "rb").read()
+            assert f.read(len(campaign)) == campaign, "zones on the disk differ"
 
     print(f"[PASS] atr: {os.path.basename(path)} valid ({count} entries, {len(used_sectors)}/{max_sectors} sectors, {file_size} B)")
 
