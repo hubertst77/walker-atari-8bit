@@ -328,23 +328,56 @@ begin
 end;
 
 procedure InitRowTable;
-var
-  y: Byte;
 begin
-  for y := 0 to 101 do
-  begin
-    ROW_ADDR[y] := SCREEN_ADDR + Word(y) * SCR_WB;
-    ROW_ADDR[288 + y] := BUF2_P1 + Word(y) * SCR_WB;
-  end;
-  for y := 102 to 143 do
-  begin
-    ROW_ADDR[y] := SCREEN_P2 + Word(y - 102) * SCR_WB;
-    ROW_ADDR[288 + y] := BUF2_P2 + Word(y - 102) * SCR_WB;
-  end;
-  for y := 0 to 50 do
-    ROW_ADDR[144 + y] := BUF1_P1 + Word(y) * SCR_WB;
-  for y := 51 to 143 do
-    ROW_ADDR[144 + y] := BUF1_P2 + Word(y - 51) * SCR_WB;
+  zpDst := Word(@ROW_ADDR[0]);
+  asm {
+    txa
+    pha
+    ldx #0
+row_run:
+    lda row_lo,x
+    sta $E0
+    lda row_hi,x
+    sta $E1
+    lda row_cnt,x
+    sta $E6
+row_next:
+    ldy #0
+    lda $E0
+    sta ($E2),y
+    iny
+    lda $E1
+    sta ($E2),y
+    clc
+    lda $E0
+    adc #40
+    sta $E0
+    bcc row_same_page
+    inc $E1
+row_same_page:
+    clc
+    lda $E2
+    adc #2
+    sta $E2
+    bcc row_same_table
+    inc $E3
+row_same_table:
+    dec $E6
+    bne row_next
+    inx
+    cpx #6
+    bne row_run
+    jmp row_done
+row_lo:
+    .byte <SCREEN_ADDR,<SCREEN_P2,<BUF1_P1,<BUF1_P2,<BUF2_P1,<BUF2_P2
+row_hi:
+    .byte >SCREEN_ADDR,>SCREEN_P2,>BUF1_P1,>BUF1_P2,>BUF2_P1,>BUF2_P2
+row_cnt:
+    .byte 102,42,51,93,102,42
+row_done:
+    pla
+    tax
+  };
 end;
 
 procedure ClearVideoRAM;
@@ -629,14 +662,26 @@ ker_font1:
 ker_font2:
     lda $0700,y
     sta FONT_PAGE,y
-    .rept 20
-      lda PANO_LOAD+$100*#,y
-      sta PANO_B+$100*#,y
-    .endr
     iny
-    beq ker_vectors
-    jmp ker_font2
-ker_vectors:
+    bne ker_font2
+    lda #<PANO_LOAD
+    sta $E0
+    lda #>PANO_LOAD
+    sta $E1
+    lda #<PANO_B
+    sta $E2
+    lda #>PANO_B
+    sta $E3
+ker_pano:
+    lda ($E0),y
+    sta ($E2),y
+    iny
+    bne ker_pano
+    inc $E1
+    inc $E3
+    lda $E1
+    cmp #>PANO_LOAD+20
+    bne ker_pano
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
