@@ -817,7 +817,9 @@ begin
       adc scrollX
       tax
       lda curBuf
-      beq body_first
+      bne body_not_first
+      jmp body_first
+body_not_first:
       lsr
       bne body_third
       jmp body_other
