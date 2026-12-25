@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.7
+# Walker 0.3.0-gr15.8
+
+- Pociąg pancerny wjeżdża z lewej strony zamiast pojawiać się na miejscu. Do zatrzymania nie strzela i nie da się go trafić.
+- Lufa snajpera miga przez ok. pół sekundy przed strzałem.
+- Najlepszy wynik od włączenia komputera: widać go obok GAME OVER.
+- 700 B odzyskanej pamięci: najczęściej używane zmienne są na stronie zerowej, w miejscach, których system nie rusza przy odczycie dyskietki. Kod jest krótszy i odrobinę szybszy.
+
+## Poprzednio, 0.3.0-gr15.7
+
 
 - Snajperzy i spadochroniarze mają kolor żołnierzy danej strefy, śmigłowiec, samolot i bombowiec są niebieskie z jasną krawędzią, jak w wersji HTML. Kolor dają gracze PMG P1–P3, wolni nad robotem: przerwanie DLI w linii 79 oddaje ich potem robotowi.
 - Maszyny latające nie mają już czarnej ramki: obrys jest cienki, a przy wirniku go nie ma.

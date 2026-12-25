@@ -82,6 +82,8 @@ def benchmark(listing, media, frames, scene, dense=False, wave4=False, train=Fal
             setup.append(f"c {data_symbol(name):04x} {value:02x}")
         # Call the spawner once, then reach the next input breakpoint before timing.
         warmup = [f"c {input_call:04x} 20 {spawn_entry & 255:02x} {spawn_entry >> 8:02x}", "cont"]
+        if train:
+            warmup += [f"c {data_symbol('TRAININ'):04x} 00"]    # already standing
     elif dense:
         fields = {
             "adr.SOLACT": [1] * 6,

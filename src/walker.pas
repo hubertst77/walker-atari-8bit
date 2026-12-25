@@ -10,6 +10,8 @@
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
+    $0052 - $0078, $00D4 - $00DF, $00E8 - $00EF, $00F4 - $00FF : busiest variables;
+                    the OS leaves them alone while it reads the disk
     $0400 - $047F : game state
     $0480 - $052F : entity arrays
     $0540 - $0617 : blasts for the street palette
@@ -168,12 +170,12 @@ var
   NMIEN_HW: Byte absolute $D40E;
 
   ROW_ADDR: array[0..431] of Word absolute $FC98;
-  curBuf: Byte absolute $0634;
-  bufOff: Word absolute $0635;
-  dirtyOff: Byte absolute $0637;
+  curBuf: Byte absolute $6E;
+  bufOff: Word absolute $70;
+  dirtyOff: Byte absolute $DA;
   bufScrollX: array[0..2] of Byte absolute $0638;
   dirtyCnt: array[0..2] of Byte absolute $063B;
-  readyBuf: Byte absolute $063E;          { finished buffer waiting for a VBL, or $FF }
+  readyBuf: Byte absolute $F6;          { finished buffer waiting for a VBL, or $FF }
   lastFlip: Byte absolute $063F;          { clock value of the last buffer change }
   lastKey: Byte absolute $0640;
   drawPose: Byte absolute $0641;          { legs of the frame being drawn: 0 idle, 1..8 stride }
@@ -212,9 +214,9 @@ var
   { What still stands untouched in each buffer: AddDirty clears it. }
   legOk: array[0..2] of Byte absolute $067D;     { pose of the legs + 1 }
   carOk: array[0..65] of Byte absolute $03B0;    { train cars, from dirtyOff on }
-  topShape: Byte absolute $067B;                 { shape of the next Sprite, 0 = none }
+  topShape: Byte absolute $68;                 { shape of the next Sprite, 0 = none }
   topLeft: Byte absolute $067C;
-  flap: Byte absolute $04F0;                     { clock bit which animates the next Sprite }
+  flap: Byte absolute $69;                     { clock bit which animates the next Sprite }
   dirtyX:     array[0..83] of Byte absolute $DE90;
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;
@@ -226,17 +228,17 @@ var
   zpVal: Byte absolute $E7;
 
   { Game state }
-  gameState: Byte absolute $0400;
-  zoneNum: Byte absolute $0401;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
-  zoneSec: Word absolute $0402;       { next disk sector of the zone being loaded }
-  zoneBase: Word absolute $0404;       { first sector of the zones, 0 = not started from our disk }
+  gameState: Byte absolute $77;
+  zoneNum: Byte absolute $74;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
+  zoneSec: Word absolute $DB;       { next disk sector of the zone being loaded }
+  zoneBase: Word absolute $E8;       { first sector of the zones, 0 = not started from our disk }
   trainer: Byte absolute $0406;       { E: shots do no harm, for tests }
   jumpBoss: Byte absolute $0407;       { keys 1..4: start just before the boss }
-  bossCol: Byte absolute $0408;       { byte column + 16 }
-  bossRow: Byte absolute $0409;       { top line }
-  bossDir: Byte absolute $040A;
-  bossTick: Byte absolute $040B;
-  bossHp: Byte absolute $040C;
+  bossCol: Byte absolute $D6;       { byte column + 16 }
+  bossRow: Byte absolute $EC;       { top line }
+  bossDir: Byte absolute $FA;
+  bossTick: Byte absolute $EF;
+  bossHp: Byte absolute $DE;
   hudBoss: Byte absolute $040D;
   blitCut: Byte absolute $040E;       { columns hidden behind the left edge }
   pCoreX: Byte absolute $040F;  { orange heart of a blast, made of M2 and M3 }
@@ -244,15 +246,15 @@ var
   pCore: Byte absolute $0411;
   oldCore: Byte absolute $0412;
   palNew: Byte absolute $0413;       { 1 = take the zone palette with the next picture }
-  zoneLeg: Byte absolute $0414;       { 0 = 1/2, 1 = 2/2 }
-  waveNum: Byte absolute $0415;       { 0..4 }
+  zoneLeg: Byte absolute $F4;       { 0 = 1/2, 1 = 2/2 }
+  waveNum: Byte absolute $F5;       { 0..4 }
   waveTimer: Byte absolute $0416;
-  score: Word absolute $0417;
+  score: Word absolute $6C;
   lives: Byte absolute $0419;
-  overTimer: Byte absolute $041A;       { destruction sequence after the last life }
-  shield: SmallInt absolute $041B;
-  heat: SmallInt absolute $041D;
-  overheated: Byte absolute $041F;       { 0 or 1 }
+  overTimer: Byte absolute $D7;       { destruction sequence after the last life }
+  shield: SmallInt absolute $75;
+  heat: SmallInt absolute $72;
+  overheated: Byte absolute $EA;       { 0 or 1 }
   hudLeg: Byte absolute $0420;
   hudWave: Byte absolute $0421;
   hudLives: Byte absolute $0422;
@@ -261,31 +263,32 @@ var
   hudOverheat: Byte absolute $0425;
   hudMessage: Byte absolute $0426;
   hudScore: Word absolute $0427;
-  hudDirty: Byte absolute $0429;       { 0 or 1 }
-  fireCool: Byte absolute $042A;
-  walkDir: SmallInt absolute $042B;   { -1 left, 0 idle, 1 right }
-  walkerFrame: Byte absolute $042D;
+  hudDirty: Byte absolute $78;       { 0 or 1 }
+  fireCool: Byte absolute $F8;
+  walkDir: SmallInt absolute $D4;   { -1 left, 0 idle, 1 right }
+  walkerFrame: Byte absolute $F7;
   walkMoved: Byte absolute $042E;       { 1 if the walker actually moved this frame }
   stepTimer: Byte absolute $042F;
-  flashTimer: Byte absolute $0430;
+  flashTimer: Byte absolute $EB;
   scrollX: Byte absolute $0431;       { byte offset of the view in the panorama }
-  frameCnt: Byte absolute $0432;
+  frameCnt: Byte absolute $DD;
   frameStart: Byte absolute $0433;
-  aliveCnt: Byte absolute $0434;
+  aliveCnt: Byte absolute $FB;
 
   { Walker & crosshair screen coordinates }
-  wx: Byte absolute $0435;           { Walker left X in pixels (88..136) }
-  cx: Byte absolute $0436;           { Crosshair screen coords (6..152, 12..124) }
-  cy: Byte absolute $0437;
+  wx: Byte absolute $6F;           { Walker left X in pixels (88..136) }
+  cx: Byte absolute $D9;           { Crosshair screen coords (6..152, 12..124) }
+  cy: Byte absolute $D8;
   prevP0Y: Byte absolute $0438;
   oldShotY: array[0..3] of Byte absolute $0439;
   gunPrevWX: Byte absolute $043D;
   gunPrevCX: Byte absolute $043E;
   gunPrevCY: Byte absolute $043F;
   gunPrevDrop: Byte absolute $0440;
-  cabDrop: Byte absolute $0441;           { the cab sinks one line during weight transfer }
+  cabDrop: Byte absolute $F9;           { the cab sinks one line during weight transfer }
   gunX: array[0..7] of Byte absolute $0442;
   gunY: array[0..7] of Byte absolute $044A;
+  trainIn: Byte absolute $0523;       { columns the train still has to drive }
   bossPar: array[0..5] of Byte absolute $0479;  { half width, height, HP, reload, muzzle x, y }
 
   { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
@@ -295,7 +298,7 @@ var
   solCd:   array[0..MAX_SOL-1] of Byte absolute $048C;
   solReserved: array[0..MAX_SOL-1] of Byte absolute $0492;
   pendingEnemy: array[0..MAX_PENDING-1] of Byte absolute $0498;
-  pendingCnt: Byte absolute $0452;
+  pendingCnt: Byte absolute $63;
 
   tankAct: array[0..MAX_TANK-1] of Byte absolute $04A8;
   tankX:   array[0..MAX_TANK-1] of Byte absolute $04AA;
@@ -305,14 +308,14 @@ var
   mineAct: array[0..MAX_MINE-1] of Byte absolute $04B0;
   mineX:   array[0..MAX_MINE-1] of Byte absolute $04B3;
 
-  heliAct: Byte absolute $0453;
-  heliX: Byte absolute $0454;
+  heliAct: Byte absolute $52;
+  heliX: Byte absolute $53;
   heliY: Byte absolute $0455;
   heliHp: Byte absolute $0456;
   heliCd: Byte absolute $0457;
-  crateAct: Byte absolute $0458;
+  crateAct: Byte absolute $61;
   crateX: Byte absolute $0459;
-  crateY: Byte absolute $045A;
+  crateY: Byte absolute $62;
 
   snAct:   array[0..MAX_SNIPER-1] of Byte absolute $04B6;
   snX:     array[0..MAX_SNIPER-1] of Byte absolute $04B8;
@@ -320,17 +323,17 @@ var
   snCd:    array[0..MAX_SNIPER-1] of Byte absolute $04BC;
   snFlash: array[0..MAX_SNIPER-1] of Byte absolute $04BE;
 
-  climberAct: Byte absolute $045B;
+  climberAct: Byte absolute $54;
   climberPhase: Byte absolute $045C;
-  climberX: Byte absolute $045D;
-  climberY: Byte absolute $045E;
+  climberX: Byte absolute $55;
+  climberY: Byte absolute $56;
   climberShakes: Byte absolute $045F;
   climberLastShake: Byte absolute $0460;
-  bombTimer: Byte absolute $0461;
-  climberDir: SmallInt absolute $0462;
+  bombTimer: Byte absolute $64;
+  climberDir: SmallInt absolute $57;
 
-  bomberAct: Byte absolute $0464;
-  bomberX: Byte absolute $0465;
+  bomberAct: Byte absolute $59;
+  bomberX: Byte absolute $5A;
   bomberY: Byte absolute $0466;
   bomberHp: Byte absolute $0467;
   bomberCd: Byte absolute $0468;
@@ -339,8 +342,8 @@ var
   bombY:   array[0..MAX_BOMB-1] of Byte absolute $04C6;
   bombVy:  array[0..MAX_BOMB-1] of Byte absolute $04C9;
 
-  planeAct: Byte absolute $0469;
-  planeX: Byte absolute $046A;
+  planeAct: Byte absolute $5B;
+  planeX: Byte absolute $5C;
   planeY: Byte absolute $046B;
   planeHp: Byte absolute $046C;
   planeDrop: Byte absolute $046D;
@@ -349,13 +352,13 @@ var
   paraY:    array[0..MAX_PARA-1] of Byte absolute $04D2;
   paraReserved: array[0..MAX_PARA-1] of Byte absolute $04D5;
 
-  truckAct: Byte absolute $046E;
-  truckX: Byte absolute $046F;
+  truckAct: Byte absolute $5D;
+  truckX: Byte absolute $5E;
   truckHp: Byte absolute $0470;
   truckParked: Byte absolute $0471;
   truckCargo: Byte absolute $0472;
-  truckCd: Byte absolute $0473;
-  towerAct: Byte absolute $0474;
+  truckCd: Byte absolute $5F;
+  towerAct: Byte absolute $60;
   towerX: Byte absolute $0475;
   towerHp: Byte absolute $0476;
   towerCd: Byte absolute $0477;
@@ -388,21 +391,22 @@ var
   fallV: array[0..1] of Byte absolute $0514;
   fallM: array[0..1] of Byte absolute $0516;     { 1 = machine }
 
-  trainAct: Byte absolute $0478;
+  trainAct: Byte absolute $65;
   carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
   muzzleX: Byte absolute $0521;       { flash at the gun of the boss }
   muzzleY: Byte absolute $0522;
-  muzzleT: Byte absolute $0523;
+  muzzleT: Byte absolute $6B;
   shotSize: Byte absolute $0524;
   bodyNo: Byte absolute $0525;
-  splashT: Byte absolute $0530;       { drops of blood, made of M2 and M3 }
+  best: Word absolute $0530;          { best score since power on }
+  splashT: Byte absolute $6A;       { drops of blood, made of M2 and M3 }
   splashX: Byte absolute $0531;
   splashY: Byte absolute $0532;
   shotNo: Byte absolute $0533;        { the shot Hit looks at }
-  shotX: Byte absolute $0534;
-  shotY: Byte absolute $0535;
+  shotX: Byte absolute $66;
+  shotY: Byte absolute $67;
   oneHit: Byte absolute $0536;
-  pictBase: Word absolute $0537;       { first sector of the pictures, 0 = none }
+  pictBase: Word absolute $ED;       { first sector of the pictures, 0 = none }
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
   carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
@@ -2207,7 +2211,12 @@ begin
   { Window snipers (drawn on ruins background before foreground entities) }
   for i := 0 to MAX_SNIPER - 1 do
     if snAct[i] <> 0 then
-      DrawSniperWindow(snX[i], snY[i], snFlash[i]);
+    begin
+      { The rifle blinks before a shot. }
+      r := snFlash[i];
+      if (snCd[i] < 14) and ((snCd[i] and 2) <> 0) then r := 1;
+      DrawSniperWindow(snX[i], snY[i], r);
+    end;
 
   { Gun Tower }
   if towerAct <> 0 then
@@ -2303,6 +2312,7 @@ begin
   end
   else if trainAct <> 0 then
   begin
+    if trainIn <> 0 then Dec(trainIn);
     for i := 0 to MAX_CAR - 1 do
       if (carHp[i] > 0) and (carOk[dirtyOff + i] = 0) then
       begin
@@ -2311,11 +2321,27 @@ begin
           bossPtr := BOSS;
           if i = 4 then bossPtr := BOSS + 480
           else if odd(i) then bossPtr := BOSS + 240;
-          Sprite(carSx[i], GY - CAR_H + 1, CAR_WB, CAR_H, bossPtr);
-          { The train stands still: draw it over itself, do not restore the
-            background below. A lost car asks for whole pictures. }
-          if dirtyCnt[curBuf] <> 0 then Dec(dirtyCnt[curBuf]);
-          carOk[dirtyOff + i] := 1;
+          if trainIn <> 0 then
+          begin
+            { Cut at the left edge while it drives in }
+            sxb := carSx[i] shr 2 + 25 - trainIn;
+            if sxb < 25 then
+            begin
+              blitCut := 25 - sxb;
+              sxb := 25;
+            end;
+            if blitCut < CAR_WB then
+              BlitMasked(sxb - 25, GY - CAR_H + 1, CAR_WB, CAR_H, Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + CAR_WB * CAR_H));
+            blitCut := 0;
+          end
+          else
+          begin
+            Sprite(carSx[i], GY - CAR_H + 1, CAR_WB, CAR_H, bossPtr);
+            { The train stands still: draw it over itself, do not restore the
+              background below. A lost car asks for whole pictures. }
+            if dirtyCnt[curBuf] <> 0 then Dec(dirtyCnt[curBuf]);
+            carOk[dirtyOff + i] := 1;
+          end;
         end;
       end;
   end;
@@ -2579,11 +2605,14 @@ begin
 
   if hudMessage <> messageId then
   begin
-    ClearHudField(0, 17, 18);
+    ClearHudField(0, 17, 24);
     case messageId of
       0: HudText('Z/X MOVE FIRE', 3, 17);
       1: HudText('ZONE CLEAR-RETURN', 3, 17);
-      2: HudText('GAME OVER-RET', 3, 17);
+      2: begin
+           HudText('GAME OVER BEST', 3, 17);
+           HudScore6(best, 63, 17);
+         end;
       3: HudText('SHAKE Z/X-BOMB!', 3, 17);
       4: begin
            for i := 0 to 13 do HudChar(Chr(ZONE_INFO[57 + i]), 3 + i shl 2, 17);
@@ -2927,6 +2956,7 @@ var
   i: Byte;
 begin
   trainAct := 1;
+  if zoneNum = 0 then trainIn := 25;
   ForgetCars;
   muzzleT := 0;
   for i := 0 to MAX_CAR - 1 do
@@ -3118,6 +3148,14 @@ begin
   cy := 120;
   { Everything that moves, from pendingCnt up to muzzleT }
   FillChar(Pointer($0452), $0524 - $0452, 0);
+  asm {
+    ldy #$19
+    lda #0
+reset_page0:
+    sta $0052,y
+    dey
+    bpl reset_page0
+  };
 
   for i := 0 to 2 do
   begin
@@ -3270,6 +3308,7 @@ begin
       shield := 0;
       if gameState = ST_PLAY then overTimer := OVER_TICKS;
       gameState := ST_OVER;
+      if score > best then best := score;
     end;
   end;
 end;
@@ -4043,7 +4082,7 @@ begin
               else PokeyPlay(SFX_RICOCHET, 5);
             end;
           end
-          else for j := 0 to MAX_CAR - 1 do
+          else if trainIn = 0 then for j := 0 to MAX_CAR - 1 do
             if (carHp[j] > 0)
                and (shotX >= carSx[j])
                and (shotX < carSx[j] + 20)
@@ -4090,7 +4129,7 @@ begin
     end;
 
   { Train boss AI. After the shots: a new one is first shown right at the gun. }
-  if trainAct <> 0 then
+  if (trainAct <> 0) and (trainIn = 0) then
   begin
     deadCars := 0;
     bossHp := 0;
@@ -4230,6 +4269,15 @@ begin
   Pause;
 
   FillChar(Pointer($0400), $0140, 0);
+  asm {
+    ldy #$26
+    lda #0
+zero_low:
+    sta $0052,y
+    sta $00D4,y          ; up to $FA, nothing of the kernel is set yet
+    dey
+    bpl zero_low
+  };
   InstallKernel;
   StreetBlasts;
 

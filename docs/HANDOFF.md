@@ -1,4 +1,17 @@
-# Przekazanie 0.3.0-gr15.7
+# Przekazanie 0.3.0-gr15.8
+
+- Pociąg pancerny wjeżdża z lewej strony zamiast pojawiać się na miejscu. Do zatrzymania nie strzela i nie da się go trafić.
+- Lufa snajpera miga przez ok. pół sekundy przed strzałem.
+- Najlepszy wynik od włączenia komputera: widać go obok GAME OVER.
+- 700 B odzyskanej pamięci: najczęściej używane zmienne są na stronie zerowej, w miejscach, których system nie rusza przy odczycie dyskietki. Kod jest krótszy i odrobinę szybszy.
+
+Nowe: trainIn, best, blok reset_page0. Monitor Atari800 po „m adres l1” wypisuje 16 wierszy, więc testy muszą czytać tylko wiersz zaraz po poleceniu.
+
+Sprawdzone: 17 testów Atari800, A8 Web bez błędnych klatek, strzały i klawisze bossów, sceny porównane z pełnym odrysowaniem, tytuł i wygrana. FPS z chodem i ogniem: fala 4 20,98, zagęszczona 23,62, pociąg po zatrzymaniu 22,06. Podczas wjazdu pociągu (25 kroków) prędkość nie była mierzona osobno. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+Ograniczenia: najlepszy wynik znika po wyłączeniu. Wolne ok. 450 B przed $9800.
+
+## Wersja 0.3.0-gr15.7
 
 - Snajperzy i spadochroniarze mają kolor żołnierzy danej strefy, śmigłowiec, samolot i bombowiec są niebieskie z jasną krawędzią, jak w wersji HTML. Kolor dają gracze PMG P1–P3, wolni nad robotem: przerwanie DLI w linii 79 oddaje ich potem robotowi.
 - Maszyny latające nie mają już czarnej ramki: obrys jest cienki, a przy wirniku go nie ma.

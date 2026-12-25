@@ -47,7 +47,7 @@ def main():
             out = subprocess.run(args, input='\n'.join(cmds) + '\n', text=True, cwd=ROOT, timeout=240,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  env={**os.environ, 'SDL_VIDEODRIVER': 'dummy'}).stdout
-            get = lambda n: [int(v, 16) for v in re.findall(rf'^(?:> )?{sym(n):04X}: ([0-9A-F]{{2}})', out, re.M)]
+            get = lambda n: [int(v, 16) for v in re.findall(rf'^> m {sym(n):04x} l1\s*\n{sym(n):04X}: ([0-9A-F]{{2}})', out, re.M)]
             # The monitor prints whole lines, so read each address from its own query only.
             seen = list(zip(*(get(n) for n in ('ZONELEG', 'WAVENUM', 'TRAINACT', 'GAMESTATE', 'ZONENUM'))))
             assert len(seen) == ROUNDS, f'{media}: stopped after {len(seen)} rounds\n{out[-1000:]}'
