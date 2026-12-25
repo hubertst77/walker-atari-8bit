@@ -26,7 +26,7 @@ def main():
     assert SHOTS in src
     clear = ''.join(f'mem[{sym(n) + i}]=0;' for n, k in CLEAR.items() for i in range(k))
     seed = (f'ready = 1; if (atoi(getenv("WALKER_WAVE"))) {{ {clear} mem[{sym("PENDINGCNT")}]=0; '
-            f'mem[{sym("WAVETIMER")}]=0; int w = atoi(getenv("WALKER_WAVE"))-1; mem[{sym("ZONELEG")}]=w/4; '
+            f'mem[{sym("WAVETIMER")}]=0; int w = atoi(getenv("WALKER_WAVE")); mem[{sym("ZONELEG")}]=w/4; '
             f'mem[{sym("WAVENUM")}]=w%4; if (w%4==0) {{ mem[{sym("ZONELEG")}]=w/4-1; mem[{sym("WAVENUM")}]=4; }} }}')
     src = src.replace('ready = 1;', seed, 1).replace('? 100u :', '? 170u :')
     flags = shlex.split(subprocess.check_output(['sdl2-config', '--cflags'], text=True))
