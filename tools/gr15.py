@@ -276,7 +276,7 @@ def build():
     # One table per blast colour set, six phases of 36 bytes each.
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
     phases = [explosion(n, 12, 12) for n in range(6)]
-    exp = {'SPR_EXPA_D': phases, 'SPR_EXP_D': [np.minimum(q, 2) for q in phases]}
+    exp = {'SPR_EXPA_D': phases}     # the game derives the street set, see StreetBlasts
     exp = {k: b''.join(pack(q).tobytes() for q in v) for k, v in exp.items()}
     exp['SPR_EXP_M'] = b''.join(pack(np.where(keyline(q), 0, 3)).tobytes() for q in phases)
     src = src.rstrip() + '\n\n' + ''.join(

@@ -10,7 +10,8 @@
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
-    $0480 - $05FF : entity arrays
+    $0480 - $052F : entity arrays
+    $0540 - $0617 : blasts for the street palette
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
     $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
@@ -274,6 +275,8 @@ var
   eshDx:   array[0..MAX_ES-1] of SmallInt absolute $0508;
   eshDy:   array[0..MAX_ES-1] of SmallInt absolute $0510;
   eshLife: array[0..MAX_ES-1] of Byte absolute $0518;
+
+  SPR_EXP_D: array[0..215] of Byte absolute $0540;  { blasts without colour 3 }
 
   trainAct: Byte;
   carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
@@ -647,6 +650,25 @@ begin
     sta pDrop
     lda headPose
     sta pHead
+  };
+end;
+
+{ Colour 3 is worn by the soldiers on the street, so blasts there use
+  colour 2 instead: clear the low bit of every pixel that is 3. }
+procedure StreetBlasts;
+begin
+  asm {
+    ldy #215
+blast_byte:
+    lda adr.SPR_EXPA_D,y
+    lsr
+    and #$55
+    eor #$FF
+    and adr.SPR_EXPA_D,y
+    sta adr.SPR_EXP_D,y
+    dey
+    cpy #$FF
+    bne blast_byte
   };
 end;
 
@@ -3321,7 +3343,8 @@ begin
   InstallKernel;
   zoneNum := 0;
   palNew := 0;
-  FillChar(Pointer($0480), $0180, 0);
+  FillChar(Pointer($0480), $00C0, 0);
+  StreetBlasts;
 
   color4 := $00;     { four greys, as in the HTML version }
   color0 := $04;
