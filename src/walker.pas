@@ -10,8 +10,9 @@
     RETURN                          : Restart after Game Over / Stage Clear
 
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
+    $0480 - $05FF : entity arrays
     $0680 - $06FF : DLI routine (switches palette to copper/cream HUD)
-    $0700 - $07FF : SIOV WLK1 catalog buffer
+    $0700 - $07FF : disk catalog, later the sector buffer of LoadZone
     $0800 - $0FF7 : Playfield Buffer 1 rows 0..50   (51 * 40 = 2040 B)
     $1000 - $1E87 : Playfield Buffer 1 rows 51..143 (93 * 40 = 3720 B)
     $1E88 - $1F67 : Dirty rectangles for both playfield buffers
@@ -211,73 +212,74 @@ var
   gunX, gunY: array[0..7] of Byte;
 
   { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
-  solAct:  array[0..MAX_SOL-1] of Byte;
-  solX:    array[0..MAX_SOL-1] of Byte;
-  solCd:   array[0..MAX_SOL-1] of Byte;
-  solReserved: array[0..MAX_SOL-1] of Byte;
-  pendingEnemy: array[0..MAX_PENDING-1] of Byte;
+  { Entities live in the free OS page 4, set to zero at the start }
+  solAct:  array[0..MAX_SOL-1] of Byte absolute $0480;
+  solX:    array[0..MAX_SOL-1] of Byte absolute $0486;
+  solCd:   array[0..MAX_SOL-1] of Byte absolute $048C;
+  solReserved: array[0..MAX_SOL-1] of Byte absolute $0492;
+  pendingEnemy: array[0..MAX_PENDING-1] of Byte absolute $0498;
   pendingCnt: Byte;
 
-  tankAct: array[0..MAX_TANK-1] of Byte;
-  tankX:   array[0..MAX_TANK-1] of Byte;
-  tankHp:  array[0..MAX_TANK-1] of Byte;
-  tankCd:  array[0..MAX_TANK-1] of Byte;
+  tankAct: array[0..MAX_TANK-1] of Byte absolute $04A8;
+  tankX:   array[0..MAX_TANK-1] of Byte absolute $04AA;
+  tankHp:  array[0..MAX_TANK-1] of Byte absolute $04AC;
+  tankCd:  array[0..MAX_TANK-1] of Byte absolute $04AE;
 
-  mineAct: array[0..MAX_MINE-1] of Byte;
-  mineX:   array[0..MAX_MINE-1] of Byte;
+  mineAct: array[0..MAX_MINE-1] of Byte absolute $04B0;
+  mineX:   array[0..MAX_MINE-1] of Byte absolute $04B3;
 
   heliAct, heliX, heliY, heliHp, heliCd: Byte;
   crateAct, crateX, crateY: Byte;
 
-  snAct:   array[0..MAX_SNIPER-1] of Byte;
-  snX:     array[0..MAX_SNIPER-1] of Byte;
-  snY:     array[0..MAX_SNIPER-1] of Byte;
-  snCd:    array[0..MAX_SNIPER-1] of Byte;
-  snFlash: array[0..MAX_SNIPER-1] of Byte;
+  snAct:   array[0..MAX_SNIPER-1] of Byte absolute $04B6;
+  snX:     array[0..MAX_SNIPER-1] of Byte absolute $04B8;
+  snY:     array[0..MAX_SNIPER-1] of Byte absolute $04BA;
+  snCd:    array[0..MAX_SNIPER-1] of Byte absolute $04BC;
+  snFlash: array[0..MAX_SNIPER-1] of Byte absolute $04BE;
 
   climberAct, climberPhase, climberX, climberY: Byte;
   climberShakes, climberLastShake, bombTimer: Byte;
   climberDir: SmallInt;
 
   bomberAct, bomberX, bomberY, bomberHp, bomberCd: Byte;
-  bombAct: array[0..MAX_BOMB-1] of Byte;
-  bombX:   array[0..MAX_BOMB-1] of Byte;
-  bombY:   array[0..MAX_BOMB-1] of Byte;
-  bombVy:  array[0..MAX_BOMB-1] of Byte;
+  bombAct: array[0..MAX_BOMB-1] of Byte absolute $04C0;
+  bombX:   array[0..MAX_BOMB-1] of Byte absolute $04C3;
+  bombY:   array[0..MAX_BOMB-1] of Byte absolute $04C6;
+  bombVy:  array[0..MAX_BOMB-1] of Byte absolute $04C9;
 
   planeAct, planeX, planeY, planeHp, planeDrop: Byte;
-  paraAct:  array[0..MAX_PARA-1] of Byte;
-  paraX:    array[0..MAX_PARA-1] of Byte;
-  paraY:    array[0..MAX_PARA-1] of Byte;
-  paraReserved: array[0..MAX_PARA-1] of Byte;
+  paraAct:  array[0..MAX_PARA-1] of Byte absolute $04CC;
+  paraX:    array[0..MAX_PARA-1] of Byte absolute $04CF;
+  paraY:    array[0..MAX_PARA-1] of Byte absolute $04D2;
+  paraReserved: array[0..MAX_PARA-1] of Byte absolute $04D5;
 
   truckAct, truckX, truckHp, truckParked, truckCargo, truckCd: Byte;
   towerAct, towerX, towerHp, towerCd: Byte;
 
-  expAct:   array[0..MAX_EXP-1] of Byte;
-  expX:     array[0..MAX_EXP-1] of Byte;
-  expY:     array[0..MAX_EXP-1] of Byte;
-  expTimer: array[0..MAX_EXP-1] of Byte;
+  expAct:   array[0..MAX_EXP-1] of Byte absolute $04D8;
+  expX:     array[0..MAX_EXP-1] of Byte absolute $04DB;
+  expY:     array[0..MAX_EXP-1] of Byte absolute $04DE;
+  expTimer: array[0..MAX_EXP-1] of Byte absolute $04E1;
 
-  pshAct:  array[0..MAX_SH-1] of Byte;
-  pshX:    array[0..MAX_SH-1] of Byte;
-  pshY:    array[0..MAX_SH-1] of Byte;
-  pshDx:   array[0..MAX_SH-1] of SmallInt;
-  pshDy:   array[0..MAX_SH-1] of SmallInt;
-  pshLife: array[0..MAX_SH-1] of Byte;
+  pshAct:  array[0..MAX_SH-1] of Byte absolute $04E4;
+  pshX:    array[0..MAX_SH-1] of Byte absolute $04E7;
+  pshY:    array[0..MAX_SH-1] of Byte absolute $04EA;
+  pshDx:   array[0..MAX_SH-1] of SmallInt absolute $04ED;
+  pshDy:   array[0..MAX_SH-1] of SmallInt absolute $04F3;
+  pshLife: array[0..MAX_SH-1] of Byte absolute $04F9;
 
-  eshAct:  array[0..MAX_ES-1] of Byte;
-  eshX:    array[0..MAX_ES-1] of Byte;
-  eshY:    array[0..MAX_ES-1] of Byte;
-  eshDx:   array[0..MAX_ES-1] of SmallInt;
-  eshDy:   array[0..MAX_ES-1] of SmallInt;
-  eshLife: array[0..MAX_ES-1] of Byte;
+  eshAct:  array[0..MAX_ES-1] of Byte absolute $04FC;
+  eshX:    array[0..MAX_ES-1] of Byte absolute $0500;
+  eshY:    array[0..MAX_ES-1] of Byte absolute $0504;
+  eshDx:   array[0..MAX_ES-1] of SmallInt absolute $0508;
+  eshDy:   array[0..MAX_ES-1] of SmallInt absolute $0510;
+  eshLife: array[0..MAX_ES-1] of Byte absolute $0518;
 
   trainAct: Byte;
-  carHp:    array[0..MAX_CAR-1] of Byte;
-  carArmed: array[0..MAX_CAR-1] of Byte;
-  carCd:    array[0..MAX_CAR-1] of Byte;
-  carSx:    array[0..MAX_CAR-1] of Byte;
+  carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
+  carArmed: array[0..MAX_CAR-1] of Byte absolute $0521;
+  carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
+  carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
 { =========================================================================
   Display List, DLI & PMG
@@ -3319,6 +3321,7 @@ begin
   InstallKernel;
   zoneNum := 0;
   palNew := 0;
+  FillChar(Pointer($0480), $0180, 0);
 
   color4 := $00;     { four greys, as in the HTML version }
   color0 := $04;
