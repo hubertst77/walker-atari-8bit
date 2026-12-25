@@ -245,6 +245,7 @@ var
   cabDrop: Byte absolute $0441;           { the cab sinks one line during weight transfer }
   gunX: array[0..7] of Byte absolute $0442;
   gunY: array[0..7] of Byte absolute $044A;
+  bossPar: array[0..5] of Byte absolute $0479;  { half width, height, HP, reload, muzzle x, y }
 
   { Flat parallel entity arrays (fast 6502 LDA abs,X & zero struct-array bugs!) }
   { Entities live in the free OS page 4, set to zero at the start }
@@ -1868,19 +1869,19 @@ begin
   if (trainAct <> 0) and (zoneNum <> 0) then
   begin
     { Two halves, cut at the left edge while the boss drives in. }
-    r := ZONE_INFO[51];
+    r := bossPar[0];
     for i := 0 to 1 do
     begin
       sxb := bossCol + i * r;
-      bossPtr := BOSS + i * r * ZONE_INFO[52];
+      bossPtr := BOSS + i * r * bossPar[1];
       if sxb < 16 then
       begin
         blitCut := 16 - sxb;
         sxb := 16;
       end;
       if blitCut < r then
-        BlitMasked(sxb - 16, bossRow, r, ZONE_INFO[52],
-                   Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + 2 * r * ZONE_INFO[52]));
+        BlitMasked(sxb - 16, bossRow, r, bossPar[1],
+                   Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + 2 * r * bossPar[1]));
       blitCut := 0;
     end;
   end
@@ -2390,11 +2391,13 @@ begin
   end;
   if zoneNum <> 0 then
   begin
+    { Copied through a variable index: the compiler folds constant ones. }
+    for i := 0 to 5 do bossPar[i] := ZONE_INFO[51 + i];
     { One big machine instead of the train; it enters from the left. }
-    carHp[0] := ZONE_INFO[53];
+    carHp[0] := bossPar[2];
     carCd[0] := 40;
     bossCol := 4;
-    bossRow := 129 - ZONE_INFO[52];
+    bossRow := 129 - bossPar[1];
     if zoneNum = 3 then bossRow := 20;
     bossDir := 0;
     bossTick := 0;
@@ -2947,7 +2950,7 @@ begin
     Exit;
   end;
   bx := Byte(bossCol - 16) shl 2;
-  right := bx + ZONE_INFO[51] shl 3;
+  right := bx + bossPar[0] shl 3;
   case zoneNum of
     1: if bossDir = 0 then
        begin
@@ -2972,10 +2975,10 @@ begin
   end;
   if carCd[0] = 0 then
   begin
-    SpawnEnemyShot(bx + ZONE_INFO[55], bossRow + ZONE_INFO[56]);
-    if zoneNum > 1 then SpawnEnemyShot(bx + ZONE_INFO[55] - 8, bossRow + ZONE_INFO[56] + 6);
+    SpawnEnemyShot(bx + bossPar[4], bossRow + bossPar[5]);
+    if zoneNum > 1 then SpawnEnemyShot(bx + bossPar[4] - 8, bossRow + bossPar[5] + 6);
     PokeyPlay(SFX_CANNON, 6);
-    carCd[0] := ZONE_INFO[54];
+    carCd[0] := bossPar[3];
   end
   else
     carCd[0] := carCd[0] - 1;
@@ -3555,8 +3558,8 @@ begin
           if zoneNum <> 0 then
           begin
             { The left edge may still be outside, so compare biased columns. }
-            if (Byte((shotX shr 2) + 16 - bossCol) < ZONE_INFO[51] shl 1)
-               and (Byte(shotY - bossRow - 2) < ZONE_INFO[52] - 2) then
+            if (Byte((shotX shr 2) + 16 - bossCol) < bossPar[0] shl 1)
+               and (Byte(shotY - bossRow - 2) < bossPar[1] - 2) then
             begin
               pshAct[i] := 0;
               carHp[0] := carHp[0] - 1;
