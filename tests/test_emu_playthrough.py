@@ -16,7 +16,8 @@ from test_emu_machines import TARGET
 FIRE = int(re.search(r'^[ \t]*\d+ +([0-9A-F]{4})\s+\.local\s+FIREPLAYERSHOT\b', LISTING, re.M)[1], 16)
 ROUNDS, TICKS = 400, 40
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
-FIXED = {'lists': 'bc00 be1e', 'rows': 'fc98 fff7', 'vectors': 'fffa ffff', 'font': 'e100 e1ff', 'art': 'e200 fc97'}
+FIXED = {'lists': 'bc00 be1e', 'rows': 'fc98 fff7', 'vectors': 'fffa ffff', 'font': 'e100 e1ff',
+         'art': 'e200 f9c7', 'clean1': 'b690 b7a7', 'clean2': 'be20 bfff'}      # bodies may lie on the street itself
 
 
 def word(value):
@@ -59,7 +60,10 @@ def main():
             for name in FIXED:
                 before, after = Path(t, name + '0').read_bytes(), Path(t, name + '1').read_bytes()
                 if name == 'art' and zone:      # the loader brought another panorama
-                    before = before[:720] + CAMPAIGN[(48 * zone + 21) * 256:][:6088]
+                    before = before[:720] + CAMPAIGN[(48 * zone + 21) * 256:][:5368]
+                if name.startswith('clean') and zone:
+                    street = CAMPAIGN[(48 * zone + 21) * 256 + 5368:][:720]
+                    before = street[:280] if name == 'clean1' else street[240:]
                 assert before == after, f'{media}: {name} damaged'
             print(f'[PASS] {media.upper()} {option}: stage cleared after {(clear + 1) * TICKS} ticks, restarted, '
                   f'{ROUNDS * TICKS} ticks played, zone {zone} at the end, no enemy removed')
