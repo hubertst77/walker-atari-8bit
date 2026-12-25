@@ -17,7 +17,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fpc python3-pil atari800 libsdl2-dev gcc
+          sudo apt-get install -y -qq fpc python3-pil python3-numpy atari800 libsdl2-dev gcc
 
       - name: Build atari800 from source with exported symbols
         run: |

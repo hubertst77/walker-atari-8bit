@@ -20,7 +20,7 @@ jobs:
       - name: Install FPC, Pillow, Atari800, Xvfb, Scrot, and Xdotool
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fpc python3-pil atari800 xvfb scrot xdotool
+          sudo apt-get install -y -qq fpc python3-pil python3-numpy atari800 xvfb scrot xdotool
 
       - name: Build MADS assembler
         run: |
