@@ -1,3 +1,16 @@
+# Walker 0.3.0-gr15.1
+
+Nowa linia graficzna, wzorowana na wersji HTML (walker_itch_v7).
+
+- Pełnoekranowe, szczegółowe ruiny Berlina w 4 odcieniach szarości, z oryginalnej grafiki wersji HTML. Osiem fal pokazuje osiem różnych fragmentów ulicy.
+- Niebieski robot z klatek HTML: osiem faz chodu, stopy stoją na ziemi. Zieloni żołnierze, samoloty, śmigłowce, czołg i wybuchy także z grafik HTML.
+- Tryb ANTIC E (GR.15, 160 pikseli, 4 kolory) zamiast GR.8. Nadal wystarcza 64 KB, a ATR i XEX zawierają całą kampanię.
+- Fala 4 z ogniem i chodem 22,2 FPS (gr8.5: 19,7, gr8.6: 23,8).
+
+Sprawdzone w Atari800 na Linuksie: 16 testów regresji, test duszków, 800XL, 130XE i XEGS. Nie uruchomiono prawdziwego Atari, oryginalnego ROM-u, A8 Web ani VM. Stabilna wersja GR.8 to releases/0.2.5-gr8.6. Szczegóły w docs/GR15.md.
+
+---
+
 # Walker 0.2.5-gr8.6
 
 - Płynniej na zwykłym Atari 64 KB: fala 4 z ogniem 18,52 → 22,90 FPS, z chodem i ogniem 19,74 → 23,81, pociąg 21,13 → 24,19. Gra nie czeka już bezczynnie na synchronizację obrazu (trzeci bufor).

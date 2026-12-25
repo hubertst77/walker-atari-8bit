@@ -1,3 +1,15 @@
+# Przekazanie 0.3.0-gr15.1
+
+Gałąź gr15 repozytorium hubertst77/walker-atari-8bit. Gałąź gr8-claude kończy się na stabilnym 0.2.5-gr8.6, main nietknięty. Architektura w docs/GR15.md, jądro bez ROM-u i trzy bufory w docs/GR8.md (sekcja gr8.6).
+
+Grafikę generuje tools/gr15.py (numpy, Pillow) z art/html i art/berlin-route-mono.png; nie edytować stage1_assets.inc ani high_ram.bin ręcznie. tools/gr8.py zostaje tylko dla starej linii.
+
+Podgląd: tools/real_shots.py (zrzuty Atari800 z ośmiu fal), tools/scene_shots.py (arkusze z pamięci).
+
+Ręcznie na Macu z gałęzi gr15: Makefile oraz .github/workflows (pliki chronione przed zdalnym zapisem).
+
+---
+
 # Przekazanie GR.8.6
 
 Wydanie w releases/0.2.5-gr8.6. Opis architektury, mapa pamięci i pomiary na początku GR8.md. Uwaga: opis pamięci w CLAUDE_CODE.md (dirty $1E88, ROW_ADDR $BD6A, dwa bufory, ładowanie BERLINB przez SIO) dotyczy gr8.3 i jest nieaktualny.

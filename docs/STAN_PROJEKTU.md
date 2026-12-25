@@ -1,3 +1,9 @@
+# Walker 0.3.0-gr15.1
+
+Kierunek: wersja HTML. Zamknięte: tło pełnoekranowe, robot, żołnierze, kolory. Otwarte: pochylanie głowy, wieża i pojazdy ładniejsze, osobna panorama strefy 2, ocena trudności, prawdziwy sprzęt, A8 Web, VM.
+
+---
+
 # Walker 0.2.5-gr8.6
 
 Zamknięte: wydajność ciężkich scen, praca bez ROM-u systemu, cała kampania w ATR i XEX na 64 KB, przejście fal i pociągu bez usuwania wrogów (bot). Otwarte: czytelność małych celów, zróżnicowanie trafień, ostrzeżenie o snajperze, ocena trudności przez człowieka, VM, A8 Web, prawdziwy sprzęt i oryginalny ROM.

@@ -1,36 +1,37 @@
-"""Verify both independent PMG markers, relocation, release and raster brightness."""
+"""Verify the walker players, enemy missiles and raster brightness."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
-from test_emu_renderer import ROOT, change, initial_commands, run
+from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run, sym
 
-with TemporaryDirectory() as name:
-    tmp=Path(name)
-    commands=initial_commands()+[change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('adr.SNX',[44,76])]
-    states=[(54,68),(68,54),(0,0)]
-    for i,ys in enumerate(states):
-        commands += [change('adr.SNACT',[int(y!=0) for y in ys]),change('adr.SNY',ys),
-                     'cont','cont','cont',f'write 9d00 9eff {tmp}/{i}']
-    run(commands)
-    for i,ys in enumerate(states):
-        expected=bytearray(512)
-        for channel,y in enumerate(ys):
-            if y:
-                off=256*channel+y+21
-                expected[off:off+3]=bytes((0x42,0x24,0x18))
-        assert (tmp/str(i)).read_bytes()==expected,ys
 # PMG is painted at the flip of the frame it belongs to, hence three loops.
-for media in ('atr','xex'):
-    im=Image.open(ROOT/f'build/headless-{media}-000.png').convert('RGB')
-    assert im.size==(336,240)
-    def gray(y1,y2):
-        return {r for _,(r,g,b) in im.crop((8,y1,328,y2)).getcolors() if r==g==b}
-    # Screen starts at y=24. Exclude transition lines, chevrons and HUD.
-    road=max(gray(155,166))
-    buildings=max(gray(73,79))
-    infantry=max(gray(143,152))
-    assert 0<road<buildings<infantry,(road,buildings,infantry)
-    print(f'[PASS] {media} P1/P2 relocation and cleanup, road/ruins/infantry {road}/{buildings}/{infantry}')
+players = (ROOT / 'assets_bin/high_ram.bin').read_bytes()[:720]
+with TemporaryDirectory() as name:
+    for frame in range(8):
+        # WALKDIR stays held because the input call is skipped.
+        commands = initial_commands() + [change('GAMESTATE', [0]), change('WAVETIMER', [250]),
+            change('WX', [120]), change('WALKDIR', [255, 255]), change('WALKERFRAME', [frame]),
+            f'c {INPUT_CALL:04x} ea ea ea', 'cont', 'cont', 'cont',
+            f'write 9d00 9fff {name}/p', f'write 8000 97ff {name}/v']
+        run(commands)
+        shown, var = Path(name, 'p').read_bytes(), Path(name, 'v').read_bytes()
+        pose, drop = var[sym('OLDPOSE') - 0x8000], var[sym('OLDDROP') - 0x8000]
+        assert 1 <= pose <= 8 and drop == ((pose - 1) & 2) >> 1, (pose, drop)
+        for c in range(3):
+            want = bytearray(256)
+            want[113 + drop:137] = players[24 * c:24 * c + 24 - drop]
+            want[137:161] = players[72 + 72 * pose + 24 * c:72 + 72 * pose + 24 * c + 24]
+            assert shown[256 * c:256 * c + 256] == want, f'player {c + 1}, pose {pose}'
+print('[PASS] P1..P3 hold the drawn walker pose in all eight phases')
+for media in ('atr', 'xex'):
+    im = Image.open(ROOT / f'build/headless-{media}-000.png').convert('RGB')
+    assert im.size == (336, 240)
+    seen = {c for _, c in im.crop((8, 24, 328, 168)).getcolors(4096)}
+    blue = [c for c in seen if c[2] > c[0] + 60]
+    green = {c for _, c in im.crop((8, 140, 328, 153)).getcolors(4096) if c[1] > c[0] + 40 and c[1] > c[2] + 40}
+    above = {c for _, c in im.crop((8, 24, 328, 138)).getcolors(4096) if c[1] > c[0] + 40 and c[1] > c[2] + 40}
+    assert blue and green and not above, (blue, green, above)
+    print(f'[PASS] {media}: blue walker, green soldiers only in the street band')
 
 # Four missiles can share the same DMA byte. Move some, retire the
 # others and make sure no bits from the previous frame survive.
