@@ -41,6 +41,7 @@ def main():
                 want = CAMPAIGN[zone * SIZE:][:SIZE]
                 assert low[sym('ZONENUM')] == zone, f'{where}: zone {low[sym("ZONENUM")]}, expected {zone}'
                 assert low[sym('GAMESTATE')] == 0, f'{where}: not playing'
+                assert low[sym('HUDMESSAGE')] != 255, f'{where}: LOADING left in the panel'
                 info = sym('adr.ZONE_INFO')
                 assert low[info:info + 51] == want[:51], f'{where}: zone table'
                 art = sym('adr.BG_BERLIN_DATA')

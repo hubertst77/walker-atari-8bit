@@ -2140,6 +2140,7 @@ load_flip:
   PokeyInit;
   lastKey := $FF;
   CH := KEY_NONE;
+  hudMessage := $FF;     { replace LOADING }
   palNew := 1;
 end;
 

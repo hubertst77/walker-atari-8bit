@@ -1,3 +1,13 @@
+# Przekazanie 0.3.0-gr15.3
+
+Gałąź gr15. Strefy: tabela ZONES i zone_panorama w tools/gr15.py, wynik assets_bin/campaign.bin (4 × 45 sektorów), na ATR drugi wpis katalogu. Wczytuje LoadZone/LoadBlock w walker.pas: ROM włączany tylko na czas SIOV, bufor sektora $0700. ZONE_INFO (51 bajtów) zawiera widoki, okna snajperów, kolory i nazwę.
+
+Tablice wrogów są teraz w $0480–$052F, więc testy zrzucają pamięć od $0000. Nowe testy: tests/test_emu_zones.py, tests/a8web/eject.mjs, w check.mjs opcje --hop i --hold.
+
+Ręcznie na Macu z gałęzi gr15: Makefile oraz .github/workflows.
+
+---
+
 # Przekazanie 0.3.0-gr15.2
 
 Gałąź gr15. Kontrola A8 Web: katalog roboczy z `npm i @sfotty-pie/a8`, os.rom i basic.rom z repozytorium cyco130/sfotty-pie, potem `node tests/a8web/check.mjs build/walker.atr build/walker.lst 8000`. Reszta jak w 0.3.0-gr15.1.

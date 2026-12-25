@@ -1,3 +1,9 @@
+# Walker 0.3.0-gr15.3
+
+Zamknięte: cztery strefy z dyskietki na 64 KB. Osobna druga plansza Berlina porzucona, bo w HTML to prawie ten sam rysunek. Otwarte: bossowie stref 2..4 (HTML: zone-bosses.png), kolor wybuchów na ulicy, trudność oceniona przez człowieka, prawdziwy sprzęt i oryginalny ROM. Wolne w głównym obszarze: ok. 30 bajtów, wolne też $0618–$067F i część $0400–$047F.
+
+---
+
 # Walker 0.3.0-gr15.2
 
 Zamknięte: pochylanie głowy, pojazdy, kontrola na drugim emulatorze. Otwarte: osobna panorama strefy 2, kolor wybuchów na ulicy, trudność oceniona przez człowieka, prawdziwy sprzęt.

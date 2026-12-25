@@ -1,3 +1,15 @@
+# Walker 0.3.0-gr15.3
+
+- Cztery strefy jak w wersji HTML: Berlin 1944, Los Angeles 2019, Bliski Wschód i War 2420. Każda ma własną panoramę, ulicę, paletę, kolor żołnierzy i okna snajperów. Grafika pochodzi z plików HTML.
+- Po zniszczeniu pociągu RETURN wczytuje następną strefę z dyskietki (45 sektorów, 6,6 s przy prawdziwej szybkości stacji). Punkty przechodzą dalej. Po śmierci powtarza się bieżącą strefę. Po War 2420 wraca Berlin.
+- Dalsze strefy są trudniejsze: więcej piechoty, czołg od pierwszej fali, dodatkowa wieża w strefach 3 i 4, mocniejsze trafienia, wytrzymalsze wagony.
+- Nadal wystarcza 64 KB. Strefy 2..4 są tylko na ATR; XEX nie ma dyskietki i zostaje w Berlinie.
+- Wyjęcie dyskietki podczas wczytywania nie psuje gry, czeka ona na jej powrót.
+
+Sprawdzone: 17 testów Atari800, FPS bez zmian (22,6–24,8 z chodem i ogniem), silnik A8 Web bez błędnych klatek, w tym strefy 3 i 4 przejechane w całości razem z pociągiem. Boss jest jeszcze ten sam we wszystkich strefach. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u, a wczytywanie korzysta teraz z procedury systemu, więc to pierwsza rzecz do sprawdzenia na sprzęcie. Nie uruchomiono A8 Web w oknie przeglądarki ani VM. Trudności stref nie ocenił człowiek.
+
+---
+
 # Walker 0.3.0-gr15.2
 
 - Głowa robota pochyla się za celownikiem (cztery pozy z wersji HTML).
