@@ -1,4 +1,11 @@
-# Przekazanie 0.3.0-gr15.10
+# Przekazanie 0.3.0-gr15.11
+
+- Dym nie przeskakuje: to teraz okno na wzór 16 linii, który przesuwa się w górę i nie ma szwu. Wcześniej trzy osobne kłęby co 8 kroków zmieniały kształt.
+- Mniej kodu: wspólny SetRow liczy adresy wierszy. Wolne ok. 150 B (wcześniej 25).
+
+Sprawdzone: 17 testów Atari800, wszystkie testy A8 Web (także płynne przejścia w czterech strefach). FPS z chodem i ogniem: fala 4 20,00, zagęszczona 23,44, pociąg 22,22. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.10
 
 - Płynne przewijanie między falami: 25 kroków na sekundę po 2 piksele, sprzętowo (LMS w każdej linii i HSCROL). Robot idzie w miejscu, a kroki nóg zgadzają się z przesuwem ulicy. Razem z ulicą jadą ciała i wraki.
 - Przejście między falami trwa ok. 1,3 s ruchu (wcześniej 2 s), do drugiej części etapu ok. 4 s.

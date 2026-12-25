@@ -286,26 +286,25 @@ HAND = {
         11111111
         """,
 }
-# Smoke, young and old. Dark in front of a bright wall, grey in front of a black one.
-SMOKE = ("""
+# Smoke which moves up through a window: line 0 follows line 15 without a seam.
+SMOKE = """
     ...00...
     ..0000..
     ..00110.
     .001100.
-    .000000.
+    .0000000
+    .0011000
+    ..001100
+    ..00000.
+    ...000..
     ..0000..
-    ..0010..
-    ...00...
-    """, """
-    ..000...
-    .001100.
-    00110000
-    00000110
-    .0001100
-    00000000
-    .00000.0
-    ..0..00.
-    """)
+    .000110.
+    00011000
+    0000000.
+    .0110000
+    ..11000.
+    ..0000..
+    """
 
 
 
@@ -602,7 +601,8 @@ def build():
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
     for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
-    smoke = b''.join(pack(by_hand(a)[k] if not k else np.where(by_hand(a)[1], 0, 3)).tobytes() for a in SMOKE for k in (0, 1))
+    ink, solid = by_hand(SMOKE)
+    smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))

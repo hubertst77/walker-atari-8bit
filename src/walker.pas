@@ -1318,6 +1318,34 @@ ffl_lp:
   };
 end;
 
+{ zpDst := ROW_ADDR[bufOff + y] + xb }
+procedure SetRow(y, xb: Byte);
+begin
+  asm {
+    clc
+    lda bufOff
+    adc y
+    sta $E2
+    lda bufOff+1
+    adc #0
+    asl $E2
+    rol
+    adc #>adr.ROW_ADDR
+    sta $E3
+    ldy #<adr.ROW_ADDR
+    clc
+    lda ($E2),y
+    adc xb
+    pha
+    iny
+    lda ($E2),y
+    adc #0
+    sta $E3
+    pla
+    sta $E2
+  };
+end;
+
 procedure AddDirty(xb, yb, wb, hb: Byte);
 begin
   if (xb >= SCR_WB) or (yb >= SCR_H) or (wb = 0) or (hb = 0) then Exit;
@@ -1519,7 +1547,7 @@ procedure RestoreRect(xb, yb, wb, hb: Byte);
 var
   splitY: Byte;
 begin
-  zpDst := ROW_ADDR[bufOff + yb] + xb;
+  SetRow(yb, xb);
   if curBuf = 1 then splitY := 51 else splitY := 102;
   asm {
     txa
@@ -1665,7 +1693,7 @@ begin
   AddDirty(xByte, topY, lastByte, rows);
   zpSrc := Word(dataPtr);
   zpMsk := Word(maskPtr);
-  zpDst := ROW_ADDR[bufOff + topY] + xByte;
+  SetRow(topY, xByte);
   { Y advances through the packed sprite. Adjust only the destination
     base between rows. The longest sprite (Walker) needs a page carry.
     Enter the unrolled loop at the first visible byte, even when clipped. }
@@ -1826,7 +1854,7 @@ begin
   { Parts of 144 bytes: four cabs, then nine leg poses }
   ofs := part * 144;
   zpSrc := Word(@SPR_WALKER[0]) + ofs;
-  zpDst := ROW_ADDR[bufOff + row] + xb;
+  SetRow(row, xb);
   asm {
     txa
     pha
@@ -2065,7 +2093,7 @@ begin
   else AddDirty(xb, sy - 6, 3, 11);
   { SNIPER_Y keeps the window away from the row-51 gap of buffer 1.
     The recess is black, so sprite data can be stored directly. }
-  zpDst := ROW_ADDR[bufOff + sy - 6] + xb;
+  SetRow(sy - 6, xb);
   asm {
     txa
     pha
@@ -2130,7 +2158,7 @@ const
     $00,$38,$08,$68,$28,$00,$78,$B0,$28,$90,$00,$00,
     $80,$90,$28,$98,$98,$00,$90,$28,$A0,$A8,$90,$70);
 begin
-  zpDst := ROW_ADDR[bufOff + y] + 8;
+  SetRow(y, 8);
   asm {
     txa
     pha
@@ -2249,7 +2277,7 @@ const
     $03,$C0, $3F,$FC, $FA,$AF, $3F,$FC, $03,$C0,
     $F0,$0F, $00,$00, $00,$00, $00,$00, $F0,$0F);
 var
-  i, wf, sxb, r: Byte;
+  i, j, wf, sxb, r: Byte;
   bossPtr: Word;
   ry: SmallInt;
 begin
@@ -2289,23 +2317,29 @@ begin
     carOk[dirtyOff + 4] := 0;     { the engine stands in front of them }
   end;
 
-  { Smoke rises from the last wreck, and from the walker when his shield is low. }
+  { Smoke rises from the last wreck, and from the walker when his shield is low:
+    a window of 24 lines over a pattern of 16 which moves up and has no end. }
   r := smokeX;
-  sxb := 114;
+  sxb := 95;
   if (shield < 30) and (gameState = ST_PLAY) then
   begin
     r := wx + 6;
-    sxb := 73;
+    sxb := 57;
   end;
   if r <> 0 then
-    for i := 0 to 2 do
-    begin
-      { Three puffs, eight lines apart, each takes the place of the next. }
-      wf := i shl 3 + (frameCnt shr 1) and 7;
-      bossPtr := Word(@SPR_SMOKE);
-      if i <> 0 then Inc(bossPtr, 32);
-      Sprite(r + wf shr 2, sxb - wf, 2, 8, bossPtr);
-    end;
+  begin
+    i := (frameCnt shr 1) and 15;
+    wf := 24;
+    repeat
+      j := 16 - i;
+      if j > wf then j := wf;
+      bossPtr := Word(@SPR_SMOKE) + i shl 1;
+      BlitMasked(r shr 2, sxb, 2, j, Pointer(bossPtr), Pointer(bossPtr + 32));
+      sxb := sxb + j;
+      wf := wf - j;
+      i := 0;
+    until wf = 0;
+  end;
 
   topCnt := 0;
   asm {
@@ -2522,7 +2556,7 @@ begin
       r := pshX[i] and 3;
       if r = 3 then AddDirty(sxb, pshY[i], 2, 1)
       else AddDirty(sxb, pshY[i], 1, 1);
-      zpDst := ROW_ADDR[bufOff + pshY[i]] + sxb;
+      SetRow(pshY[i], sxb);
       asm {
         ldy r
         lda adr.ShotInk,y
