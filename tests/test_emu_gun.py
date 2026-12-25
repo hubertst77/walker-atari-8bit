@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import tempfile
-from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run
+from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run, view, VIEW_OFS
 
 
 def sprite(name):
@@ -18,13 +18,13 @@ def half_towards_zero(value):
 
 
 def expected(wx, cx, cy):
-    bg = (ROOT / 'assets_bin/berlin_a_strip.bin').read_bytes()
+    bg = view(VIEW_OFS[0])
     data, mask = sprite('SPR_WALKER_0_D'), sprite('SPR_WALKER_0_M')
     pixels = {}
     xb = wx // 4
     for y in range(81, 129):
         for col in range(xb - 1, min(xb + 7, 40)):
-            value = bg[(y - 18)*64 + col] if y < 98 else 0
+            value = bg[y][col]
             if xb <= col < xb + 6:
                 i = (y - 81)*6 + col - xb
                 value = (value & mask[i]) | data[i]

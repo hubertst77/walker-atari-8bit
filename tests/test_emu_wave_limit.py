@@ -79,7 +79,7 @@ def wave_four(tmp):
         pending.append(get(data, 'PENDINGCNT')[0])
         assert len(actors) <= 6, f'Exceeded enemy budget: {actors}'
         assert get(data, 'WAVENUM')[0] == 4, 'Wave changed with enemies still queued'
-        assert get(data, 'SCROLLX')[0] == 0, 'Backdrop changed during wave'
+        assert get(data, 'SCROLLX') == get(samples[0], 'SCROLLX'), 'Backdrop changed during wave'
     assert pending[:9] == list(range(8, -1, -1)), f'Unexpected deferred queue: {pending}'
     assert seen == expected, f'Wave lost or gained units: missing={expected-seen}, extra={seen-expected}'
     assert not any(get(samples[-1], 'adr.SOLRESERVED', 6)), 'Soldier slots left reserved'

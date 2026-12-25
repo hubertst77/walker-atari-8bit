@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 import tempfile
-from test_emu_renderer import INPUT_CALL, LISTING, change, initial_commands, read_byte, run, sym
+from test_emu_renderer import INPUT_CALL, LISTING, change, initial_commands, read_byte, run, sym, view, VIEW_OFS
 
 TARGET = re.search(r'^[ \t]*\d+[ \t]+[0-9A-F]{4} 20 ([0-9A-F]{2}) ([0-9A-F]{2})[^\n]*jsr UPDATEINPUT', LISTING, re.M)
 
@@ -22,7 +22,7 @@ def main():
                 cmds += ['c 02fc 0c', 'c 1f90 00', 'c 1f91 05', 'cont']
             cmds += [f'm {sym(n):04x} l1' for n in ('GAMESTATE', 'LIVES', 'ZONELEG', 'WAVENUM')]
             cmds += [f'm {sym("adr.EXPACT") + i:04x} l1' for i in range(3)]
-            cmds += [f'write a000 b68f {t}/hi', f'write 0800 1e87 {t}/lo', f'write c000 de8f {t}/third']
+            cmds += [f'write a000 b68f {t}/hi', f'write 0800 1e87 {t}/lo', f'write c000 de8f {t}/third', f'write 9d00 9fff {t}/players']
             out = run(cmds)
             values = {n: read_byte(out, sym(n)) for n in ('GAMESTATE', 'LIVES', 'ZONELEG', 'WAVENUM')}
             values['EXP'] = sum(read_byte(out, sym('adr.EXPACT') + i) for i in range(3))
@@ -35,16 +35,17 @@ def main():
             assert v['GAMESTATE'] == 1 and v['EXP'] > 0, f'no destruction sequence: {v}'
             v, hi, lo = state(leg, 90)
             assert v['GAMESTATE'] == 1 and v['EXP'] == 0, f'explosion frozen after death: {v}'
-            for data, row in ((hi, lambda y: y * 40), (lo, lambda y: y * 40)):
-                assert any(data[row(y) + x] for y in range(3, 19) for x in range(11, 29)), 'no caption'
-            cab = [hi[y * 40 + x] for y in range(98, 102) for x in range(34, 40)]
-            assert not any(cab), 'cab still intact after the destruction'
+            for data in (hi, lo):
+                assert sum(data[y * 40 + x] == 0xFF or data[y * 40 + x] == 0 for y in range(3, 19) for x in range(10, 18)) > 60, 'no caption'
+            players = Path(t, 'players').read_bytes()
+            assert not any(players[256 * p + line] for p in range(3) for line in range(113, 137)), 'cab still intact'
+            assert any(players[256 * p + line] for p in range(3) for line in range(137, 161)), 'no wreck'
             v, hi, lo = state(leg, 90, restart=True)
             assert (v['GAMESTATE'], v['LIVES'], v['ZONELEG'], v['WAVENUM']) == (0, 3, 0, 1), f'restart: {v}'
-            assert not any(hi[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 0'
+            assert all(hi[y * 40:y * 40 + 40] == view(VIEW_OFS[0])[y] for y in range(3, 20)), 'caption left in buffer 0'
             third = Path(t, 'third').read_bytes()
-            assert not any(third[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 2'
-            assert not any(lo[y * 40 + x] for y in range(0, 18) for x in range(40)), 'caption left in buffer 1'
+            assert all(third[y * 40:y * 40 + 40] == view(VIEW_OFS[0])[y] for y in range(3, 20)), 'caption left in buffer 2'
+            assert all(lo[y * 40:y * 40 + 40] == view(VIEW_OFS[0])[y] for y in range(3, 20)), 'caption left in buffer 1'
     print('[PASS] Atari800 game over: blasts finish, wreck, caption, RETURN restarts from both legs')
 
 

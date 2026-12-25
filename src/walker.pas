@@ -119,17 +119,17 @@ const
 
   { ANTIC E everywhere. The first interrupt turns colour 3 green for
     the soldiers on the street, the second one sets the HUD palette. }
-  DLI_CODE: array[0..45] of Byte = (
+  DLI_CODE: array[0..47] of Byte = (
     $48, $AD,$0B,$D4,        { save A and read VCOUNT }
-    $C9,$50, $B0,$0A,
-    $8D,$0A,$D4, $A9,$C8, $8D,$18,$D0, $68,$40,
+    $C9,$50, $B0,$0F,
+    $8D,$0A,$D4, $A9,$BA, $8D,$18,$D0, $A9,$0A, $8D,$17,$D0, $68,$40,
     $8D, $0A, $D4,           { STA WSYNC              }
     $A9, $00, $8D, $1A, $D0, { LDA #$00; STA COLBK    }
     $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0   }
     $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1   }
     $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2   }
     $68,                     { PLA                    }
-    $40, $00, $00, $00       { RTI                    }
+    $40                      { RTI                    }
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
@@ -320,7 +320,7 @@ var
   i: Byte;
 begin
   dst := Pointer(DLI_ADDR);
-  for i := 0 to 45 do
+  for i := 0 to 47 do
   begin
     dst^ := DLI_CODE[i];
     Inc(dst);
@@ -399,9 +399,9 @@ begin
   pmbase := Hi(PMG_BASE);
   gractl := 3;
   pcolr0 := $1E;    { bright gold crosshair }
-  pcolr1 := $94;    { P1..P3 are the blue body of the walker }
-  pcolr2 := $94;
-  pcolr3 := $94;
+  pcolr1 := $86;    { P1..P3 are the blue body of the walker }
+  pcolr2 := $86;
+  pcolr3 := $86;
   sizep1 := 0;
   sizep2 := 0;
   sizep0 := 0;
@@ -494,9 +494,10 @@ cursor_same:
     sta $D002
     adc #8
     sta $D003
-    ldx #$94
+    ldx #$86
     lda pFlash
-    beq body_colour
+    cmp #4
+    bcc body_colour
     ldx #$2A
 body_colour:
     stx $02C1
@@ -1597,14 +1598,13 @@ begin
   for i := 0 to MAX_EXP - 1 do
     if expAct[i] <> 0 then
     begin
-      case Byte((expTimer[i]-1) shr 1) of
-        5: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_0_D[0], @SPR_EXP_0_M[0]);
-        4: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_1_D[0], @SPR_EXP_1_M[0]);
-        3: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_2_D[0], @SPR_EXP_2_M[0]);
-        2: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_3_D[0], @SPR_EXP_3_M[0]);
-        1: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_4_D[0], @SPR_EXP_4_M[0]);
-        0: BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_5_D[0], @SPR_EXP_5_M[0]);
-      end;
+      { Six phases of 36 bytes. Colour 3 is green on the street, so blasts
+        there use the grey set. }
+      r := Byte(5 - Byte((expTimer[i] - 1) shr 1)) * 36;
+      if expY[i] < STREET_Y - EXP_H then
+        BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXPA_D[r], @SPR_EXP_M[r])
+      else
+        BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_D[r], @SPR_EXP_M[r]);
     end;
 
   { Projectiles }

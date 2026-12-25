@@ -2,14 +2,14 @@
 """Run ATR and XEX on 64 KB (800XL), 128 KB (130XE) and XEGS configurations.
 
 Plays from boot, forces the change to leg 2, dies there and restarts. Checks that
-both panoramas survive under the OS ROM and that no disk access is needed.
+the art under the OS ROM survives and that every leg shows its own view.
 """
 import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
-from test_emu_renderer import INPUT_CALL, LISTING, ROOT, change, initial_commands, sym
+from test_emu_renderer import INPUT_CALL, LISTING, ROOT, VIEW_OFS, change, initial_commands, row_addresses, sym
 
 TARGET = re.search(r'^[ \t]*\d+[ \t]+[0-9A-F]{4} 20 ([0-9A-F]{2}) ([0-9A-F]{2})[^\n]*jsr UPDATEINPUT', LISTING, re.M)
 MACHINES = {'800XL 64K': ['-xl'], '800XL 64K, BASIC on': ['-xl', '-basic'], '130XE 128K': ['-xe'], 'XEGS 64K': ['-xegs']}
@@ -20,12 +20,11 @@ def loops(n):
 
 
 def main():
-    pano = [(ROOT / f'assets_bin/berlin_{x}_strip.bin').read_bytes() for x in 'ab']
-    bg = sym('adr.BG_BERLIN_DATA')
+    high = (ROOT / 'assets_bin/high_ram.bin').read_bytes()
     for media in ('atr', 'xex'):
         for name, options in MACHINES.items():
             with tempfile.TemporaryDirectory() as t:
-                grab = lambda tag: [f'write {bg:04x} {bg + 5119:04x} {t}/{tag}', f'write 0000 97ff {t}/{tag}.ram']
+                grab = lambda tag: [f'write dfe0 fc97 {t}/{tag}', f'write 0000 97ff {t}/{tag}.ram']
                 cmds = [f'bpc {INPUT_CALL:04x}', 'cont',
                         f'c 1f68 20 {TARGET[1]} {TARGET[2]} ee 90 1f ad 90 1f cd 91 1f d0 01 ea 60',
                         f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f76', *loops(120), *grab('start')]
@@ -46,7 +45,11 @@ def main():
                     ram = Path(t, tag + '.ram').read_bytes()
                     state[tag] = (ram[sym('ZONELEG')], ram[sym('GAMESTATE')])
                     assert state[tag] == (leg, over), f'{media} {name} {tag}: leg/state {state[tag]}'
-                    assert Path(t, tag).read_bytes() == pano[leg], f'{media} {name} {tag}: wrong panorama'
+                    data = Path(t, tag).read_bytes()
+                    assert data[0x220:] == high, f'{media} {name} {tag}: art under the ROM damaged'
+                    rows = [data[y] + 256 * data[144 + y] for y in range(144)]
+                    assert rows == row_addresses(ram[sym('SCROLLX')]), f'{media} {name} {tag}: wrong rows'
+                    assert ram[sym('SCROLLX')] in VIEW_OFS[4 * leg:4 * leg + 4], f'{media} {name} {tag}: wrong view'
             print(f'[PASS] {media.upper()} on {name}: leg 1, leg 2, game over, restart')
 
 

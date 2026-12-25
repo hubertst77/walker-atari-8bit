@@ -8,11 +8,18 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LISTING = (ROOT / 'build/walker.lst').read_text(errors='replace')
 MEDIA = ROOT / 'build/walker.atr'
+sys.path.insert(0, str(ROOT / 'tools'))
+import gr15  # noqa: E402
+
+VIEW_OFS = gr15.VIEWS
+_pano = gr15.panorama()
+_views = {}
 
 
 def sym(name):
@@ -28,6 +35,28 @@ CLEAR = {'adr.SOLACT': 6, 'adr.TANKACT': 2, 'adr.MINEACT': 3,
          'HELIACT': 1, 'CLIMBERACT': 1, 'BOMBTIMER': 1,
          'BOMBERACT': 1, 'PLANEACT': 1, 'TRUCKACT': 1,
          'TOWERACT': 1, 'TRAINACT': 1, 'CRATEACT': 1}
+
+
+def view(offset):
+    """Expected clean frame, 144 rows of 40 bytes, straight from the asset builder."""
+    if offset not in _views:
+        _views[offset] = [bytes(int(b) for b in row) for row in gr15.view(offset, _pano)]
+    return _views[offset]
+
+
+def row_addresses(offset):
+    low = sym('adr.BG_BERLIN_DATA')
+    return ([low + 88 * y + offset for y in range(58)] + [0xE4D0 + 88 * y + offset for y in range(61)] +
+            [0xF9C8 + 40 * gr15.street_row(y) for y in range(119, 144)])
+
+
+def set_view(offset):
+    """Monitor commands with the effect of SetView(offset)."""
+    rows = row_addresses(offset)
+    cmds = [change('SCROLLX', [offset])]
+    for base, values in ((0xDFE0, [a & 255 for a in rows]), (0xE070, [a >> 8 for a in rows])):
+        cmds += [f'c {base + i:04x} ' + ' '.join(f'{v:02x}' for v in values[i:i + 16]) for i in range(0, 144, 16)]
+    return cmds
 
 
 def change(name, data):
@@ -52,10 +81,10 @@ def initial_commands():
 
 
 def check_render(tmp):
-    panorama = (ROOT / 'assets_bin/berlin_a_strip.bin').read_bytes()
-    for scroll in (0, 8, 16, 24):
+    for scroll in sorted(VIEW_OFS):
+        panorama = view(scroll)
         cmds = initial_commands()
-        cmds += [change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX', [scroll]),
+        cmds += [change('GAMESTATE', [3]), change('OVERTIMER', [255]), *set_view(scroll),
                  change('adr.BUFSCROLLX', [255, 255]),
                  # Count four complete game loops, then stop in the hook.
                  'c 1f90 00', 'c 1f68 ee 90 1f ad 90 1f c9 05 d0 01 ea 60',
@@ -63,7 +92,7 @@ def check_render(tmp):
                  f'write 0800 1e87 {tmp}/lo.bin',
                  f'write a000 b68f {tmp}/hi.bin',
                  f'write c000 de8f {tmp}/third.bin',
-                 f'write bc00 be1e {tmp}/tables.bin', f'write f800 fb5f {tmp}/rows.bin']
+                 f'write bc00 be1e {tmp}/tables.bin', f'write fc98 fff7 {tmp}/rows.bin']
         output = run(cmds)
         try:
             low = (tmp / 'lo.bin').read_bytes()
@@ -78,16 +107,7 @@ def check_render(tmp):
                 offset = (y * 40 if y < 51 else 0x800 + (y - 51) * 40) if buf == 1 else (
                     y * 40 if y < 102 else (0x1000, 0, 0x1800)[buf] + (y - 102) * 40)
                 for x in range(28):  # outside the Walker and gun
-                    if 18 <= y < 98:
-                        expected = panorama[(y - 18) * 64 + scroll + x]
-                    elif y <= 129:
-                        expected = 0
-                    elif y == 134:
-                        expected = 0 if x % 4 == 0 else 0xFF
-                    elif y > 129:
-                        expected = 0xFF
-                    else:
-                        expected = 0
+                    expected = panorama[y][x]
                     actual = data[offset + x]
                     assert actual == expected, (f'buf={buf} scroll={scroll} x={x} y={y}: '
                                                 f'${actual:02X} != ${expected:02X}')
@@ -96,7 +116,7 @@ def check_render(tmp):
             pos = off + 3
             for y in range(144):
                 lms = y in (0, 51 if start == 0xBCB5 else 102)
-                assert table[pos] == (0x4F if lms else 0x8F if y in (45,79,128) else 0x0F), (start,y)
+                assert table[pos] == (0x4E if lms else 0x8E if y == 114 else 0x0E), (start,y)
                 pos += 3 if lms else 1
             assert table[pos:pos+4] == bytes((0x90,0x4E,0,0xB8))
             assert table[off + 178:off + 181] == bytes((0x41, start & 255, start >> 8)), (
@@ -106,7 +126,7 @@ def check_render(tmp):
         expected += [0x0800 + y*40 if y < 51 else 0x1000 + (y-51)*40 for y in range(144)]
         expected += [0xC000 + y*40 if y < 102 else 0xD800 + (y-102)*40 for y in range(144)]
         assert addresses == expected, 'Row-address table was overwritten or generated incorrectly'
-    print('[PASS] Atari800: three display lists, 432 row addresses and four static backgrounds')
+    print('[PASS] Atari800: three display lists, 432 row addresses and eight full-screen views')
 
 
 def read_byte(output, address):
@@ -121,17 +141,16 @@ def check_transition(tmp):
                                 f'm {sym("SCROLLX"):04x} l1']
     output = run(cmds)
     assert read_byte(output, sym('WAVENUM')) == 2
-    assert read_byte(output, sym('SCROLLX')) == 8
-    cmds = initial_commands() + [change('WAVETIMER', [0]), change('WAVENUM', [4]),
-                                change('SCROLLX', [24]), 'cont',
-                                f'm {sym("ZONELEG"):04x} l1', f'm {sym("SCROLLX"):04x} l1']
-    bg = sym('adr.BG_BERLIN_DATA')
-    cmds.append(f'write {bg:04x} {bg+5119:04x} {tmp}/berlinb.bin')
+    assert read_byte(output, sym('SCROLLX')) == VIEW_OFS[1]
+    cmds = initial_commands() + [change('WAVETIMER', [0]), change('WAVENUM', [4]), 'cont',
+                                f'm {sym("ZONELEG"):04x} l1', f'm {sym("SCROLLX"):04x} l1',
+                                f'write dfe0 e0ff {tmp}/rows']
     output = run(cmds)
     assert read_byte(output, sym('ZONELEG')) == 1
-    assert read_byte(output, sym('SCROLLX')) == 0
-    assert (tmp / 'berlinb.bin').read_bytes() == (ROOT / 'assets_bin/berlin_b_strip.bin').read_bytes()
-    print('[PASS] Atari800: wave advances by 8 bytes; leg 2 loads BERLINB at offset 0')
+    assert read_byte(output, sym('SCROLLX')) == VIEW_OFS[4]
+    table = (tmp / 'rows').read_bytes()
+    assert [table[y] + 256 * table[144 + y] for y in range(144)] == row_addresses(VIEW_OFS[4])
+    print('[PASS] Atari800: each wave gets its own view, leg 2 included')
 
 
 def main():

@@ -59,7 +59,8 @@ def to_cells(im, cols, rows, box, classes, weight):
             total = cell.shape[0] * cell.shape[1]
             if n.sum() < total * .45:
                 continue
-            out[r, c] = 1 + int(np.argmax(n * weight))
+            w = weight * [.55, 1, 1] if r >= rows - 3 else weight   # keep the shoes solid
+            out[r, c] = 1 + int(np.argmax(n * w))
     return out
 
 
@@ -181,9 +182,15 @@ def build():
     src = re.sub(r'  BG_STRIDE = .*\n  BG_H .*\n', f'  PANO_WB   = {STRIP_WB};   {{ 352 px of panorama }}\n'
                  f'  PANO_ROWS = {SKY_ROWS};\n  PANO_LOW  = {LOW_ROWS};   {{ rows kept in the program, the rest is under the ROM }}\n'
                  f'  STREET_ROWS = {STREET_ROWS};\n@TABLES@', src)
-    for suffix in 'DM':
-        block = re.search(r'SPR_EXP_2_' + suffix + r':[^;]*;', src)[0]
-        src = src.replace(block, block + ''.join('\n  ' + block.replace('EXP_2_', f'EXP_{i}_') for i in range(3, 6)))
+    # One table per blast colour set, six phases of 36 bytes each.
+    src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
+    phases = [explosion(n, 12, 12) for n in range(6)]
+    exp = {'SPR_EXPA_D': phases, 'SPR_EXP_D': [np.minimum(q, 2) for q in phases]}
+    exp = {k: b''.join(pack(q).tobytes() for q in v) for k, v in exp.items()}
+    exp['SPR_EXP_M'] = b''.join(pack(np.where(keyline(q), 0, 3)).tobytes() for q in phases)
+    src = src.rstrip() + '\n\n' + ''.join(
+        f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
+            ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}
@@ -212,7 +219,7 @@ def build():
                 assets[key + suffix] = bytes(buf)
     drawn = sprites()
     for key in list(assets):
-        if not key.endswith('_D') or 'WALKER' in key:
+        if not key.endswith('_D') or 'WALKER' in key or 'EXP' in key:
             continue
         name = key[4:-2]
         wb = int(re.search(r'\b' + name.split('_')[0] + r'_WB\s*=\s*(\d+)', src)[1])
@@ -223,8 +230,6 @@ def build():
             q = drawn[name]
         elif name in ('TRUCK', 'CAR'):
             q = np.minimum(q, 2)         # green belongs to the soldiers
-        elif name.startswith('EXP'):
-            q = explosion(int(name[-1]), *q.shape)
         assets[key] = pack(q).tobytes()
         assets[key[:-1] + 'M'] = pack(np.where(keyline(q), 0, 3)).tobytes()
 

@@ -3,12 +3,11 @@
 from pathlib import Path
 import tempfile
 from test_emu_gun import sprite
-from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run
+from test_emu_renderer import INPUT_CALL, change, initial_commands, run, set_view, view
 
 
 def expected(sx, sy, flash, scroll, active):
-    background = (ROOT / 'assets_bin/berlin_a_strip.bin').read_bytes()
-    pixels = {(y, x): background[(y - 18)*64 + scroll + x]
+    pixels = {(y, x): view(scroll)[y][x]
               for y in range(sy-7, sy+7) for x in range(sx//4-1, sx//4+4)}
     if not active:
         return pixels
@@ -40,12 +39,12 @@ def check_buffer(data, buf, expected_pixels, context):
 def main():
     with tempfile.TemporaryDirectory(prefix='walker-sniper-') as name:
         tmp = Path(name)
-        for sy in (54, 68):
+        for sy in (24, 40, 60, 72):
             for flash in (0, 6):
-                for scroll in (0, 8, 16, 24):
+                for scroll in (0, 16, 44):
                     sx = 44
                     commands = initial_commands() + [
-                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX',[scroll]),
+                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), *set_view(scroll),
                         change('adr.BUFSCROLLX',[255,255]),
                         change('adr.SNACT',[1,0]), change('adr.SNX',[sx,0]),
                         change('adr.SNY',[sy,0]), change('adr.SNFLASH',[flash,0]),
@@ -65,7 +64,7 @@ def main():
                                 check_buffer(data, buf, pixels, f'{state} sy={sy} flash={flash} scroll={scroll}')
                     except FileNotFoundError as e:
                         raise AssertionError(output[-3000:]) from e
-    print('[PASS] Atari800 snipers: both window heights, flash states, all backdrops and restoration')
+    print('[PASS] Atari800 snipers: four window heights, flash states, all backdrops and restoration')
 
 
 if __name__ == '__main__':

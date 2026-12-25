@@ -57,7 +57,7 @@ def main():
             with open(tmp/'trace.csv', newline='') as f:
                 rows = {int(row['tick']): {k:int(v) for k,v in row.items()} for row in csv.DictReader(f)}
             assert max(rows) >= 450 and all(row['state'] == 0 for row in rows.values()), 'Game stopped'
-            assert all(row['scroll'] == 0 for row in rows.values()), 'Backdrop moved during active wave'
+            assert len({row['scroll'] for row in rows.values()}) == 1, 'Backdrop moved during active wave'
             delays = []
             for start, end, field, direction, key in checks:
                 baseline = rows[start][field]
@@ -102,7 +102,7 @@ def main():
             with open(tmp/'trace.csv', newline='') as f:
                 rows = {int(row['tick']): {k:int(v) for k,v in row.items()} for row in csv.DictReader(f)}
             assert max(rows) >= 450 and all(row['state'] == 0 for row in rows.values()), 'Game stopped'
-            assert all(row['scroll'] == 0 for row in rows.values()), 'Backdrop moved during active wave'
+            assert len({row['scroll'] for row in rows.values()}) == 1, 'Backdrop moved during active wave'
             delays = []
             for start, end, field, direction, key in joystick_checks:
                 baseline = rows[start][field]

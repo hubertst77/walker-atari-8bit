@@ -2,29 +2,22 @@
 """Check two-pixel player shots and their cleanup at byte/screen boundaries."""
 from pathlib import Path
 import tempfile
-from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run
+from test_emu_renderer import INPUT_CALL, change, initial_commands, run, set_view, view
 
 
-def bg_value(data, scroll, y, col):
-    if 18 <= y < 98:
-        return data[(y-18)*64+scroll+col]
-    if y <= 129:
-        return 0
-    if y == 134 and col % 4 == 0:
-        return 0
-    return 0xFF
+def bg_value(scroll, y, col):
+    return view(scroll)[y][col]
 
 
 def main():
-    background = (ROOT/'assets_bin/berlin_a_strip.bin').read_bytes()
     count = 0
     with tempfile.TemporaryDirectory(prefix='walker-shots-') as name:
         tmp = Path(name)
-        for scroll in (0,24):
+        for scroll in (0,44):
             for x in (0,1,2,3,155,156,157,158,159):
                 for y in (50,97,128,143):
                     commands = initial_commands() + [
-                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), change('SCROLLX',[scroll]),
+                        change('GAMESTATE', [3]), change('OVERTIMER', [255]), *set_view(scroll),
                         change('adr.BUFSCROLLX',[255,255]),
                         change('adr.PSHACT',[1,0,0]), change('adr.PSHX',[x,0,0]),
                         change('adr.PSHY',[y,0,0]),
@@ -43,7 +36,7 @@ def main():
                                 off = (y*40 if y < 102 else 0x1000+(y-102)*40) if buf == 0 else (
                                     y*40 if y < 51 else 0x800+(y-51)*40)
                                 for col in range(max(0,x//4-1), min(40,x//4+3)):
-                                    expected = bg_value(background, scroll, y, col)
+                                    expected = bg_value(scroll, y, col)
                                     if state == 'active':
                                         for px in (x,x+1):
                                             if px < 160 and px//4 == col:
