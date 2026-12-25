@@ -158,7 +158,6 @@ var
   fireCool:    Byte;
   walkDir:     SmallInt;   { -1 left, 0 idle, 1 right }
   walkerFrame: Byte;
-  walkMoved:   Byte;       { 1 if the walker actually moved this frame }
   stepTimer:   Byte;
   flashTimer:  Byte;
   scrollX:     Byte;       { wave backdrop offset: 0, 8, 16, 24 bytes }
@@ -1389,7 +1388,7 @@ begin
 
   { Walker body }
   sxb := wx shr 2;
-  if walkMoved = 0 then
+  if walkDir = 0 then
     BlitMasked(sxb, 81, 6, 48, @SPR_WALKER_0_D[0], @SPR_WALKER_0_M[0])
   else
   begin
@@ -1932,7 +1931,6 @@ begin
   overheated := 0;
   fireCool := 0;
   walkDir := 0;
-  walkMoved := 0;
   walkerFrame := 0;
   stepTimer := 0;
   flashTimer := 0;
@@ -2244,16 +2242,15 @@ begin
     end;
 
   { Walker movement on the current screen + stomp infantry + mine step }
-  walkMoved := 0;
   if walkDir <> 0 then
   begin
     if walkDir < 0 then
     begin
-      if wx > 88 then begin Dec(wx, 2); Inc(walkerFrame); walkMoved := 1; end;
+      if wx > 88 then begin Dec(wx, 2); Inc(walkerFrame); end;
     end
     else
     begin
-      if wx < 136 then begin Inc(wx, 2); Dec(walkerFrame); walkMoved := 1; end;
+      if wx < 136 then begin Inc(wx, 2); Dec(walkerFrame); end;
     end;
 
     if (stepTimer <> walkerFrame) and ((walkerFrame and 3) = 0) then
