@@ -1,0 +1,11 @@
+/home/runner/work/walker-atari-8bit/walker-atari-8bit/tests/verify_emu_screenshots.py:30: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  sky_px = list(skyline.getdata())
+/home/runner/work/walker-atari-8bit/walker-atari-8bit/tests/verify_emu_screenshots.py:31: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  gnd_px = list(ground_zone.getdata())
+/home/runner/work/walker-atari-8bit/walker-atari-8bit/tests/verify_emu_screenshots.py:32: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  hud_px = list(hud.getdata())
+/home/runner/work/walker-atari-8bit/walker-atari-8bit/tests/verify_emu_screenshots.py:57: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  uniq_total = len(set(im.getdata()))
+[PASS] real atari800 build/xex_screen.png: uniq_colors=10, gnd_bright=1081, gnd_mid=4488, warm_hud=912
+[PASS] real atari800 build/xex_action.png: uniq_colors=10, gnd_bright=835, gnd_mid=4500, warm_hud=912
+[PASS] real atari800 build/atr_screen.png: uniq_colors=10, gnd_bright=891, gnd_mid=4488, warm_hud=912

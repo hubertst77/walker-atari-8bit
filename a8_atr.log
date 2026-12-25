@@ -1,0 +1,9 @@
+XIO:  fatal IO error 11 (Resource temporarily unavailable) on X server ":99"
+      after 1738 requests (1738 known processed) with 3 events remaining.
+Using Atari800 config file: /home/runner/.atari800.cfg
+Created by Atari 800 Emulator, Version 5.2.0
+
+Keyboard mapped to emulated joystick 0
+Requested resolution 336x240 is not available, using 640x480 instead.
+Video Mode: 336x240x32 windowed without vsync
+double free or corruption (!prev)

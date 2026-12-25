@@ -1,0 +1,9 @@
+X connection to :99 broken (explicit kill or server shutdown).
+User config file '/home/runner/.atari800.cfg' not found.
+Trying system wide config file: /etc/atari800.cfg
+No configuration file found, will create fresh one from scratch:
+Writing config file: /home/runner/.atari800.cfg
+Keyboard mapped to emulated joystick 0
+Requested resolution 336x240 is not available, using 640x480 instead.
+Video Mode: 336x240x32 windowed without vsync
+X connection to :99 broken (explicit kill or server shutdown).
