@@ -1,4 +1,14 @@
-# Walker 0.3.0-gr15.4
+# Walker 0.3.0-gr15.5
+
+- Pociąg pancerny narysowany od nowa: wagony z działami, kryte wagony i lokomotywa, 24 linie zamiast 14, z nitami, szczelinami, kołami i sprzęgami.
+- Bossowie strzelają z luf. Wcześniej druga rakieta wyrzutni startowała ze środka ciężarówki, pocisk był widoczny dopiero po pierwszym kroku, a statek w ruchu strzelał 4 piksele obok działa.
+- Rakiety wyrzutni wylatują kolejno z górnego i dolnego rzędu rur, wznoszą się i opadają łukiem. Są białe i cztery razy szersze od zwykłych pocisków. Statek strzela seriami po dwa z działa na dziobie.
+- Błysk u wylotu lufy każdego bossa. Lufa spychacza jest ciągła i odcina się od tła.
+- W pociągu strzelają dwa wagony z widocznymi działami, co 40 kroków (wcześniej trzy co 60).
+
+Sprawdzone: 17 testów Atari800 i A8 Web bez błędnych klatek. Nowy test sprawdza, że każdy strzał każdego z czterech bossów zaczyna się dokładnie u wylotu narysowanej lufy. FPS z chodem i ogniem: pociąg 20,69 (gr15.4: 22,39), fala 4 22,56 (22,39), zagęszczona 24,00 (bez zmian). Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u; trudności nie ocenił człowiek.
+
+## Wersja 0.3.0-gr15.4
 
 Zamknięte: bossowie stref 2–4, kolor wybuchów, dźwięk 50 Hz, klawisze testowe. Otwarte: odsłuch i ocena trudności przez człowieka, prawdziwy sprzęt i oryginalny ROM, wyraźniejsza ciężarówka, ostrzeżenie o snajperze. Przed wydaniem publicznym wyłączyć TRAINER. Wolne w głównym obszarze: 85 bajtów, poza tym $065D–$067F.
 

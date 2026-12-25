@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.4
+# Walker 0.3.0-gr15.5
+
+- Pociąg pancerny narysowany od nowa: wagony z działami, kryte wagony i lokomotywa, 24 linie zamiast 14, z nitami, szczelinami, kołami i sprzęgami.
+- Bossowie strzelają z luf. Wcześniej druga rakieta wyrzutni startowała ze środka ciężarówki, pocisk był widoczny dopiero po pierwszym kroku, a statek w ruchu strzelał 4 piksele obok działa.
+- Rakiety wyrzutni wylatują kolejno z górnego i dolnego rzędu rur, wznoszą się i opadają łukiem. Są białe i cztery razy szersze od zwykłych pocisków. Statek strzela seriami po dwa z działa na dziobie.
+- Błysk u wylotu lufy każdego bossa. Lufa spychacza jest ciągła i odcina się od tła.
+- W pociągu strzelają dwa wagony z widocznymi działami, co 40 kroków (wcześniej trzy co 60).
+
+## Poprzednio, 0.3.0-gr15.4
+
 
 - Osobni bossowie stref z grafik HTML: spychacz SIEGE DOZER (taranuje, trafienia go cofają), ROCKET CARRIER (pary rakiet) i latający ASSAULT SHIP. Pasek pokazuje nazwę i pozostałe punkty, także dla pociągu. Od 13 punktów w dół boss płonie, a na koniec wybucha seriami.
 - Pomarańczowe wybuchy, także na ulicy. Barwne jądro tworzą dwa wolne pociski PMG. Gdy lecą trzy lub cztery wrogie pociski, wybuch zostaje bez barwy.
