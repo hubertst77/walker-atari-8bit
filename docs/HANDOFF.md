@@ -1,3 +1,13 @@
+# Przekazanie 0.3.0-gr15.4
+
+Bossowie: tabela BOSSES i boss_sprite w tools/gr15.py. Dane 768 bajtów leżą w $9800–$9AFF (część obszaru PMG, której ANTIC nie używa), w Berlinie jest tam wagon. Strefa na dysku ma teraz 48 sektorów, ZONE_INFO 71 bajtów. Uwaga: Mad-Pascal zwija ZONE_INFO[stała] do wartości z kompilacji, więc parametry bossa kopiuje pętla do bossPar.
+
+Stan gry leży w $0400–$065C. Dźwięk: src/wsound.pas, PokeyTick wołany tylko z VBI. Testy: tests/a8web/boss.mjs (klawisze E, 1–4), tests/a8web/sound.mjs (nagranie efektów).
+
+Ręcznie na Macu z gałęzi gr15: Makefile oraz .github/workflows.
+
+---
+
 # Przekazanie 0.3.0-gr15.3
 
 Gałąź gr15. Strefy: tabela ZONES i zone_panorama w tools/gr15.py, wynik assets_bin/campaign.bin (4 × 45 sektorów), na ATR drugi wpis katalogu. Wczytuje LoadZone/LoadBlock w walker.pas: ROM włączany tylko na czas SIOV, bufor sektora $0700. ZONE_INFO (51 bajtów) zawiera widoki, okna snajperów, kolory i nazwę.

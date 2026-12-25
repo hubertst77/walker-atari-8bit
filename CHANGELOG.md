@@ -1,3 +1,15 @@
+# Walker 0.3.0-gr15.4
+
+- Osobni bossowie stref z grafik HTML: spychacz SIEGE DOZER (taranuje, trafienia go cofają), ROCKET CARRIER (pary rakiet) i latający ASSAULT SHIP. Pasek pokazuje nazwę i pozostałe punkty, także dla pociągu. Od 13 punktów w dół boss płonie, a na koniec wybucha seriami.
+- Pomarańczowe wybuchy, także na ulicy. Barwne jądro tworzą dwa wolne pociski PMG. Gdy lecą trzy lub cztery wrogie pociski, wybuch zostaje bez barwy.
+- Dźwięk odtwarzany w przerwaniu, 50 razy na sekundę. Wcześniej wszystkie efekty grały dwa razy za wolno. Długości i wysokości dopasowane do wersji HTML, doszły silniki śmigłowca, ciężarówki, czołgu, pociągu i bossów.
+- Klawisze testowe: E włącza i wyłącza trainer (brak obrażeń, w miejscu żyć widać T), 1–4 przenoszą tuż przed bossa strefy. W XEX działa tylko 1. Wyłącza je usunięcie {$define TRAINER} w walker.pas.
+- Poprawka: podczas czytania dyskietki obraz mógł przejąć czerwoną paletę paska. Kolory góry ekranu ustawia teraz osobne przerwanie DLI.
+
+Sprawdzone: 17 testów Atari800, FPS z chodem i ogniem 22,4–24,0 (gr15.3: 22,6–24,8), silnik A8 Web 0 błędnych klatek, walki z czterema bossami klawiszami E i 1–4, pomiar 13 efektów z wyjścia POKEY. Dźwięku nikt nie odsłuchał, a trudności nie ocenił człowiek. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.3
 
 - Cztery strefy jak w wersji HTML: Berlin 1944, Los Angeles 2019, Bliski Wschód i War 2420. Każda ma własną panoramę, ulicę, paletę, kolor żołnierzy i okna snajperów. Grafika pochodzi z plików HTML.

@@ -1,3 +1,9 @@
+# Walker 0.3.0-gr15.4
+
+Zamknięte: bossowie stref 2–4, kolor wybuchów, dźwięk 50 Hz, klawisze testowe. Otwarte: odsłuch i ocena trudności przez człowieka, prawdziwy sprzęt i oryginalny ROM, wyraźniejsza ciężarówka, ostrzeżenie o snajperze. Przed wydaniem publicznym wyłączyć TRAINER. Wolne w głównym obszarze: 85 bajtów, poza tym $065D–$067F.
+
+---
+
 # Walker 0.3.0-gr15.3
 
 Zamknięte: cztery strefy z dyskietki na 64 KB. Osobna druga plansza Berlina porzucona, bo w HTML to prawie ten sam rysunek. Otwarte: bossowie stref 2..4 (HTML: zone-bosses.png), kolor wybuchów na ulicy, trudność oceniona przez człowieka, prawdziwy sprzęt i oryginalny ROM. Wolne w głównym obszarze: ok. 30 bajtów, wolne też $0618–$067F i część $0400–$047F.
