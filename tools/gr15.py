@@ -50,9 +50,9 @@ ZONE_SECTORS = 48                # 1 table, 20 upper rows, 24 lower rows and str
 # art box, half width in bytes, height, shades, hp, ticks between shots, muzzle x, y, name
 BOSSES = (
     (None, 0, 0, (), 0, 0, 0, 0, 'ARMORED TRAIN '),
-    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 25, 46, 42, 4, 'SIEGE DOZER   '),
-    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 28, 62, 26, 6, 'ROCKET CARRIER'),
-    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 34, 42, 44, 18, 'ASSAULT SHIP  '),
+    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 36, 46, 42, 4, 'SIEGE DOZER   '),
+    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 40, 62, 26, 6, 'ROCKET CARRIER'),
+    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 44, 42, 44, 18, 'ASSAULT SHIP  '),
 )
 
 

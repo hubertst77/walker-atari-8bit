@@ -1965,10 +1965,8 @@ begin
       { Six phases of 36 bytes. Colour 3 is green on the street, so blasts
         there use the grey set. }
       r := Byte(5 - Byte((expTimer[i] - 1) shr 1)) * 36;
-      if expY[i] < STREET_Y - EXP_H then
-        BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXPA_D[r], @SPR_EXP_M[r])
-      else
-        BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, @SPR_EXP_D[r], @SPR_EXP_M[r]);
+      if expY[i] < STREET_Y - EXP_H then bossPtr := Word(@SPR_EXPA_D) else bossPtr := Word(@SPR_EXP_D);
+      BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, Pointer(bossPtr + r), @SPR_EXP_M[r]);
     end;
 
   { Projectiles }
@@ -2389,12 +2387,16 @@ begin
     carSx[i] := 4 + i * 20;
     if zoneNum <> 0 then carHp[i] := 0;
   end;
+  bossHp := 43;
+  bossCol := 18;
+  bossRow := 108;          { only for the blasts at the end of the train }
   if zoneNum <> 0 then
   begin
     { Copied through a variable index: the compiler folds constant ones. }
     for i := 0 to 5 do bossPar[i] := ZONE_INFO[51 + i];
     { One big machine instead of the train; it enters from the left. }
     carHp[0] := bossPar[2];
+    bossHp := bossPar[2];
     carCd[0] := 40;
     bossCol := 4;
     bossRow := 129 - bossPar[1];
@@ -2907,6 +2909,7 @@ begin
   if gameState = ST_CLEAR then
   begin
     Dec(overTimer);
+    flashTimer := 0;
     if overTimer < WRECK_TICK then trainAct := 0
     else if (overTimer and 7) = 0 then
     begin
