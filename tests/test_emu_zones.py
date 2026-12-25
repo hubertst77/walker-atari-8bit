@@ -52,7 +52,7 @@ def main():
                 assert rows == row_addresses(low[sym('SCROLLX')]), f'{where}: row table'
                 size = 768 if zone else 140
                 assert low[0x9800:0x9800 + size] == want[45 * 256:45 * 256 + size], f'{where}: boss art'
-                shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x691], low[0x68C])
+                shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x695], low[0x690])
                 assert shades == tuple(want[40:45]), f'{where}: palette {shades}'
                 score = low[sym('SCORE')] + 256 * low[sym('SCORE') + 1]
                 assert (score >= 0x1234) == (state == 2 and zone != 0 and media == 'atr'), f'{where}: score {score}'

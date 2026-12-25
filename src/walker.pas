@@ -128,8 +128,9 @@ const
 
   { ANTIC E everywhere. The first interrupt turns colour 3 green for
     the soldiers on the street, the second one sets the HUD palette. }
-  DLI_CODE: array[0..47] of Byte = (
+  DLI_CODE: array[0..77] of Byte = (
     $48, $AD,$0B,$D4,        { save A and read VCOUNT }
+    $C9,$20, $90,$2C,        { top of the screen: colours from the shadows }
     $C9,$50, $B0,$0F,
     $8D,$0A,$D4, $A9,$BA, $8D,$18,$D0, $A9,$0A, $8D,$17,$D0, $68,$40,
     $8D, $0A, $D4,           { STA WSYNC              }
@@ -137,8 +138,12 @@ const
     $A9, $22, $8D, $16, $D0, { LDA #$22; STA COLPF0   }
     $A9, $28, $8D, $17, $D0, { LDA #$28; STA COLPF1   }
     $A9, $1E, $8D, $18, $D0, { LDA #$1E; STA COLPF2   }
-    $68,                     { PLA                    }
-    $40                      { RTI                    }
+    $68,$40,
+    { The OS skips its colour update while it reads the disk, so do not
+      rely on the vertical blank for the top of the picture. }
+    $AD,$C8,$02, $8D,$1A,$D0, $AD,$C4,$02, $8D,$16,$D0,
+    $AD,$C5,$02, $8D,$17,$D0, $AD,$C6,$02, $8D,$18,$D0,
+    $68,$40
   );
 
   TRAIN_HP_INIT: array[0..4] of Byte = (10, 11, 9, 5, 8);
@@ -418,7 +423,7 @@ list_common:
 list_at:
     .byte 0,1,2,3,121,151,152,153,154,178
 list_op:
-    .byte $70,$70,$70,$4E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
+    .byte $F0,$70,$70,$4E,$8E,$90,$4E,<HUD_ADDR,>HUD_ADDR,$41
 list_done:
   };
 end;
@@ -426,7 +431,7 @@ end;
 procedure InstallDLI;
 begin
   asm {
-    ldy #47
+    ldy #77
 dli_copy:
     lda adr.DLI_CODE,y
     sta DLI_ADDR,y
@@ -937,9 +942,9 @@ ker_clock:
     lda adr.ZONE_INFO+42
     sta $02C6
     lda adr.ZONE_INFO+43
-    sta DLI_ADDR+17
+    sta DLI_ADDR+21
     lda adr.ZONE_INFO+44
-    sta DLI_ADDR+12
+    sta DLI_ADDR+16
     ldx #$1E             ; yellow crosshair, lost against the desert sun
     lda zoneNum
     cmp #2
@@ -2907,6 +2912,7 @@ begin
     end;
     Exit;
   end;
+  if gameState <> ST_OVER then Exit;
   if overTimer = OVER_TICKS then
   begin
     for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
