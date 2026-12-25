@@ -56,7 +56,7 @@ jobs:
           exit 0
 
       - name: Every displayed frame on the A8 Web core
-        timeout-minutes: 5
+        timeout-minutes: 15
         continue-on-error: true
         run: |
           mkdir -p /tmp/a8 && cd /tmp/a8 && npm init -y >/dev/null && npm i --silent @sfotty-pie/a8@0.3.0
@@ -74,6 +74,9 @@ jobs:
              && node $W/tests/a8web/best.mjs $W/build/walker.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/pictures.mjs $W/build/walker.atr $W/build/walker.lst $W/assets_bin/pictures.bin >> $W/ci_out/a8web.log 2>&1
           then echo "a8web PASS" >> $W/ci_out/summary.txt; else echo "a8web FAIL" >> $W/ci_out/summary.txt; fi
+
+      - name: A step which ran out of time has no result
+        run: grep -q '^a8web' ci_out/summary.txt || echo "a8web FAIL (timeout)" >> ci_out/summary.txt
 
       - name: FPS benchmark
         run: |
