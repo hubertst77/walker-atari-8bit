@@ -1,3 +1,28 @@
+# Walker 0.2.5-gr8.4
+
+Zmiana: pozycja na granicy chodu (zadanie 1 z CLAUDE_CODE.md). Dodano zmienną walkMoved, ustawianą w UpdateGame tylko wtedy, gdy wx faktycznie się zmienił. Rysowanie wybiera pozę spoczynku, gdy walkMoved = 0. Poza tym walkDir i walkerFrame działają bez zmian, więc zrzucanie wspinacza i dźwięk kroków są nietknięte. Przed poprawką test tests/test_emu_walk_limit.py oblewał (zamrożony krok na obu granicach, fazy 1, 2, 3, 5), po poprawce przechodzi. Dowód także w drugą stronę: wersja bez poprawki oblała test w CI po przywróceniu kodu.
+
+Celność (zadanie 2): symulacja tych samych wzorów (FirePlayerShot, krok = odległość/7 z zaokrągleniem, okna trafień żołnierza). Strzał w sam cel trafia w 20000 z 20000 przypadków. Przy celowniku obok celu (odchylenie 10 px lub więcej) około 2% trafień ginie z powodu przeskoku kroku, przy 6 px 0,2%. Uznano za pomijalne, kodu nie zmieniano. To symulacja, nie test dynamiczny na emulatorze.
+
+## Wyniki GR.8.4
+
+GitHub Actions, Ubuntu, Atari800 z git (atari800/atari800, -rdynamic), 60 iteracji, RTCLOK PAL. ATR i XEX dały identyczne wyniki. Wejście w benchmarku wymuszane w RAM. Benchmark trzyma Z aż robot dojdzie do granicy, więc wyniki z chodem wzrosły przez tanią pozę spoczynku, a nie przez przyspieszenie swobodnego chodu.
+
+| Próba | Ogień | Z | Z i ogień |
+|---|---:|---:|---:|
+| Zagęszczona | 24,19 | 25,00 | 24,19 |
+| Fala 4 | 18,52 | 24,79 | 19,87 |
+| Pociąg | 22,39 | 24,00 | 21,28 |
+| Start | 24,39 | | |
+
+Dla porównania gr8.3: fala 4 z chodem i ogniem 18,07, pociąg 19,48, zagęszczona 23,62.
+
+Testy: emu-controls, renderer, restore, blit, gun, sniper, shots, wave_limit, walk_limit, combat, campaign (11 z 11). Wyniki i logi: gałąź ci-regression repozytorium hubertst77/walker-atari-8bit.
+
+Pliki XEX i ATR zbudowano w CI. Wcześniejsze wydania kompilowano lokalnie, więc różnice bajtów mogą wynikać z innej wersji Mad-Pascala (gr8.3 z CI różni się od wydania o 12 bajtów).
+
+---
+
 # Walker 0.2.5-gr8.3
 
 Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.

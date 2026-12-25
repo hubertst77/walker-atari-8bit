@@ -1,3 +1,11 @@
+# Walker 0.2.5-gr8.4
+
+Robot przyparty do granicy chodu (wx 88 lub 136) przy trzymanym Z/X nie zastyga już w połowie kroku z wiszącą stopą. Rysowana jest poza spoczynku, a faza chodu rusza dalej dopiero po realnym ruchu. Zrzucanie wspinacza przez Z/X działa jak wcześniej. Nowy test tests/test_emu_walk_limit.py.
+
+Sprawdzone w Atari800 (źródła atari800/atari800 z -rdynamic) na Linuksie w GitHub Actions: build, smoke, 11 testów regresji i pomiar FPS dla ATR i XEX. Nie uruchomiono testów VM, A8 Web ani ręcznej rozgrywki. Szczegóły w docs/GR8.md i docs/HANDOFF.md.
+
+---
+
 # Walker 0.2.5-gr8.3
 
 Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.

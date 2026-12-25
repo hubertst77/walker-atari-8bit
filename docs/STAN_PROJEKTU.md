@@ -1,3 +1,9 @@
+# Walker 0.2.5-gr8.4
+
+Stan: gr8.3 plus poprawka pozy na granicy chodu. Środowisko pracy: kod na Macu (/Users/hubert/Desktop/walker/walker-gr8), kompilacja i testy w GitHub Actions (repo hubertst77/walker-atari-8bit, gałąź gr8-claude). Do zrobienia: osiem faz chodu na zrzutach (zadanie 1), zrzuty trafień P3, test przejścia fali i walki z pociągiem, VM i A8 Web na Macu.
+
+---
+
 # Walker 0.2.5-gr8.3
 
 Osiem faz chodu, połączone przeguby tylnej nogi i kompensacja położenia stopy. P3 obsługuje błysk na lufie i iskry trafienia. Strzały startują na końcu lufy. Eksplozje mają sześć faz. Czarny wiersz 129 osłania zmianę palety DLI. Droga zaczyna się w 130. Wersja zachowuje limit sześciu jednostek i skok tła po fali.
