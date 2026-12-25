@@ -6,7 +6,7 @@ from test_emu_renderer import INPUT_CALL, ROOT, change, initial_commands, run, s
 
 # PMG is painted at the flip of the frame it belongs to, hence three loops.
 players = (ROOT / 'assets_bin/high_ram.bin').read_bytes()
-tilted = players[6808:]
+tilted = players[6808:7024]
 assert len(tilted) == 216
 heads = set()
 with TemporaryDirectory() as name:
@@ -16,11 +16,11 @@ with TemporaryDirectory() as name:
             change('WX', [120]), change('WALKDIR', [255, 255]), change('WALKERFRAME', [frame]),
             change('CX', [cx]), change('CY', [cy]),
             f'c {INPUT_CALL:04x} ea ea ea', 'cont', 'cont', 'cont',
-            f'write 9d00 9fff {name}/p', f'write 8000 97ff {name}/v']
+            f'write 9d00 9fff {name}/p', f'write 0000 97ff {name}/v']
         run(commands)
         shown, var = Path(name, 'p').read_bytes(), Path(name, 'v').read_bytes()
-        pose, drop = var[sym('OLDPOSE') - 0x8000], var[sym('OLDDROP') - 0x8000]
-        head = var[sym('OLDHEAD') - 0x8000]
+        pose, drop = var[sym('OLDPOSE')], var[sym('OLDDROP')]
+        head = var[sym('OLDHEAD')]
         heads.add(head)
         cab = players[:72] if head == 0 else tilted[72 * head - 72:72 * head]
         assert 1 <= pose <= 8 and drop == ((pose - 1) & 2) >> 1, (pose, drop)
