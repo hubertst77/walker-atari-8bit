@@ -22,12 +22,13 @@ const others = () => { for (const [n, k] of Object.entries(GROUPS)) for (let i =
 const men = [8, 24, 40, 56, 72, 88], bytes = (n, k) => men.map((_, i) => v(n, i)).slice(0, k ?? 6);
 const line = () => { others(); put('ZONELEG', 0); put('SPECON', 0); put('WX', 134); put('SHIELD', 100, 0); put('LIVES', 3);
   put('adr.ESHACT', 0, 0, 0, 0); put('adr.PSHACT', 0, 0, 0); put('adr.SOLACT', 1, 1, 1, 1, 1, 1); put('adr.SOLX', ...men); put('adr.SOLCD', ...men.map((_, i) => 60 + i)); };
-const shot = (x, y, dy) => { put('adr.PSHACT', 1); put('adr.PSHX', x); put('adr.PSHY', y); put('adr.PSHDX', 0); put('adr.PSHDY', dy); put('adr.PSHLIFE', 9); };
+/* last = the step which ends in the crosshair */
+const shot = (x, y, last) => { put('adr.PSHACT', 1); put('adr.PSHX', x); put('adr.PSHY', y); put('adr.PSHDX', 0); put('adr.PSHDY', 0); put('adr.PSHTX', x); put('adr.PSHTY', y); put('adr.PSHLIFE', last ? 1 : 9); };
 const lying = () => bytes('adr.SOLCD').map(c => +(c > 127));
 
 /* A miss: men within 32 pixels may lie down, no others. */
 const total = Array(6).fill(0), ROUNDS = 40;
-for (let n = 0; n < ROUNDS; n++) { line(); shot(50, 140, 6); tick(); lying().forEach((l, i) => total[i] += l); }
+for (let n = 0; n < ROUNDS; n++) { line(); shot(50, 140, 1); tick(); lying().forEach((l, i) => total[i] += l); }
 if (total[0] || total[1] !== 0 && men[1] < 50 - 32 || total[5]) fail(`a miss at 50 reached men too far away: ${total}`);
 for (const i of [2, 3]) if (total[i] < ROUNDS / 5 || total[i] > ROUNDS * 4 / 5) fail(`about half of the men nearby should lie down: ${total}`);
 
@@ -48,6 +49,6 @@ for (const [y, alive] of [[118, 1], [125, 0]]) {
   if (v('adr.SOLACT', 4)) fail(`a shot at height ${y} misses a standing man`);
 }
 /* The special man never lies down. */
-for (let n = 0; n < 20; n++) { line(); put('SPECON', 1); shot(8, 140, 6); tick(); if (v('adr.SOLCD') > 127) fail('the special man lies down'); }
+for (let n = 0; n < 20; n++) { line(); put('SPECON', 1); shot(8, 140, 1); tick(); if (v('adr.SOLCD') > 127) fail('the special man lies down'); }
 if (process.argv[4]) { line(); put('adr.SOLCD', 60, 173, 60, 173, 60, 173); for (let i = 0; i < 4; i++) tick(); fs.writeFileSync(process.argv[4], m.frame); }
 console.log(`[PASS] duck: ${total} of ${ROUNDS} per man after a miss, down for ${down} ticks, shoots ${wait} ticks later`);

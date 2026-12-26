@@ -390,7 +390,8 @@ var
   { Speeds are signed bytes; a sum outside the screen wraps to 160 or more. }
   pshDx:   array[0..MAX_SH-1] of Byte absolute $04ED;
   pshDy:   array[0..MAX_SH-1] of Byte absolute $04F3;
-  pshLife: array[0..MAX_SH-1] of Byte absolute $04F9;
+  pshLife: array[0..MAX_SH-1] of Byte absolute $04F9;   { 0 = it has struck, shown once more }
+  pshTx, pshTy: array[0..MAX_SH-1] of Byte;             { where the crosshair was }
 
   eshAct:  array[0..MAX_ES-1] of Byte absolute $04FC;
   eshX:    array[0..MAX_ES-1] of Byte absolute $0500;
@@ -2923,9 +2924,15 @@ begin
     begin
       sxb := pshX[i] shr 2;
       r := pshX[i] and 3;
-      if r = 3 then AddDirty(sxb, pshY[i], 2, 1)
-      else AddDirty(sxb, pshY[i], 1, 1);
-      SetRow(pshY[i], sxb);
+      ry := pshY[i];
+      wf := 1;
+      if pshLife[i] = 0 then begin Dec(ry); wf := 3; end;      { a spark }
+      if r = 3 then AddDirty(sxb, ry, 2, wf)
+      else AddDirty(sxb, ry, 1, wf);
+      for wf := wf downto 1 do
+      begin
+      SetRow(ry, sxb);
+      Inc(ry);
       asm {
         ldy r
         lda adr.ShotInk,y
@@ -2940,6 +2947,7 @@ begin
           ora #$C0
           sta ($E2),y
         };
+      end;
     end;
 
   { Restart clears both buffers, so the caption needs no dirty rectangle. }
@@ -4029,15 +4037,14 @@ begin
       AimGun;
       pshX[i] := gunX[7];
       pshY[i] := gunY[7];
+      { Five steps; the last one ends exactly in the crosshair, see UpdateGame. }
       ddx := SmallInt(cx) - SmallInt(pshX[i]);
       ddy := SmallInt(cy) - SmallInt(pshY[i]);
-      { Round towards the target instead of truncating shallow shots. }
-      if ddx < 0 then Dec(ddx, 3) else Inc(ddx, 3);
-      if ddy < 0 then Dec(ddy, 3) else Inc(ddy, 3);
-      pshDx[i] := Byte(ddx div 7);
-      pshDy[i] := Byte(ddy div 7);
-      if (pshDx[i] or pshDy[i]) = 0 then pshDx[i] := $FC;
-      pshLife[i] := 26;
+      pshDx[i] := Byte(ddx div 5);
+      pshDy[i] := Byte(ddy div 5);
+      pshTx[i] := cx;
+      pshTy[i] := cy;
+      pshLife[i] := 5;
       fireCool := 5;
       heat := heat + 10;
       hudDirty := 1;
@@ -5603,17 +5610,18 @@ inf_done:
     begin
       shotX := pshX[i] + pshDx[i];
       shotY := pshY[i] + pshDy[i];
-      if (shotX >= SCR_W) or (shotY >= SCR_H) then
+      if pshLife[i] = 1 then
       begin
-        pshAct[i] := 0;
-        if shotY < SCR_H + 16 then Duck(shotX);
-      end
+        shotX := pshTx[i];
+        shotY := pshTy[i];
+      end;
+      if (pshLife[i] = 0) or (shotX >= SCR_W) or (shotY >= SCR_H) then
+        pshAct[i] := 0
       else
       begin
         pshX[i] := shotX;
         pshY[i] := shotY;
         pshLife[i] := pshLife[i] - 1;
-        if pshLife[i] = 0 then pshAct[i] := 0;
 
         shotNo := i;
         { Grenades and rockets burst in the air }
@@ -5730,6 +5738,13 @@ inf_done:
               else
                 PokeyPlay(SFX_RICOCHET + 5 shl 4);
             end;
+
+        { It has struck the street }
+        if (pshAct[i] <> 0) and (pshLife[i] = 0) and (shotY > GY - 16) then
+        begin
+          PokeyPlay(SFX_RICOCHET + 2 shl 4);
+          Duck(shotX);
+        end;
       end;
     end;
 

@@ -1,4 +1,13 @@
-# Przekazanie 0.3.0-gr15.16
+# Przekazanie 0.3.0-gr15.17
+
+- Strzał leci dokładnie do celownika i tam się kończy: ostatni krok trafia co do piksela w jego środek, z małym błyskiem. Wcześniej pocisk leciał tylko w jego kierunku, z zaokrągleniem, i przelatywał dalej.
+- Pocisk leci krócej (5 kroków zamiast do 26). Wróg stojący na jego drodze nadal może oberwać, tak jak w wersji HTML.
+
+Nowe: pshTx, pshTy, aim.mjs, player.mjs. Prototyp ulicy w trybie 320 punktów jest na gałęzi gr15-hires.
+
+Sprawdzone: 17 testów Atari800 i wszystkie testy A8 Web, w tym dwa nowe: tests/a8web/aim.mjs (90 strzałów z trzech pozycji robota, każdy trafia w środek celownika) i tests/a8web/player.mjs (automatyczny gracz z joystickiem celuje we wrogów i przechodzi cały Berlin samymi strzałami). Test playthrough strzelał na oślep, więc teraz przesuwa celownik po ulicy. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.16
 
 - Żołnierze, spadochroniarze i ludzik na robocie nie mają już czarnej otoczki.
 - Krwi jest dużo mniej: małe plamy pod ciałami zamiast szerokich kałuż. Ciała leżą w kolorze munduru.

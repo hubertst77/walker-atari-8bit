@@ -1,4 +1,10 @@
-# Walker 0.3.0-gr15.16
+# Walker 0.3.0-gr15.17
+
+- Strzał leci dokładnie do celownika i tam się kończy: ostatni krok trafia co do piksela w jego środek, z małym błyskiem. Wcześniej pocisk leciał tylko w jego kierunku, z zaokrągleniem, i przelatywał dalej.
+- Pocisk leci krócej (5 kroków zamiast do 26). Wróg stojący na jego drodze nadal może oberwać, tak jak w wersji HTML.
+
+## Poprzednio, 0.3.0-gr15.16
+
 
 - Żołnierze, spadochroniarze i ludzik na robocie nie mają już czarnej otoczki.
 - Krwi jest dużo mniej: małe plamy pod ciałami zamiast szerokich kałuż. Ciała leżą w kolorze munduru.
