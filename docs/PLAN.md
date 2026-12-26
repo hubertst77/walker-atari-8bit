@@ -5,7 +5,6 @@ Stan: 0.3.0-gr15.30. Gra ma komplet: cztery strefy, własne pojazdy i bossów, t
 ## 1. Ostatnia paczka grafiki
 
 - Codex: zamówienie zrealizowane w całości (gr15.30).
-- Claude: wstawienie, ok. 145 bajtów. Mieści się w wolnej pamięci.
 
 ## 2. Granie i strojenie
 
@@ -20,7 +19,8 @@ Claude po uwagach zmienia liczby: życie wrogów, przerwy między strzałami, sk
 
 ## 3. Stabilność
 
-- Długi przebieg na emulatorze: cztery strefy z rzędu kilka razy bez przerwy, na 800XL i 130XE.
+- Zrobione na gr15.30: trzy pełne kampanie z rzędu (tests/a8web/campaign.mjs, 12 stref, 23 930 kroków, 800XL) oraz losowa gra po 16 000 kroków na 800XL i 130XE w Atari800. Bez zawieszenia, tablice ekranu i wektory przerwań nienaruszone.
+- Obrażenia automatu na strefę, średnio: Berlin 533, Los Angeles 584, Bliski Wschód 779, War 2420 878. Automat celuje bez pudła i nie unika strzałów, więc to porównanie stref, a nie ocena trudności.
 - Dalsze odzyskiwanie pamięci z ANALIZA_ASM.md tylko wtedy, gdy będzie na coś potrzebna.
 
 ## 4. Prawdziwy sprzęt
