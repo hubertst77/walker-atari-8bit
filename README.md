@@ -1,4 +1,9 @@
-# Walker 0.3.0-gr15.31
+# Walker 0.3.0-gr15.32
+
+- Trzech na czterech trafionych na ulicy żołnierzy wylatuje w powietrze (wcześniej co drugi). Czwarty osuwa się jak dotąd.
+
+## Poprzednio, 0.3.0-gr15.31
+
 
 - Klawisz P zatrzymuje grę (napis PAUSE), dowolny klawisz ją wznawia. Dźwięk w tym czasie milczy.
 - Robot z tarczą poniżej 60 ma dziury w pancerzu i sypie iskrami, poniżej 30 dodatkowo dymi jak dotąd. Skrzynka z zapasami naprawia go także na obrazku.

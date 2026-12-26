@@ -1,3 +1,11 @@
+# Walker 0.3.0-gr15.32
+
+- Trzech na czterech trafionych na ulicy żołnierzy wylatuje w powietrze (wcześniej co drugi). Czwarty osuwa się jak dotąd.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; tests/a8web/hurt.mjs liczy, że wylatuje 6 z 8. Reszta bez zmian od gr15.31. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.31
 
 - Klawisz P zatrzymuje grę (napis PAUSE), dowolny klawisz ją wznawia. Dźwięk w tym czasie milczy.

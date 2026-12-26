@@ -1,4 +1,10 @@
-# Przekazanie 0.3.0-gr15.31
+# Przekazanie 0.3.0-gr15.32
+
+- Trzech na czterech trafionych na ulicy żołnierzy wylatuje w powietrze (wcześniej co drugi). Czwarty osuwa się jak dotąd.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; tests/a8web/hurt.mjs liczy, że wylatuje 6 z 8. Reszta bez zmian od gr15.31. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.31
 
 - Klawisz P zatrzymuje grę (napis PAUSE), dowolny klawisz ją wznawia. Dźwięk w tym czasie milczy.
 - Robot z tarczą poniżej 60 ma dziury w pancerzu i sypie iskrami, poniżej 30 dodatkowo dymi jak dotąd. Skrzynka z zapasami naprawia go także na obrazku.

@@ -3923,8 +3923,8 @@ begin
     splashX := x + 4;
     splashY := GY - 8;
     splashT := 6;
-    bodyNo := bodyNo xor 1;
-    Body(x, bodyNo);
+    bodyNo := (bodyNo + 1) and 3;
+    Body(x, bodyNo and 1);
     PokeyPlay(SFX_SOLDIER + 6 shl 4);
   end;
 end;
@@ -3945,7 +3945,7 @@ begin
       begin
         fallY[i] := GY - 9;
         fallV[i] := 0;
-        if bodyNo <> 0 then fallV[i] := TOSSED;     { every second one is thrown up }
+        if bodyNo <> 0 then fallV[i] := TOSSED;     { three of four are thrown up }
       end;
       fallM[i] := machine;
       Exit;
