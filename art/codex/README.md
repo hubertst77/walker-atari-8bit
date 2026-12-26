@@ -42,3 +42,12 @@ Punkt 1 zamówienia dodaje 19 wpisów do słownika `S`. Numery oznaczają strefy
 Dla n = 2, 3 druga faza `TRUCK_WHEELS_n` (24 × 3) lub `TANK_TRACKS_n` (16 × 3) zastępuje trzy dolne wiersze `TRUCK_n` (24 × 12) lub `TANK_n` (16 × 12). Fazy `HELI_n` i `HELI_B_n` (16 × 12) różnią się wyłącznie wirnikiem. `BOMBER_n` ma 28 × 12, a `PLANE_n` 20 × 8.
 
 Podglądy zawierają powiększenie, sekwencje 1:1 oraz kompozycję na tle strefy z symulacją obrysu i niebieskiej warstwy PMG. Kolory są orientacyjne. Sprawdzono wymiary, znaki, przezroczystość, obie fazy podwozi i pakowanie przez vehicles oraz zone_blob. Dane maszyn zajmują 710 bajtów na strefę. Nie uruchamiano ATR ani testów na sprzęcie.
+
+## Strzał czołgu i ogień na wraku · gr15.28
+
+[Arkusz PNG](tank_fire.png) · [Pętla GIF](tank_fire.gif). Podgląd ma piksele 2:1, orientacyjne kolory PAL i przykładowy czas fazy 120 ms.
+
+- `TANK_FIRE`, `TANK_FIRE_1`, `TANK_FIRE_2`, `TANK_FIRE_3` zastępują górne 16 × 6 pól czołgu w kolejnych strefach. Wylot cofa się z kolumny 15 do 13, błysk zajmuje dwa ostatnie piksele na osi lufy. Po strzale wraca oryginalna góra. Dolna połowa i jej maska pozostają bez zmian.
+- `FIRE_0 → FIRE_1 → FIRE_2 → FIRE_0` to trzy fazy 8 × 8 ze stałą podstawą. Na podglądzie ogień zaczyna się 4 piksele od lewej krawędzi obu wraków na Y=112, siedem linii nad początkiem wraku. Dzięki temu kolor 3 kończy się przed zmianą palety na Y=115. Kropki są przezroczyste.
+
+Same dane obrazu zajmują 96 bajtów dla czterech strzałów i 48 bajtów dla ognia, bez masek i kodu. Sprawdzono rozmiary, znaki, pakowanie i maski czołgów. Integracja z grą pozostaje osobnym krokiem.
