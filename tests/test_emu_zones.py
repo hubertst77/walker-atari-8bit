@@ -5,6 +5,7 @@ ATR: Berlin -> LA -> Middle East -> War 2420 -> Berlin, dying once on the way.
 XEX has no disk behind it and must stay in Berlin.
 """
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,6 +14,7 @@ from test_emu_machines import TARGET, loops
 
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
 SIZE = 51 * 256
+INC = (ROOT / 'src/generated/stage1_assets.inc').read_text()
 
 
 def main():
@@ -58,6 +60,8 @@ def main():
                 for k in range(30):
                     other[wheels + k if k < 18 else 36 + k - 18] ^= cars[turn + k]
                 assert turn == 680 and low[at:at + 710] in (cars, other), f'{where}: vehicles'
+                blue = 0x340 + int(re.search(r'SHP_HELI = (\d+)', INC)[1])
+                assert low[blue:blue + 48] == want[48 * 256 + 710:][:48], f'{where}: blue bodies'
                 shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x695], low[0x690])
                 assert shades == tuple(want[40:45]), f'{where}: palette {shades}'
                 score = low[sym('SCORE')] + 256 * low[sym('SCORE') + 1]

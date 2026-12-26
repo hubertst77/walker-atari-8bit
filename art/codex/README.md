@@ -1,4 +1,6 @@
-# WALKER • grafika do GR.15.21
+# WALKER • grafika do GR.15
+
+## Pierwszy zestaw • gr15.21
 
 Komplet 17 rysunków do `gr15` z commitu `ef3601a`. Wartości słownika `S` to teksty wielowierszowe. Wiersze można pobrać przez `S[nazwa].splitlines()`. Kropka oznacza przezroczystość, a `0` czarny piksel.
 
@@ -25,4 +27,18 @@ Paczka zawiera wyłącznie rysunki. Nie integrowano ich z grą, nie budowano ATR
 | Opancerzona furgonetka | `TRUCK_1` 24 × 12 | `TRUCK_WHEELS_1` 24 × 3 |
 | Wóz szturmowy | `TANK_1` 16 × 12 | `TANK_TRACKS_1` 16 × 3 |
 
-Pierwsze dziewięć wierszy pozostaje bez zmian. Obie fazy mają wspólną maskę przezroczystości. Po spakowaniu przez `gr15.pack` różnica XOR między fazami jest identyczna z obecną tabelą `WHEEL_TURN`. Nowe kadłuby wymagają własnych masek obrysu. Grafiki czekają na integrację i test w grze.
+Pierwsze dziewięć wierszy pozostaje bez zmian. Obie fazy mają wspólną maskę przezroczystości. Po spakowaniu przez `gr15.pack` różnica XOR między fazami jest identyczna z obecną tabelą `WHEEL_TURN`. Nowe kadłuby wymagają własnych masek obrysu. Oba pojazdy LA są w grze od gr15.25.
+
+## Pojazdy stref • gr15.25 (5c36f1a)
+
+Punkt 1 zamówienia dodaje 19 wpisów do słownika `S`. Numery oznaczają strefy. Dotychczasowe rysunki, w tym pojazdy lądowe LA, pozostały bez zmian.
+
+| Strefa i podgląd | Pojazdy lądowe | Lotnictwo |
+|---|---|---|
+| [1 • Los Angeles](los_angeles.png) | Furgonetka i wóz szturmowy z gr15.25 | Śmigłowiec na płozach, bombowiec ze skośnym skrzydłem, myśliwiec |
+| [2 • Bliski Wschód](bliski_wschod.png) | Pick-up z karabinem i stary czołg | Śmigłowiec na kołach, ciężki bombowiec, odrzutowiec |
+| [3 • War 2420](war_2420.png) | Poduszkowiec i czołg na niskich gąsienicach | Dwuwirnikowiec i bombowiec. Gra używa istniejącego drona zamiast PLANE_3. |
+
+Dla n = 2, 3 druga faza `TRUCK_WHEELS_n` (24 × 3) lub `TANK_TRACKS_n` (16 × 3) zastępuje trzy dolne wiersze `TRUCK_n` (24 × 12) lub `TANK_n` (16 × 12). Fazy `HELI_n` i `HELI_B_n` (16 × 12) różnią się wyłącznie wirnikiem. `BOMBER_n` ma 28 × 12, a `PLANE_n` 20 × 8.
+
+Podglądy zawierają powiększenie, sekwencje 1:1 oraz kompozycję na tle strefy z symulacją obrysu i niebieskiej warstwy PMG. Kolory są orientacyjne. Sprawdzono wymiary, znaki, przezroczystość, obie fazy podwozi i pakowanie przez vehicles oraz zone_blob. Dane maszyn zajmują 710 bajtów na strefę. Nie uruchamiano ATR ani testów na sprzęcie.

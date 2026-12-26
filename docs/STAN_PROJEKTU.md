@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.25
+# Walker 0.3.0-gr15.26
+
+- Każda strefa ma już własne pojazdy i lotnictwo, 19 rysunków od Codex. Los Angeles: śmigłowiec, bombowiec i myśliwiec. Bliski Wschód: pick-up z karabinem, stary czołg, śmigłowiec, bombowiec i odrzutowiec. War 2420: poduszkowiec, niski czołg, śmigłowiec z dwoma wirnikami i bombowiec.
+- Niebieskie kadłuby samolotów mają w każdej strefie własny kształt i wczytują się razem z pojazdami.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; test_emu_zones.py porównuje też niebieskie kadłuby z dyskietką. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.25
 
 - Los Angeles ma własne pojazdy od Codex: opancerzoną furgonetkę i wóz szturmowy, z ruchem kół i gąsienic.
 - Pojazdy i samoloty wczytują się teraz z dyskietki razem ze strefą, więc każda strefa może mieć własne. Bliski Wschód i War 2420 mają na razie te z Berlina. Kosztuje to 23 bajty pamięci.

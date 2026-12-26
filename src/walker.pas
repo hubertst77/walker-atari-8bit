@@ -980,7 +980,7 @@ top_new:
     lda adr.pTopS,x
     sta adr.topOldS,x
     pha
-    cmp #SHP_HELI0
+    cmp #SHP_HELI
     lda #0
     bcc top_size
     lda #1
@@ -2457,7 +2457,7 @@ sprite_size:
     beq sprite_first      ; Y is 0 here as well
     lda topShape
     beq sprite_plain
-    cmp #SHP_HELI0
+    cmp #SHP_HELI
     bcs sprite_plain
     adc #12
     sta topShape
@@ -2788,7 +2788,7 @@ begin
   if heliAct <> 0 then
   begin
     flap := 4;
-    topShape := SHP_HELI0;
+    topShape := SHP_HELI;
     Sprite(SP_HELI, heliX, heliY);
   end;
 
@@ -3492,6 +3492,14 @@ begin
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
   LoadBlock(Word(@SPR_TANK_D), 710);     { vehicles and aircraft of the zone }
+  asm {
+    ldy #47              ; the rest of the same page: their blue players
+load_blue:
+    lda SECTOR+198,y
+    sta SHAPES+SHP_HELI,y
+    dey
+    bpl load_blue
+  };
   SaveStreet;
   AfterDisk;
   lastKey := $FF;
