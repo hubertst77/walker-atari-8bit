@@ -1,4 +1,14 @@
-# Przekazanie 0.3.0-gr15.28
+# Przekazanie 0.3.0-gr15.29
+
+- Czołg strzela z błyskiem: lufa się cofa, a u wylotu widać ogień, osobny rysunek w każdej strefie (Codex).
+- Ostatni wrak płonie, a dym unosi się nad ogniem (Codex). Płomień ma kolor strefy i czarną krawędź, bez niej ginął na jasnym tle domów.
+- Nowy test tests/a8web/tankfire.mjs. Wolne 25 bajtów przed $9800.
+
+Na dyskietce wolne 18 stron po 256 bajtów (4,5 KB). Przed dodaniem czegokolwiek trzeba odzyskać pamięć, lista w docs/ANALIZA_ASM.md.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. FPS z ogniem: fala 4 20,4, zagęszczona 22,2, pociąg 22,2. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.28
 
 - Nowy ekran wygranej od Codex: żołnierz z flagą nad miastem. Ekran tytułowy zostaje z robotem.
 - Miny, czołgi, ciężarówkę, wieżę i lotnictwo rysuje jedna pętla w asm z tych samych tablic co trafienia. Obraz i prędkość bez zmian, wolne 296 bajtów zamiast 189.

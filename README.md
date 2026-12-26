@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.28
+# Walker 0.3.0-gr15.29
+
+- Czołg strzela z błyskiem: lufa się cofa, a u wylotu widać ogień, osobny rysunek w każdej strefie (Codex).
+- Ostatni wrak płonie, a dym unosi się nad ogniem (Codex). Płomień ma kolor strefy i czarną krawędź, bez niej ginął na jasnym tle domów.
+- Nowy test tests/a8web/tankfire.mjs. Wolne 25 bajtów przed $9800.
+
+## Poprzednio, 0.3.0-gr15.28
+
 
 - Nowy ekran wygranej od Codex: żołnierz z flagą nad miastem. Ekran tytułowy zostaje z robotem.
 - Miny, czołgi, ciężarówkę, wieżę i lotnictwo rysuje jedna pętla w asm z tych samych tablic co trafienia. Obraz i prędkość bez zmian, wolne 296 bajtów zamiast 189.

@@ -1,10 +1,10 @@
 # Plan do wersji 1.0
 
-Stan: 0.3.0-gr15.28. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 296 bajtów pamięci i 4,5 KB na dyskietce.
+Stan: 0.3.0-gr15.29. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 25 bajtów pamięci i 4,5 KB na dyskietce.
 
 ## 1. Ostatnia paczka grafiki
 
-- Codex: błysk z lufy czołgu, ogień na wraku, poprawki SPECIAL, DRONE i wagonów (zamówienie w GRAFIKA_DLA_CODEX.md).
+- Codex: poprawki SPECIAL, DRONE i wagonów (zamówienie w GRAFIKA_DLA_CODEX.md).
 - Claude: wstawienie, ok. 145 bajtów. Mieści się w wolnej pamięci.
 
 ## 2. Granie i strojenie

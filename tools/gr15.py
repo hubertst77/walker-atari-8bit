@@ -577,6 +577,17 @@ def by_hand(art):
     return np.array([[int(c) if c != '.' else 0 for c in r] for r in rows]), np.array([[c != '.' for c in r] for r in rows])
 
 
+def tank_flash(n):
+    """What turns the upper half of the tank of zone n into the one which has just fired:
+    picture, then shape."""
+    q, solid, zone = machine('TANK', n)
+    top, cover = by_hand(CODEX['TANK_FIRE' + zone])
+    fire, full = np.vstack([top, q[6:]]), np.vstack([cover, np.broadcast_to(solid, q.shape)[6:]])
+    was, now = (np.frombuffer(machine_mask('TANK', b), np.uint8) for b in (q + solid, fire + full))
+    assert top.shape == (6, 16) and (was[24:] == now[24:]).all(), n
+    return (pack(q[:6]) ^ pack(top)).tobytes() + (was ^ now)[:24].tobytes()
+
+
 def drawn_art(art):
     q = np.array([[max('.123'.find(c), 0) for c in row] for row in art.split()])
     return pack(q).tobytes()
@@ -626,7 +637,7 @@ def zone_blob(n):
     pano = zone_pano(n)
     strip = pack(pano)[:SKY_ROWS]
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
-    blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
+    blob = (zone_info(n, pano) + tank_flash(n)).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
     blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
     blob += (b''.join(vehicles(n).values()) + air_shapes(n)).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
@@ -883,6 +894,10 @@ def build():
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
+    flames = [by_hand(CODEX[f'FIRE_{n}']) for n in range(3)]
+    fire = b''.join(pack(q).tobytes() + pack(np.where(keyline(q), 0, 3)).tobytes() for q, _ in flames)   # bright houses behind it
+    assert len(fire) == 96 and not any((q[3:] == 3).any() for q, _ in flames)     # the street begins there
+    src += f'  SPR_FIRE: array[0..95] of Byte = ({", ".join(map(str, fire))});\n\n'
     for name, arts in (('SPR_SPECIAL', SPECIAL), ('SPR_STAND', STAND), ('SPR_DRONE', (DRONE,)), ('SPR_PRONE', (PRONE,))):
         data = b''
         for art in arts:
@@ -909,10 +924,10 @@ def build():
     pano = panorama()
     strip = pack(pano)[:SKY_ROWS]
     assets['BG_BERLIN_DATA'] = strip[:LOW_ROWS].tobytes()
-    info = ', '.join(map(str, zone_info(0, pano)))
+    info = ', '.join(map(str, zone_info(0, pano) + tank_flash(0)))
     src = src.replace('@TABLES@', f'  ZONE_SECTORS = {ZONE_SECTORS};\n'
-                      '  { eight views, sniper windows, five colours, name, boss; the disk loader replaces it }\n'
-                      f'  ZONE_INFO: array[0..70] of Byte = ({info});\n')
+                      '  { eight views, sniper windows, five colours, name, boss, tank firing; the disk loader replaces it }\n'
+                      f'  ZONE_INFO: array[0..118] of Byte = ({info});\n')
     grids = walker()
     # One table: four cabs (level, 18 and 36 degrees up, 18 down), then nine leg poses.
     cabs, legs = [], []

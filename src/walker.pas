@@ -107,6 +107,7 @@ const
   SP_FLASH    = 13;
   SP_CLIMBER  = 14;
   SP_FALL     = 15;       { and the next three }
+  SP_FIRE     = 19;
   MEN_1       = $0100;   { soldiers moved by 1..3 pixels: the unused part of the stack }
   MEN_2       = $1F60;   { and what is left behind the tilted cabs }
   LANE_SHAPE   = $A0;     { one row of a machine, unused part of the expression stack }
@@ -2487,20 +2488,20 @@ sprite_lo:
     .byte 0,0,<adr.SPR_TOWER_D,<adr.SPR_MINE_D,<adr.SPR_CRATE_D
     .byte <adr.SPR_SOL_0_D,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
     .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,<adr.SPR_SOL_FLIP_D
-    .byte <adr.FALL_ART,<(adr.FALL_ART+40),<(adr.FALL_ART+72),<(adr.FALL_ART+96)
+    .byte <adr.FALL_ART,<(adr.FALL_ART+40),<(adr.FALL_ART+72),<(adr.FALL_ART+96),0
 sprite_hi:
     .byte 0,0,>adr.SPR_TOWER_D,>adr.SPR_MINE_D,>adr.SPR_CRATE_D
     .byte >adr.SPR_SOL_0_D,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
     .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,>adr.SPR_SOL_FLIP_D
-    .byte >adr.FALL_ART,>(adr.FALL_ART+40),>(adr.FALL_ART+72),>(adr.FALL_ART+96)
+    .byte >adr.FALL_ART,>(adr.FALL_ART+40),>(adr.FALL_ART+72),>(adr.FALL_ART+96),0
 sprite_w:
     .byte SOL_WB,CAR_WB,TOWER_WB,MINE_WB,CRATE_WB
     .byte SOL_WB,PARA_WB,HELI_WB,4,PLANE_WB
-    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB,2,2,2,2
+    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB,2,2,2,2,2
 sprite_h:
     .byte SOL_H,CAR_H,TOWER_H,MINE_H,CRATE_H
     .byte SOL_H,PARA_H,HELI_H,7,PLANE_H
-    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H,10,8,6,4
+    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H,10,8,6,4,8
 sprite_step:               ; by width: 2 man, 4 tank, 5 plane, 6 truck, 7 bomber
     .byte $FC,$FC,$FF,$FC,$FE,$FC
 sprite_ready:
@@ -2675,7 +2676,7 @@ begin
     carOk[dirtyOff + 4] := 0;     { the engine stands in front of them }
   end;
 
-  { Smoke rises from the last wreck, and from the walker when his shield is low:
+  { Fire burns on the last wreck and smoke rises from it, and from the walker when his shield is low:
     a window of 24 lines over a pattern of 16 which moves up and has no end. }
   r := smokeX;
   sxb := 95;
@@ -2686,8 +2687,17 @@ begin
   end;
   if r <> 0 then
   begin
-    i := (frameCnt shr 1) and 15;
     wf := 24;
+    if sxb = 95 then
+    begin
+      { Three pictures there and back. Its colour 3 ends above the street. }
+      i := frameCnt and 6;
+      if i = 6 then i := 2;
+      bossPtr := Word(@SPR_FIRE) + i shl 4;
+      Sprite(SP_FIRE, r and $FC, 112);
+      wf := 17;
+    end;
+    i := (frameCnt shr 1) and 15;
     repeat
       j := 16 - i;
       if j > wf then j := wf;
@@ -2833,7 +2843,28 @@ wheels_tank:
     dey
     bpl wheels_tank
 draw_turned:
+    ; A tank which has just fired: its upper half with the gun pulled back, also shared.
     ldy i
+    cpy #5
+    beq draw_ready
+    lda adr.tankCd-3,y
+    and #$80
+flash_now:
+    cmp #0
+    beq draw_ready
+    sta flash_now+1
+    ldy #23
+flash_tank:
+    lda adr.SPR_TANK_D,y
+    eor adr.ZONE_INFO+71,y
+    sta adr.SPR_TANK_D,y
+    lda adr.SPR_TANK_M,y
+    eor adr.ZONE_INFO+95,y
+    sta adr.SPR_TANK_M,y
+    dey
+    bpl flash_tank
+    ldy i
+draw_ready:
     rts
 draw_done:
   };
@@ -2945,11 +2976,12 @@ draw_done:
     if climberPhase = 1 then
     begin
       AddDirty((wx + 12) shr 2, GY - 34, 1, 26);
-      ry := SmallInt(GY - 34);
-      while ry < SmallInt(climberY + 4) do
+      j := GY - 34;
+      r := climberY + 4;
+      while j < r do
       begin
-        PlotPixel(wx + 12, Byte(ry), 3);
-        Inc(ry, 2);
+        PlotPixel(wx + 12, j, 3);
+        Inc(j, 2);
       end;
     end;
     flap := 4;
@@ -2968,10 +3000,12 @@ draw_done:
   for i := 0 to MAX_BOMB - 1 do
     if bombAct[i] <> 0 then
     begin
-      AddDirty(bombX[i] shr 2, bombY[i], 1, 3);
-      PlotPixel(bombX[i], bombY[i], 2);
-      PlotPixel(bombX[i], bombY[i] + 1, 3);
-      PlotPixel(bombX[i], bombY[i] + 2, 1);
+      sxb := bombX[i];
+      r := bombY[i];
+      AddDirty(sxb shr 2, r, 1, 3);
+      PlotPixel(sxb, r, 2);
+      PlotPixel(sxb, r + 1, 3);
+      PlotPixel(sxb, r + 2, 1);
     end;
 
   { Animated sprite explosions }
@@ -3488,7 +3522,7 @@ begin
     Inc(zoneSec, ZONE_SECTORS);
     Dec(n);
   end;
-  LoadBlock(Word(@ZONE_INFO), 71);
+  LoadBlock(Word(@ZONE_INFO), 119);
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
@@ -3500,6 +3534,8 @@ load_blue:
     sta SHAPES+SHP_HELI,y
     dey
     bpl load_blue
+    iny                  ; the new tank is not firing
+    sty DRAWENTITIES.flash_now+1
   };
   SaveStreet;
   AfterDisk;
@@ -3592,7 +3628,7 @@ end;
 procedure Wreck(x: Byte);
 begin
   if x > 12 then x := x - 12 else x := 0;
-  smokeX := x + 8;
+  smokeX := x + 4;
   Decal(x, 119, 6, 11, Word(@WRECK_ART));
 end;
 
@@ -5789,15 +5825,35 @@ inf_done:
   for i := 0 to MAX_TANK - 1 do
     if tankAct[i] <> 0 then
     begin
-      if tankX[i] < 52 then tankX[i] := tankX[i] + 1;
-      if tankCd[i] = 0 then
+      asm {
+        ldy i
+        lda adr.tankX,y
+        cmp #52
+        bcs tank_stands
+        adc #1
+        sta adr.tankX,y
+tank_stands:
+        lda #0
+        sta j
+        lda adr.tankCd,y
+        beq tank_fire
+        sec
+        sbc #1
+        cmp #127
+        bne tank_set
+        lda #59
+        bcs tank_set
+tank_fire:
+        inc j
+        lda #133              ; six steps with the flash, then 59 more
+tank_set:
+        sta adr.tankCd,y
+      };
+      if j <> 0 then
       begin
         SpawnEnemyShot(tankX[i] + 12, GY - 9);
         PokeyPlay(SFX_CANNON + 6 shl 4);
-        tankCd[i] := 65;
-      end
-      else
-        tankCd[i] := tankCd[i] - 1;
+      end;
     end;
 
   { Update player shots }

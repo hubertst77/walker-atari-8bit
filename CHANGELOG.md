@@ -1,3 +1,13 @@
+# Walker 0.3.0-gr15.29
+
+- Czołg strzela z błyskiem: lufa się cofa, a u wylotu widać ogień, osobny rysunek w każdej strefie (Codex).
+- Ostatni wrak płonie, a dym unosi się nad ogniem (Codex). Płomień ma kolor strefy i czarną krawędź, bez niej ginął na jasnym tle domów.
+- Nowy test tests/a8web/tankfire.mjs. Wolne 25 bajtów przed $9800.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. FPS z ogniem: fala 4 20,4, zagęszczona 22,2, pociąg 22,2. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.28
 
 - Nowy ekran wygranej od Codex: żołnierz z flagą nad miastem. Ekran tytułowy zostaje z robotem.
