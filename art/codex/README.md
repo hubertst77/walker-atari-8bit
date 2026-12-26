@@ -51,3 +51,17 @@ Podglądy zawierają powiększenie, sekwencje 1:1 oraz kompozycję na tle strefy
 - `FIRE_0 → FIRE_1 → FIRE_2 → FIRE_0` to trzy fazy 8 × 8 ze stałą podstawą. Na podglądzie ogień zaczyna się 4 piksele od lewej krawędzi obu wraków na Y=112, siedem linii nad początkiem wraku. Dzięki temu kolor 3 kończy się przed zmianą palety na Y=115. Kropki są przezroczyste.
 
 Same dane obrazu zajmują 96 bajtów dla czterech strzałów i 48 bajtów dla ognia, bez masek i kodu. Sprawdzono rozmiary, znaki, pakowanie i maski czołgów. Integracja z grą pozostaje osobnym krokiem.
+
+## Podmiany do gr15.29
+
+[Podgląd PNG](gr15_29.png) pokazuje powiększenia, skład w skali 1:1, obie postacie i drona przed zmianą i po niej oraz próbki na tłach gry. Kolory PAL i warstwa PMG są przybliżone.
+
+| Klucze w S | Rozmiar | Odpowiednik w tools/gr15.py | Obraz i maska łącznie |
+|---|---|---|---|
+| `SPECIAL_0`, `SPECIAL_1` | 8 × 10 | `SPECIAL` w kolejności granatnik, wyrzutnia | 2 × 40 B |
+| `DRONE` | 16 × 7 | `DRONE` wraz z przeliczeniem PMG przez `air_shapes` | 56 B |
+| `TRAIN_0`, `TRAIN_1`, `TRAIN_2` | 20 × 24 | `TRAIN` w kolejności działo, wagon, lokomotywa | 3 × 240 B |
+
+Obaj strzelcy mają tę samą postawę i kolory nóg z biegu. Skład w Berlinie używa kolejności 0, 1, 0, 1, 2. Błysk działa przypada na kolumnę 18 i wiersz 3, licząc od zera. Dolne 14 wierszy każdego członu używa wyłącznie indeksów 0–2 i przezroczystości.
+
+Podmiany sprawdzono w pamięci z funkcjami pakującymi gr15.29. Rozmiary danych i masek pozostają takie same. Paczka nie zmienia kodu ani gotowych plików gry.
