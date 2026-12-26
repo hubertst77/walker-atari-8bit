@@ -25,15 +25,7 @@ sed "s|generated/tables.inc|tables.inc|g; s|generated/stage1_assets.inc|stage1_a
   src/walker.pas > "$LIB/walker_build.pas"
 
 "$MP" "$LIB/walker_build.pas" -o:build/walker.a65 -ipath:"$LIB" | tail -5
-# Mad-Pascal keeps the data at the address of an earlier pass when that was less than $120 higher,
-# which leaves a hole of up to 287 bytes behind the code. Ours needs no such margin.
-python3 - build/walker.a65 <<'PY'
-import sys
-text = open(sys.argv[1]).read()
-hold = '(?old_adr - ?adr < $120)'
-assert text.count(hold) >= 1, 'the compiler has changed, look at the end of walker.a65'
-open(sys.argv[1], 'w').write(text.replace(hold, '(?old_adr - ?adr < $0)'))
-PY
+python3 tools/close_gap.py build/walker.a65
 "$MADS" build/walker.a65 -x -l:build/walker.lst -i:"$MP_DIR/base" -i:"$LIB" -o:build/walker.xex | tail -3
 python3 tools/append_panorama.py build/walker.xex
 python3 tools/make_atr.py --layout ssdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
