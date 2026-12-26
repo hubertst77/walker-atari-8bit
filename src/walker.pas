@@ -3491,6 +3491,7 @@ begin
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
+  LoadBlock(Word(@SPR_TANK_D), 710);     { vehicles and aircraft of the zone }
   SaveStreet;
   AfterDisk;
   lastKey := $FF;

@@ -12,7 +12,7 @@ from test_emu_renderer import INPUT_CALL, ROOT, change, row_addresses, sym
 from test_emu_machines import TARGET, loops
 
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
-SIZE = 48 * 256
+SIZE = 51 * 256
 
 
 def main():
@@ -52,6 +52,12 @@ def main():
                 assert rows == row_addresses(low[sym('SCROLLX')]), f'{where}: row table'
                 size = 768 if zone else 140
                 assert low[0x9800:0x9800 + size] == want[45 * 256:45 * 256 + size], f'{where}: boss art'
+                at, cars = sym('adr.SPR_TANK_D'), bytearray(want[48 * 256:48 * 256 + 710])
+                turn, wheels = sym('adr.WHEEL_TURN') - at, sym('adr.SPR_TRUCK_D') - at + 54
+                other = bytearray(cars)          # the second picture of the wheels, if something has driven
+                for k in range(30):
+                    other[wheels + k if k < 18 else 36 + k - 18] ^= cars[turn + k]
+                assert turn == 680 and low[at:at + 710] in (cars, other), f'{where}: vehicles'
                 shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x695], low[0x690])
                 assert shades == tuple(want[40:45]), f'{where}: palette {shades}'
                 score = low[sym('SCORE')] + 256 * low[sym('SCORE') + 1]

@@ -65,9 +65,9 @@ def main():
             for name in FIXED:
                 before, after = Path(t, name + '0').read_bytes(), Path(t, name + '1').read_bytes()
                 if name == 'art' and zone:      # the loader brought another panorama
-                    before = before[:720] + CAMPAIGN[(48 * zone + 21) * 256:][:5368]
+                    before = before[:720] + CAMPAIGN[(51 * zone + 21) * 256:][:5368]
                 if name.startswith('clean') and zone:
-                    street = CAMPAIGN[(48 * zone + 21) * 256 + 5368:][:720]
+                    street = CAMPAIGN[(51 * zone + 21) * 256 + 5368:][:720]
                     before = street[:280] if name == 'clean1' else street[240:]
                 assert (rolled(after, before) if name.startswith('clean') else before == after), f'{media}: {name} damaged'
             print(f'[PASS] {media.upper()} {option}: stage cleared after {(clear + 1) * TICKS} ticks, restarted, '

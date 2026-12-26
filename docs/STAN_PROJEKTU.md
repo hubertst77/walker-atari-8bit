@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.24
+# Walker 0.3.0-gr15.25
+
+- Los Angeles ma własne pojazdy od Codex: opancerzoną furgonetkę i wóz szturmowy, z ruchem kół i gąsienic.
+- Pojazdy i samoloty wczytują się teraz z dyskietki razem ze strefą, więc każda strefa może mieć własne. Bliski Wschód i War 2420 mają na razie te z Berlina. Kosztuje to 23 bajty pamięci.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; test_emu_zones.py porównuje też wczytane pojazdy z dyskietką. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.24
 
 - Nowe dźwięki broni i wybuchów. Karabin ma krótki trzask i uderzenie zamiast zjeżdżającego tonu, wybuch ma huk i dudnienie przez 0,75 s zamiast 0,4 s, przegrzanie syczy jak para. Wysokość szumu jest lekko losowa, więc strzały nie brzmią identycznie.
 - Karabin robota gra na innym kanale niż wybuchy, więc słychać go także w trakcie wybuchu.

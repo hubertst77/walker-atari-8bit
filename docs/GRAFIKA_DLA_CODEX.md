@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.24. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.25. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,16 +50,22 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie (gr15.24)
+## Zamówienie (gr15.25)
 
-Zamówienie z gr15.21 jest wykonane i w grze od gr15.22. Wnioski: duże pola `1` w górnej części bossów zlewały się z tłem, więc większe powierzchnie rysować `2` i `3`, a `1` zostawić na cienie.
+TRUCK i TANK dla Los Angeles są w grze od gr15.25, bez żadnej poprawki. Tak samo proszę robić następne: ten sam styl, jasny dach i boki `3`, krawędzie i podwozie `2`, ciemne szyby `0`.
 
-Pamięć w grze: wolne 241 bajtów. Na dyskietce wolne ok. 31 KB, dlatego najlepsze są rzeczy, które wczytują się razem ze strefą i zastępują poprzednie. Punkty 1 i 2 nie zajmują pamięci na obrazki, potrzebują tylko trochę kodu od Claude.
+Pamięć w grze: wolne 218 bajtów. Na dyskietce wolne ok. 27 KB. Punkt 1 nie wymaga już żadnego kodu, punkt 2 trochę kodu od Claude.
 
-Kolejność od najlepszego efektu:
+Kolejność:
 
-1. **Własne pojazdy w każdej strefie.** Dziś ciężarówka, czołg, śmigłowiec, samolot i bombowiec wyglądają wszędzie tak samo. Berlin zostaje jak jest. Do narysowania dla Los Angeles, Bliskiego Wschodu i War 2420, w tych samych rozmiarach: TRUCK 24 x 12, TANK 16 x 12, HELI 16 x 12 (2 klatki), PLANE 20 x 8, BOMBER 28 x 12. Pomysły: LA to opancerzona furgonetka i wóz szturmowy; Bliski Wschód to pick-up z karabinem i stary czołg; 2420 to poduszkowiec i czołg na niskich gąsienicach. Koła ciężarówki (3 ostatnie wiersze) i gąsienice czołgu (3 ostatnie wiersze) oddać w dwóch klatkach. W 2420 zamiast samolotu lata DRONE, więc PLANE tam niepotrzebny. Nazwy: `TRUCK_1`, `TRUCK_2`, `TRUCK_3` i tak dalej, numer to strefa. Zacząć od samych TRUCK i TANK dla jednej strefy, Claude sprawdzi je w grze przed resztą.
-2. **Obrazki między strefami**, tak jak ekran tytułowy: 160 x 144, 4 kolory, po jednym przed każdą strefą (Berlin, LA, Bliski Wschód, 2420). Mieści się 5. Bez napisów w obrazku, tekst wstawi gra. Do każdego podać 4 kolory Atari.
+1. **Reszta pojazdów stref**, numer w nazwie to strefa (1 Los Angeles, 2 Bliski Wschód, 3 War 2420):
+   - `TRUCK_2`, `TRUCK_WHEELS_2`, `TANK_2`, `TANK_TRACKS_2`: pick-up z karabinem i stary czołg.
+   - `TRUCK_3`, `TRUCK_WHEELS_3`, `TANK_3`, `TANK_TRACKS_3`: poduszkowiec (zamiast kół druga klatka fartucha lub podmuchu) i czołg na niskich gąsienicach.
+   - `HELI_1`, `HELI_2`, `HELI_3`, 16 x 12, oraz druga klatka wirnika `HELI_B_1`, `HELI_B_2`, `HELI_B_3`, też pełne 16 x 12.
+   - `BOMBER_1`, `BOMBER_2`, `BOMBER_3`, 28 x 12, i `PLANE_1`, `PLANE_2`, 20 x 8. W 2420 zamiast samolotu lata DRONE.
+   - Druga klatka podwozia musi mieć tę samą przezroczystość co pierwsza. Zmiany między klatkami mogą być dowolne, nie muszą się zgadzać z tabelą z Berlina.
+   - Czego brakuje, gra bierze z Berlina, więc można oddawać po kawałku.
+2. **Obrazki między strefami**, tak jak ekran tytułowy: 160 x 144, 4 kolory, po jednym przed każdą strefą (Berlin, LA, Bliski Wschód, 2420). Mieszczą się dokładnie 4. Bez napisów w obrazku, tekst wstawi gra. Do każdego podać 4 kolory Atari.
 3. **Błysk z lufy czołgu**: druga klatka górnej części TANK, 16 x 6, strzał i cofnięta lufa.
 4. **Ogień na wraku**: 8 x 8, 3 klatki w pętli, kolory `2` i `3`.
 5. **Poprawki bez kosztu**, te same rozmiary: SPECIAL (nogi jak w nowym biegu), HELI (widoczna kabina i ogon), DRONE, wagony pociągu.

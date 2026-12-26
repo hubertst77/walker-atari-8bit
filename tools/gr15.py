@@ -73,7 +73,7 @@ ZONES = (
     ('EAST  ', 'me', (0x12, 0x18, 0x1C), 0x1A, 0x0C, 2),
     ('WAR   ', 'war', (0x94, 0x98, 0x9C), 0x9A, 0x2A, 1),
 )
-ZONE_SECTORS = 48                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss
+ZONE_SECTORS = 51                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss, 3 vehicles
 # half width in bytes, height, hp, ticks between shots, muzzle x, y, name
 BOSSES = (
     (0, 0, 0, 0, 0, 0, 'ARMORED TRAIN '),
@@ -532,6 +532,36 @@ SMOKE = """
 
 
 
+def machine_mask(name, body):
+    """Machines get a black frame, only aircraft none in front of a bright sky."""
+    if name.startswith(('HELI', 'PLANE', 'BOMBER')):
+        cover = thin_line(body > 0, name.startswith('HELI'))
+    else:
+        cover = keyline(body)
+    return pack(np.where(cover, 0, 3)).tobytes()
+
+
+def vehicles(n):
+    """The machines of one zone in the order they have in memory, LoadZone replaces them in
+    one piece. A zone without its own picture (NAME_n in codex_sprites.py) takes that of Berlin.
+    The last table turns the lowest three rows of truck and tank into their second picture."""
+    drawn, out, turn = sprites(), {}, {}
+    for name in ('TANK', 'HELI_0', 'HELI_1', 'BOMBER_0', 'PLANE_0', 'TRUCK'):
+        own = f"{name.removesuffix('_0')}_{n}" if name != 'HELI_1' else f'HELI_B_{n}'
+        q, solid = drawn[name], SOLID.get(name, 0)
+        if n and own in CODEX:
+            q, solid = by_hand(CODEX[own])
+            assert q.shape == drawn[name].shape, (own, q.shape)
+        out[f'SPR_{name}_D'], out[f'SPR_{name}_M'] = pack(q).tobytes(), machine_mask(name, q + solid)
+        if name in WHEELS:
+            b, low = by_hand(CODEX[WHEELS[name] + (f'_{n}' if n and own in CODEX else '')])
+            assert (solid[-3:] == low).all(), own       # one mask serves both
+            turn[name] = (pack(q[-3:]) ^ pack(b)).tobytes()
+    out['WHEEL_TURN'] = turn['TRUCK'] + turn['TANK']
+    assert sum(map(len, out.values())) == VEHICLE_BYTES
+    return out
+
+
 def by_hand(art):
     """Colours and the mask of what is not empty."""
     rows = art.split()
@@ -590,6 +620,7 @@ def zone_blob(n):
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
     blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
+    blob += b''.join(vehicles(n).values()).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
     return blob
 
@@ -686,6 +717,8 @@ def thin_line(solid, rotor):
 
 
 SOLID = {}
+WHEELS = {'TRUCK': 'TRUCK_WHEELS', 'TANK': 'TANK_TRACKS'}
+VEHICLE_BYTES = 710              # also in walker.pas, LoadZone
 SHAPE_BYTES = 112                # room at $0340, see SHAPES
 
 
@@ -820,13 +853,6 @@ def build():
         falls += pack(ink[2 * n:]).tobytes() + pack(np.where(solid[2 * n:], 0, 3)).tobytes()
     for name, art in (('FALL_ART', falls), ('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK)), ('TANK_WRECK', drawn_art(TANK_WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
-    # What turns the lowest three rows of the truck, then of the tank into their second picture.
-    turn = b''
-    for name, wheels in (('TRUCK', 'TRUCK_WHEELS'), ('TANK', 'TANK_TRACKS')):
-        (a, on), (b, on2) = by_hand(HAND[name]), by_hand(CODEX[wheels])
-        assert (on[-3:] == on2).all()       # one mask serves both
-        turn += (pack(a[-3:]) ^ pack(b)).tobytes()
-    src += f'  WHEEL_TURN: array[0..{len(turn) - 1}] of Byte = ({", ".join(map(str, turn))});\n\n'
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
@@ -901,18 +927,20 @@ def build():
             q = drawn[name]
         assets[key] = pack(q).tobytes()
         body = q + SOLID.get(name, 0)
-        key_ = keyline(body)
-        if name.startswith(('HELI', 'PLANE', 'BOMBER')):      # no black frame in front of a bright sky
-            key_ = thin_line(body > 0, name.startswith('HELI'))
-        if name.startswith(('SOL', 'PARA')):
-            key_ = body > 0
-        assets[key[:-1] + 'M'] = pack(np.where(key_, 0, 3)).tobytes()
+        assets[key[:-1] + 'M'] = (pack(np.where(body > 0, 0, 3)).tobytes() if name.startswith(('SOL', 'PARA'))
+                                  else machine_mask(name, body))
 
     def emit(m):
         data = assets[m[1]]
         lines = [', '.join(f'${v:02X}' for v in data[i:i + 16]) for i in range(0, len(data), 16)]
         return f'{m[1]}: array[0..{len(data) - 1}]{m[2]}= (\n    ' + ',\n    '.join(lines) + '\n  );'
-    (ROOT / 'src/generated/stage1_assets.inc').write_text(re.sub(pat, emit, src, flags=re.S))
+    src = re.sub(pat, emit, src, flags=re.S)
+    machines = vehicles(0)
+    src = re.sub(rf"  ({'|'.join(machines)}): array[^;]*;\n+", '', src).rstrip() + '\n\n  { The machines of the zone, one block for LoadZone }\n'
+    for k, v in machines.items():
+        assert assets.get(k, v) == v, k
+        src += f'  {k}: array[0..{len(v) - 1}] of Byte = ({", ".join(map(str, v))});\n'
+    (ROOT / 'src/generated/stage1_assets.inc').write_text(src)
     columns = lambda group: b''.join(part[2].T.tobytes() for part in group)
     players = columns(cabs[:1] + legs)
     tilted = columns(cabs[1:])
