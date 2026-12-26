@@ -1,0 +1,7 @@
+idle        60 frames / 120 PAL VBL  25.00 FPS
+fire        60 frames / 120 PAL VBL  25.00 FPS
+z           60 frames / 120 PAL VBL  25.00 FPS
+x           60 frames / 120 PAL VBL  25.00 FPS
+dense fire  60 frames / 130 PAL VBL  23.08 FPS  start 6 enemies (S/T/Sn 4/1/1, queued 4, state 0); end 6 enemies (S/T/Sn 4/1/1, queued 1, state 0)
+dense z     60 frames / 122 PAL VBL  24.59 FPS  start 6 enemies (S/T/Sn 4/1/1, queued 4, state 0); end 6 enemies (S/T/Sn 4/1/1, queued 4, state 0)
+dense zfire  60 frames / 133 PAL VBL  22.56 FPS  start 6 enemies (S/T/Sn 4/1/1, queued 4, state 0); end 6 enemies (S/T/Sn 3/1/2, queued 0, state 0)

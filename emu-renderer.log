@@ -1,0 +1,2 @@
+[PASS] Atari800: three display lists, 432 row addresses and eight full-screen views
+[PASS] Atari800: each wave gets its own view, leg 2 included

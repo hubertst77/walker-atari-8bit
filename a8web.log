@@ -1,0 +1,25 @@
+walker-test.atr 800XL 64K: 7526 TV frames checked, 0 wrong; 22.89 pictures/s over 159 s, gaps (VBL) {"2":3332,"3":264,"5":4,"6":4,"7":7,"8":1,"16":24}
+  scenes zone/leg/wave/train/state: 00100 00200 00300 00400 01100; stage cleared 0x
+walker.xex 130XE 128K: 3743 TV frames checked, 0 wrong; 23.43 pictures/s over 78 s, gaps (VBL) {"2":1710,"3":97,"5":2,"6":2,"7":4,"16":8}
+  scenes zone/leg/wave/train/state: 00100 00200 00300; stage cleared 0x
+walker-test.atr 800XL 64K: 5724 TV frames checked, 0 wrong; 23.00 pictures/s over 119 s, gaps (VBL) {"1":1,"2":2571,"3":123,"4":1,"5":5,"6":8,"7":6,"8":2,"14":1,"16":12,"22":4}
+  scenes zone/leg/wave/train/state: 00100 00200 00202 10202 10100 10102 20102 20100 20200 20202 30202 30100 30102 00102; stage cleared 5x
+[PASS] disk taken out for 8 s while loading; zone 1 intact 0.4 s after its return
+zone 0: boss after 0.8 s, 43 HP, beaten in 17.2 s, walker hit 0x, lives 3 shield 100, 12 shots from the guns, up to 2 at once, orange blast 87 VBL
+zone 1: boss after 1.1 s, 36 HP, beaten in 12.8 s, walker hit 0x, lives 3 shield 100, 6 shots from the guns, up to 1 at once, orange blast 145 VBL, columns -12,21, rows 97,97
+zone 2: boss after 1.1 s, 40 HP, beaten in 13.8 s, walker hit 0x, lives 3 shield 100, 10 shots from the guns, up to 2 at once, orange blast 128 VBL, columns -12,4, rows 93,93
+zone 3: boss after 1.1 s, 44 HP, beaten in 17.1 s, walker hit 0x, lives 3 shield 100, 19 shots from the guns, up to 2 at once, orange blast 129 VBL, columns -12,8, rows 17,63
+[PASS] trainer and boss keys
+[PASS] legs and train left alone equal a full redraw: 60 scenes, 45 with the train, 0 wrong
+[PASS] grenade 16 (2 shot down), rocket 16 (2 shot down), car bomb 30 after 4.3 s, 3 drones, 3 hits of 18; all can be avoided
+[PASS] duck: 0,20,15,18,15,0 of 40 per man after a miss, down for 46 ticks, shoots 19 ticks later
+[PASS] aim: 90 shots struck exactly the crosshair, at most 5 steps later
+0010@0 0020@68 0030@216 0040@416 0110@586 0120@752 0130@908 0140@1117 0141@1446
+[PASS] player: zone cleared by aimed shots alone in 1874 ticks (1.3 min)
+[PASS] every position drawn as computed: soldier by 1 px, tank by 1 px, truck by 2 px
+[PASS] zone 0: 7 ways, 762 TV frames, 0 wrong, 0 torn
+[PASS] zone 1: 7 ways, 762 TV frames, 0 wrong, 0 torn
+[PASS] zone 2: 7 ways, 762 TV frames, 0 wrong, 0 torn
+[PASS] zone 3: 7 ways, 762 TV frames, 0 wrong, 0 torn
+[PASS] best score 1337 in sector 399, back after a restart; protected disk 2.2 s, no disk 2.3 s, then the game goes on
+[PASS] title after 0.8 s, victory after 0.2 s, both wait for the button
