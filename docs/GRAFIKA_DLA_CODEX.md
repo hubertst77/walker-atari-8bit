@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.19. Ten plik zastępuje starsze opisy formatu. Paczki robione na 0.2.5-stage1 nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.20. Ten plik zastępuje starsze opisy formatu. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -31,8 +31,8 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 | Nazwa | Rozmiar | Klatki | Uwagi |
 |---|---|---|---|
-| SOL_0, SOL_1 | 8 x 10 | 2 | idzie w prawo; ostatnia kolumna musi być pusta |
-| SOL_FLIP | 8 x 10 | 1 | wspina się na robota |
+| SOL_0, STEP_1, SOL_1, STEP_3 | 8 x 10 | 4 | cykl biegu w prawo, faza co 2 piksele drogi; ostatnia kolumna musi być pusta |
+| SOL_FLIP, SOL_FLIP2 | 8 x 10 | 2 | wspina się na robota |
 | SPECIAL | 8 x 10 | 2 osobne postacie | granatnik, strzelec z wyrzutnią |
 | PRONE | 12 x 5 | 1 | leżący, strzela w prawo |
 | BODIES | 16 x 11 | 3 | ciała; górne 5 linii: `3` to mundur, niżej `3` to krew |
@@ -53,20 +53,18 @@ Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, be
 ### A. Te same klatki, lepszy rysunek (nie kosztuje pamięci)
 
 1. **Wybuch, 6 klatek 12 x 12.** Najbardziej potrzebny. Błysk, kula ognia, pierścień, rozpad, odłamki, dym. `3` najjaśniejszy, `2` średni, `1` ciemny.
-2. **SOL_0 i SOL_1.** Krok z wyraźną różnicą między klatkami. Punktem wyjścia są obecne rysunki w `tools/gr15.py` (słownik `MEN`): hełm, szara twarz, karabin. Zachować tę czytelność.
+2. **Cztery fazy biegu.** Dopracować nogi: stopa na ziemi ma cofać się o 2 piksele na fazę. Punktem wyjścia są obecne rysunki w `tools/gr15.py` (`MEN` i `MEN_STEPS`): hełm, szara twarz, karabin. Zachować tę czytelność; głowa i karabin takie same w każdej fazie.
 3. **Trzy ciała (BODIES).** Różne pozy, od razu widać, że to leżący człowiek.
 4. **BOMBER i PLANE.** Kształt z Walker Plus (ogon, skrzydło, okna) jest lepszy od obecnego, ale w Berlinie ginie na tle. Potrzebna pełniejsza sylwetka i jasna górna krawędź.
-5. **SOL_FLIP.** Człowiek trzymający się nogi robota, widziany z boku.
+5. **SOL_FLIP i SOL_FLIP2.** Człowiek trzymający się nogi robota, na zmianę lewa i prawa ręka.
 
 ### B. Dodatkowe klatki (wymagają zwolnienia pamięci, rysować w tej kolejności)
 
-W programie jest wolne ok. 60 bajtów. Jedna klatka człowieka to 40 bajtów. Klatki biegu potrzebują jeszcze 160 bajtów na wersje przesunięte. Dlatego mniej klatek, ale dobrych.
+W programie jest wolne ok. 12 bajtów, a jedna klatka człowieka to 40 bajtów. Miejsce na nie musi najpierw zwolnić Claude. Dlatego mniej klatek, ale dobrych.
 
 1. **Śmierć żołnierza:** 2 klatki 8 x 10, trafiony odchyla się w lewo, potem klęka i pada. Dziś od razu zamienia się w leżące ciało i to najbardziej razi.
 2. **Koła i gąsienice:** druga klatka tylko dla 3 dolnych linii ciężarówki (24 x 3) i czołgu (16 x 3).
-3. **Wspinacz:** druga klatka 8 x 10, na zmianę lewa i prawa ręka.
-4. **Strzał z postawy stojącej:** 1 klatka 8 x 10, nogi w rozkroku, karabin z błyskiem na końcu.
-5. **Bieg:** 2 kolejne klatki 8 x 10 (razem cykl czterech).
+3. **Strzał z postawy stojącej:** 1 klatka 8 x 10, nogi w rozkroku, karabin z błyskiem na końcu.
 
 ### C. Osobno
 
@@ -81,5 +79,5 @@ W programie jest wolne ok. 60 bajtów. Jedna klatka człowieka to 40 bajtów. Kl
 ## Sprawdzenie przed oddaniem
 
 - Podgląd na ciemnym tle z pikselami 2:1, w skali 1:1, a nie tylko w powiększeniu.
-- Dwie klatki ruchu na zmianę co 4 kroki, bez podskakiwania głowy o więcej niż 1 linię.
+- Fazy ruchu obejrzane po kolei w pętli, bez podskakiwania głowy o więcej niż 1 linię.
 - Kontury ludzi nie używają `0` ani `1`.

@@ -1256,11 +1256,11 @@ men_next:
     adc #0
     sta $A4
     txa
-    and #4
+    and #6
     tay
-    lda men_lo,y
+    lda men_from,y        ; each second pixel of the way is another phase of the step
     sta $E0
-    lda men_hi,y
+    lda men_from+1,y
     sta $E1
     lda #0
     sta $E7
@@ -1277,7 +1277,16 @@ men_lo:
     .byte <adr.SPR_SOL_0_D,<MEN_1,<(MEN_1+40),<(MEN_1+100),<adr.SPR_SOL_1_D,<MEN_2,<(MEN_2+40),<(MEN_2+100)
 men_hi:
     .byte >adr.SPR_SOL_0_D,>MEN_1,>(MEN_1+40),>(MEN_1+100),>adr.SPR_SOL_1_D,>MEN_2,>(MEN_2+40),>(MEN_2+100)
+men_from:
+    .word adr.SPR_SOL_0_D,men_step_1,adr.SPR_SOL_1_D,men_step_3
+    ert * > $9E80-40
+men_step_1:
+    ins '../assets_bin/men_steps.bin',0,40
     ert * > $9E80
+    org $9FD0              ; behind the last start block
+men_step_3:
+    ins '../assets_bin/men_steps.bin',40,40
+    ert * > $A000
     org $9BB8              ; behind far_list
 men_part
     lda #SOL_H
@@ -2886,6 +2895,7 @@ begin
         Inc(ry, 2);
       end;
     end;
+    flap := 4;
     Sprite(SP_CLIMBER, climberX, climberY);
   end;
 

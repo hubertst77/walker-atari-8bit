@@ -412,6 +412,15 @@ const
     $C3, $CF, $CF, $C3
   );
 
+  SPR_SOL_FLIP2_D: array[0..19] of Byte = (
+    $0F, $C0, $0E, $88, $0A, $0C, $0F, $3C, $3F, $F0, $33, $C0, $23, $C0, $0F, $F0,
+    $0C, $3C, $3C, $0C
+  );
+  SPR_SOL_FLIP2_M: array[0..19] of Byte = (
+    $F0, $3F, $F0, $33, $F0, $F3, $F0, $C3, $C0, $0F, $CC, $3F, $CC, $3F, $F0, $0F,
+    $F3, $C3, $C3, $F3
+  );
+
   SPR_TANK_D: array[0..47] of Byte = (
     $00, $7D, $00, $00, $03, $FF, $C0, $00, $0E, $BF, $FA, $AA, $0F, $FF, $F0, $00,
     $07, $FF, $F4, $00, $3F, $FF, $FF, $FC, $EA, $AA, $AA, $AF, $7F, $FF, $FF, $FD,

@@ -395,6 +395,18 @@ MEN = {
         .33..3..
         .3...33.
         """,
+    'SOL_FLIP2': """
+        ..333...
+        ..322.2.
+        ..22..3.
+        ..33.33.
+        .33333..
+        .3.33...
+        .2.33...
+        ..3333..
+        ..3..33.
+        .33...3.
+        """,
     'PARA_0': """
         ..3333..
         .333333.
@@ -424,6 +436,31 @@ MEN = {
         ..22.2..
         """,
 }
+# Between the stride (SOL_0) and the straight leg (SOL_1): the rear leg leaves the ground, the
+# knee swings forward. Needed only while the game starts, which makes the moved pictures.
+MEN_STEPS = ("""
+    ..333...
+    ..322...
+    ..22....
+    .33.....
+    .332222.
+    .333....
+    ..33....
+    .333....
+    33.3....
+    ...33...
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .33.....
+    .332222.
+    .333....
+    ..33....
+    ..3333..
+    ..3..3..
+    .33.....
+    """)
 # The special man of a zone while he takes aim (Berlin: grenade, L.A.: launcher), and the drone.
 SPECIAL = ("""
     22.333..
@@ -788,6 +825,10 @@ def build():
     man[10, :8] = 2
     data = pack(man).tobytes() + bytes((0, 0, 255)) * 11
     src += f'  SPR_SNIPER: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
+    # The second picture of the climber has to follow the first one, see Sprite.
+    zero = ', '.join(['$00'] * 20)
+    src = re.sub(r'(  SPR_SOL_FLIP_M:[^;]*;\n)', lambda m: m[1] + f'\n  SPR_SOL_FLIP2_D: array[0..19] of Byte = ({zero});\n'
+                 f'  SPR_SOL_FLIP2_M: array[0..19] of Byte = ({zero});\n', src)
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}
@@ -817,6 +858,12 @@ def build():
     for k, v in (('SPR_WALKER', codes), ('WALKER_INK', bytes(p[0] for p in pairs)), ('WALKER_HOLE', bytes(p[1] for p in pairs))):
         rows = ',\n    '.join(', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16))
         src += f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    {rows}\n  );\n\n'
+    steps = b''
+    for art in MEN_STEPS:
+        ink, solid = by_hand(art)
+        assert not solid[:, 7].any()
+        steps += pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
+    (ROOT / 'assets_bin/men_steps.bin').write_bytes(steps)
     drawn = sprites()
     table, at = shapes(drawn)
     assert len(table) <= SHAPE_BYTES, len(table)

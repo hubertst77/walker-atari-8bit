@@ -28,9 +28,11 @@ function picture(set) {
 }
 for (let i = 0; i < 12; i++) picture();
 const empty = picture();
-const bits = (a, w, h) => Array.from({ length: h }, (_, y) => Array.from({ length: 4 * w }, (_, x) => mem(a + y * w + (x >> 2)) >> (6 - 2 * (x & 3)) & 3));
+// The two phases between the drawings in memory are used while the game starts and then lost.
+const STEPS = rd(new URL('../../assets_bin/men_steps.bin', import.meta.url));
+const bits = (a, w, h) => Array.from({ length: h }, (_, y) => Array.from({ length: 4 * w }, (_, x) => (a >= 0x10000 ? STEPS[a - 0x10000 + y * w + (x >> 2)] : mem(a + y * w + (x >> 2))) >> (6 - 2 * (x & 3)) & 3));
 const KINDS = {
-  soldier: { act: 'adr.SOLACT', x: 'adr.SOLX', w: 2, h: 10, step: 1, shape: x => sym('adr.SPR_SOL_0_D') + (x & 4) * 10, others: () => { put('SPECON', 0); put('adr.SOLCD', 50); } },
+  soldier: { act: 'adr.SOLACT', x: 'adr.SOLX', w: 2, h: 10, step: 1, shape: x => x & 2 ? 0x10000 + (x & 4) * 10 : sym('adr.SPR_SOL_0_D') + (x & 4) * 10, others: () => { put('SPECON', 0); put('adr.SOLCD', 50); } },
   tank: { act: 'adr.TANKACT', x: 'adr.TANKX', w: 4, h: 12, step: 1, shape: () => sym('adr.SPR_TANK_D'), others: () => put('adr.TANKCD', 50) },
   truck: { act: 'TRUCKACT', x: 'TRUCKX', w: 6, h: 12, step: 2, shape: () => sym('adr.SPR_TRUCK_D'), others: () => { put('TRUCKPARKED', 1); put('TRUCKCARGO', 0); } },
 };
