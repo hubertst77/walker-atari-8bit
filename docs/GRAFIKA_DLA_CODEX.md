@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.26. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.27. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,19 +50,17 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie (gr15.26)
+## Zamówienie (gr15.27)
 
-Wszystkie pojazdy stref są w grze od gr15.26, bez poprawek. Pamięć w grze: wolne 207 bajtów. Na dyskietce wolne ok. 27 KB.
+Obrazki przed strefami i poprawiony HELI_3 są w grze od gr15.27. Rysunki bez zmian, inne są tylko kolory: Berlin $82 $16, Bliski Wschód $22 $18, War 2420 $94 $9A. W emulatorze $3x wychodzi czerwone, a $Ax zielone, dlatego piaskowy to $1x, a turkus $9x.
+
+Pamięć w grze: wolne 189 bajtów. Na dyskietce wolne ok. 4,5 KB, więc kolejnych pełnych ekranów już nie będzie.
 
 Kolejność:
 
-1. **Obrazki przed strefami**: `berlin`, `los_angeles`, `bliski_wschod`, `war_2420`. Mieszczą się dokładnie 4. Format jak `art/codex/screens/title.map` na gałęzi `codex-grafika`: 160 x 144, znaki 0 do 3, do każdego podgląd PNG i 4 kolory Atari. Bez napisów w obrazku, tekst wstawi gra na dole. Styl ekranu tytułowego: jeden mocny motyw, duże plamy, mało drobnych pikseli. Pomysły: Berlin to ruiny i reflektory, LA to miasto nocą w fiolecie, Bliski Wschód to kopuły i dym o zachodzie, 2420 to turkusowe wieże i dysze statku. Robot w obecnym kształcie, najlepiej jako sylwetka.
-2. **Poprawka HELI_3**: na tle jasnych okien War 2420 wirniki giną. Mocniejsza sylwetka, ogon i wirniki w `3`.
-3. **Błysk z lufy czołgu**: druga klatka górnej części TANK, 16 x 6, strzał i cofnięta lufa.
-4. **Ogień na wraku**: 8 x 8, 3 klatki w pętli, kolory `2` i `3`.
-5. **Poprawki bez kosztu**, te same rozmiary: SPECIAL (nogi jak w nowym biegu), HELI (widoczna kabina i ogon), DRONE, wagony pociągu.
-
-Punkty 3 i 4 razem to ok. 145 bajtów, wejdą obok siebie.
+1. **Błysk z lufy czołgu**: `TANK_FIRE`, `TANK_FIRE_1`, `TANK_FIRE_2`, `TANK_FIRE_3`, druga klatka 6 górnych wierszy TANK (16 x 6): lufa cofnięta o 1-2 piksele, błysk u wylotu.
+2. **Ogień na wraku**: `FIRE_0`, `FIRE_1`, `FIRE_2`, 8 x 8, pętla, kolory `2` i `3`.
+3. **Poprawki bez kosztu**, te same rozmiary: `SPECIAL_0` (granatnik), `SPECIAL_1` (wyrzutnia) z nogami jak w nowym biegu, `DRONE`, oraz trzy wagony pociągu `TRAIN_0`, `TRAIN_1`, `TRAIN_2`, 20 x 24 (działo, wagon, lokomotywa; dolne 14 linii bez `3`).
 
 ## Czego nie rysować
 

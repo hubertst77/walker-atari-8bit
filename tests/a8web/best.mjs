@@ -21,7 +21,8 @@ function boot(bytes, options) {
   const until = (what, test, max) => { let f = 0; while (!test()) { frames(1); if (++f > max) fail(what); } return f; };
   const press = k => { m.keyboard.pressKey(k); frames(8); m.keyboard.releaseKey(k); frames(4); };
   const title = () => { frames(700); if (v('FRAMECNT') || mem(0xD301) !== 0xFE) fail('no title'); };
-  const start = () => { joy.trigger = true; frames(8); joy.trigger = false; until('no game', () => v('FRAMECNT') > 6 && mem(0xD301) === 0xFE && v('GAMESTATE') === 0, 500); frames(30); };
+  const start = () => { for (const wait of [400, 0]) { joy.trigger = true; frames(8); joy.trigger = false; frames(wait); }   // title, Berlin
+    until('no game', () => v('FRAMECNT') > 6 && mem(0xD301) === 0xFE && v('GAMESTATE') === 0, 500); frames(30); };
   // A real last hit: no shield, one life left.
   const lose = score => { until('nobody hits the walker', () => { if (v('GAMESTATE') === 0) { m.mmu.write(sym('LIVES'), 1, 0); m.mmu.write(sym('SHIELD'), 1, 0); if (word('SCORE') !== score) put('SCORE', score); }
     return v('GAMESTATE') === 1; }, 3000); };

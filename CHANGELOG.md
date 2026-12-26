@@ -1,3 +1,14 @@
+# Walker 0.3.0-gr15.27
+
+- Przed każdą strefą jest obrazek od Codex z nazwą miejsca: Berlin 1944, Los Angeles 2019, Middle East, War 2420. Strefa wczytuje się pod nim, potem gra czeka na ogień lub klawisz.
+- Obrazek pojawia się w całości, a nie paskami. Do tego czasu ekran jest czarny z napisem LOADING.
+- Śmigłowiec w War 2420 ma wyraźniejsze wirniki i ogon.
+- Napisy i kolory ekranów leżą na dyskietce razem z obrazkami, więc cztery nowe ekrany kosztują razem 18 bajtów pamięci.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; pictures.mjs przechodzi tytuł, wszystkie strefy i wygraną. Zmierzone w emulatorze bez skrótów SIO: obrazek po 3,6 s, obrazek i strefa razem 11,5 s. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.26
 
 - Każda strefa ma już własne pojazdy i lotnictwo, 19 rysunków od Codex. Los Angeles: śmigłowiec, bombowiec i myśliwiec. Bliski Wschód: pick-up z karabinem, stary czołg, śmigłowiec, bombowiec i odrzutowiec. War 2420: poduszkowiec, niski czołg, śmigłowiec z dwoma wirnikami i bombowiec.

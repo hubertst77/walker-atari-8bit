@@ -3093,8 +3093,7 @@ end;
 const
   T_MOVE = 0; T_CLEAR = 1; T_OVER = 2; T_BOMB = 3; T_BOSS = 4; T_HOT = 5;
   T_LEG = 6; T_WAVE = 7; T_LIVES = 8; T_HEAT = 9; T_SHIELD = 10; T_SCORE = 11;
-  T_FIRE = 12; T_AIM = 13; T_WALK = 14; T_BEST = 15; T_FINAL = 16; T_FIRE2 = 17;
-  T_LOAD = 18;
+  T_LOAD = 12; T_FIRE = 13;      { these two replace each other; the pictures bring their own texts }
 
 { Text number n at its place. hudPos stays behind it. }
 procedure HudText(n: Byte);
@@ -3116,6 +3115,9 @@ hud_skip:
     dec n
     jmp hud_find
 hud_found:
+    jsr hud_print
+    jmp hud_end
+hud_print:
     jsr hud_next
     sta hudPos
     jsr hud_next
@@ -3123,7 +3125,7 @@ hud_found:
 hud_write:
     jsr hud_next
     bne hud_put
-    jmp hud_end
+    rts
 hud_put:
     sta HUDCHAR.CH
     jsr HUDCHAR
@@ -3162,20 +3164,10 @@ hud_texts:
     .byte $53,$48,$44,0    ; SHD
     .word HUD_ADDR+17*40+24
     .byte $53,$43,$4F,$52,$45,0    ; SCORE
-    .word HUD_ADDR+4*40+15
-    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
-    .word HUD_ADDR+12*40+3
-    .byte $53,$54,$49,$43,$4B,$20,$2D,$20,$41,$49,$4D,$2F,$46,$49,$52,$45,0    ; STICK - AIM/FIRE
-    .word HUD_ADDR+12*40+27
-    .byte $5A,$2F,$58,$20,$2D,$20,$57,$41,$4C,$4B,0    ; Z/X - WALK
-    .word HUD_ADDR+4*40+28
-    .byte $42,$45,$53,$54,$20,0    ; BEST 
-    .word HUD_ADDR+4*40+10
-    .byte $46,$49,$4E,$41,$4C,$20,$53,$43,$4F,$52,$45,$20,0    ; FINAL SCORE 
-    .word HUD_ADDR+14*40+15
-    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
-    .word HUD_ADDR+17*40+1
+    .word HUD_ADDR+17*40+16
     .byte $4C,$4F,$41,$44,$49,$4E,$47,0    ; LOADING
+    .word HUD_ADDR+17*40+15
+    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
 hud_end:
   };
 end;
@@ -3469,7 +3461,7 @@ begin
   if (bestNew = 0) or (pictBase = 0) then Exit;
   bestNew := 0;
   BeforeDisk;
-  zoneSec := pictBase + 46;
+  zoneSec := pictBase + 138;
   DiskSector($57);
   AfterDisk;
 end;
@@ -4246,15 +4238,21 @@ begin
         SaveBest;
         if (gameState = ST_CLEAR) and (zoneBase <> 0) then
         begin
-          if (zoneNum = 3) and (pictBase <> 0) then
+          kept := (zoneNum + 1) and 3;
+          if pictBase <> 0 then
           begin
-            RecordBest;
-            SaveBest;
-            ShowPicture(1);
+            if kept = 0 then
+            begin
+              RecordBest;
+              SaveBest;
+              ShowPicture(1);
+            end;
+            ShowPicture(kept + 2);       { loads the zone as well }
             InitHud;
             sdmctl := $3E;
-          end;
-          LoadZone((zoneNum + 1) and 3);
+          end
+          else LoadZone(kept);
+          kept := 0;
           if zoneNum <> 0 then kept := score;
         end;
         ResetGame;
@@ -6055,34 +6053,60 @@ pict_flip:
   };
   sdlstl := DL_ADDR;
   sdmctl := $22;
+  HudText(T_LOAD);
+  curBuf := 1;           { LoadZone leaves the picture where it is }
   zoneSec := pictBase + n * 23;
-  if n = 0 then
-  begin
-    color0 := $24;
-    color1 := $86;
-    for i := T_FIRE to T_WALK do HudText(i);
-  end
-  else
-  begin
-    color0 := $92;
-    color1 := $98;
-    HudText(T_FINAL);
-    HudScore6(score);
-    HudText(T_FIRE2);
-  end;
-  color2 := $0E;
-  Poke(DLI_ADDR + 21, color1);
-  Poke(DLI_ADDR + 16, $0E);
+  asm {
+    ldy #0               ; all black until the picture is complete
+    jsr pict_ink
+  };
   LoadBlock(SCREEN_ADDR, 4080);
   LoadBlock(SCREEN_P2, 1680);
+  asm {
+    ldy #$0E
+    jsr pict_ink
+    lda #<(SECTOR+146)   ; the texts, up to an address of 0
+    sta $E4
+    lda #>(SECTOR+146)
+    sta $E5
+pict_text:
+    jsr HUDTEXT.hud_print
+    ldy #1
+    lda ($E4),y
+    bne pict_text
+    jmp pict_lit
+pict_ink:                ; Y is the brightest colour, 0 blackens the others as well
+    sty $02C6
+    sty DLI_ADDR+16
+    lda SECTOR+144
+    cpy #0
+    bne pict_dark
+    tya
+pict_dark:
+    sta $02C4
+    lda SECTOR+145
+    cpy #0
+    bne pict_light
+    tya
+pict_light:
+    sta $02C5
+    sta DLI_ADDR+21
+    rts
+pict_lit:
+  };
+  if n = 1 then HudScore6(score);
   if n = 0 then
   begin
     { The sector behind the pictures }
-    zoneSec := pictBase + 46;
+    zoneSec := pictBase + 138;
     LoadBlock(Word(@best), 4);
     if (best xor bestCheck) <> $FFFF then best := 0;
-    HudText(T_BEST);
     HudScore6(best);
+  end;
+  if n > 1 then
+  begin
+    if n - 2 <> zoneNum then LoadZone(n - 2);
+    HudText(T_FIRE);
   end;
   PokeyInit;
   CH := KEY_NONE;
@@ -6140,7 +6164,11 @@ zero_low:
   InstallDLI;
   PokeyInit;
   PokeyTick;
-  if pictBase <> 0 then ShowPicture(0);
+  if pictBase <> 0 then
+  begin
+    ShowPicture(0);
+    ShowPicture(2);
+  end;
   SaveStreet;          { its second part was the disk buffer }
   sdmctl := 0;
   color0 := $04;
