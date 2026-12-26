@@ -541,21 +541,29 @@ def machine_mask(name, body):
     return pack(np.where(cover, 0, 3)).tobytes()
 
 
+def machine(name, n):
+    """Picture and shape of a machine in zone n, and the ending of its names there. What has no
+    picture of its own (NAME_n, second rotor HELI_B_n) is taken from Berlin."""
+    berlin = sprites()[name]
+    own = f"{name.removesuffix('_0')}_{n}" if name != 'HELI_1' else f'HELI_B_{n}'
+    if not n or own not in CODEX:
+        return berlin, SOLID.get(name, 0), ''
+    q, solid = by_hand(CODEX[own])
+    assert q.shape == berlin.shape, (own, q.shape)
+    return q, solid, f'_{n}'
+
+
 def vehicles(n):
     """The machines of one zone in the order they have in memory, LoadZone replaces them in
-    one piece. A zone without its own picture (NAME_n in codex_sprites.py) takes that of Berlin.
+    one piece.
     The last table turns the lowest three rows of truck and tank into their second picture."""
-    drawn, out, turn = sprites(), {}, {}
+    out, turn = {}, {}
     for name in ('TANK', 'HELI_0', 'HELI_1', 'BOMBER_0', 'PLANE_0', 'TRUCK'):
-        own = f"{name.removesuffix('_0')}_{n}" if name != 'HELI_1' else f'HELI_B_{n}'
-        q, solid = drawn[name], SOLID.get(name, 0)
-        if n and own in CODEX:
-            q, solid = by_hand(CODEX[own])
-            assert q.shape == drawn[name].shape, (own, q.shape)
+        q, solid, zone = machine(name, n)
         out[f'SPR_{name}_D'], out[f'SPR_{name}_M'] = pack(q).tobytes(), machine_mask(name, q + solid)
         if name in WHEELS:
-            b, low = by_hand(CODEX[WHEELS[name] + (f'_{n}' if n and own in CODEX else '')])
-            assert (solid[-3:] == low).all(), own       # one mask serves both
+            b, low = by_hand(CODEX[WHEELS[name] + zone])
+            assert (solid[-3:] == low).all(), (name, n)       # one mask serves both
             turn[name] = (pack(q[-3:]) ^ pack(b)).tobytes()
     out['WHEEL_TURN'] = turn['TRUCK'] + turn['TANK']
     assert sum(map(len, out.values())) == VEHICLE_BYTES
@@ -620,7 +628,7 @@ def zone_blob(n):
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
     blob = zone_info(n, pano).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
     blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
-    blob += b''.join(vehicles(n).values()).ljust(3 * 256, b'\0')
+    blob += (b''.join(vehicles(n).values()) + air_shapes(n)).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
     return blob
 
@@ -719,6 +727,7 @@ def thin_line(solid, rotor):
 SOLID = {}
 WHEELS = {'TRUCK': 'TRUCK_WHEELS', 'TANK': 'TANK_TRACKS'}
 VEHICLE_BYTES = 710              # also in walker.pas, LoadZone
+AIR = ('HELI', 'PLANE', 'DRONE', 'BOMBER')
 SHAPE_BYTES = 112                # room at $0340, see SHAPES
 
 
@@ -807,6 +816,24 @@ def tint(q, solid, k):
     return out
 
 
+def air_shapes(n):
+    """Blue bodies of the aircraft of zone n, twelve lines each in the order of AIR."""
+    out = b''
+    for name in AIR:
+        if name == 'DRONE':
+            bits = tint(*by_hand(DRONE), 2)
+        else:
+            q, solid, zone = machine(name + '_0', n)
+            if not zone and name == 'HELI':
+                solid = SOLID['helicopter-v2/00.png']
+            bits = tint(q, solid, 4 if name == 'BOMBER' else 2)
+            if name == 'HELI':          # one shape serves both pictures of the rotor
+                q, solid, zone = machine('HELI_1', n)
+                assert (tint(q, solid if zone else SOLID['helicopter-v2/02.png'], 2) == bits).all()
+        out += np.packbits(bits, axis=1).tobytes()
+    return out
+
+
 def shapes(drawn):
     """Players over whatever is up in the air. Twelve lines each; tables share empty lines."""
     # Only the first and the last picture of a fall are seen above the street.
@@ -814,17 +841,17 @@ def shapes(drawn):
     men |= {'SNIPER': drawn['SOL_0'][:9] == 3}
     for n in '01':
         men['PARA' + n] = drawn['PARA_' + n] == 2
-    air = {'HELI0': ('HELI_0', 'helicopter-v2/00.png', 2), 'HELI1': ('HELI_1', 'helicopter-v2/02.png', 2),
-           'PLANE': ('PLANE_0', 'PLANE_0', 2), 'BOMBER': ('BOMBER_0', 'BOMBER_0', 4)}
-    air = {n: tint(drawn[d], SOLID[f], k) for n, (d, f, k) in air.items()}
-    air['DRONE'] = tint(*by_hand(DRONE), 2)
     table, at = bytes(1), {}            # number 0 means none
-    for n in ('FALL0', 'SNIPER', 'FALL3', 'PARA0', 'PARA1', 'HELI0', 'HELI1', 'PLANE', 'DRONE', 'BOMBER'):
-        bits = men[n] if n in men else air[n]
+    for n in ('FALL0', 'SNIPER', 'FALL3', 'PARA0', 'PARA1'):
+        bits = men[n]
         rows = np.packbits(np.vstack([bits, np.zeros((12 - len(bits), 8), bool)]), axis=1).tobytes()
         lap = next(k for k in range(12, -1, -1) if table[1:].endswith(rows[:k]))
         at[n] = len(table) - lap
         table += rows[lap:]
+    # LoadZone replaces this part, so every zone has it at the same place.
+    for k, n in enumerate(AIR):
+        at[n] = len(table) + 12 * k
+    table += air_shapes(0)
     return table, at
 
 

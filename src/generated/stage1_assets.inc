@@ -10,11 +10,10 @@ const
   SHP_FALL3 = 25;
   SHP_PARA0 = 31;
   SHP_PARA1 = 43;
-  SHP_HELI0 = 55;
-  SHP_HELI1 = 55;
-  SHP_PLANE = 65;
-  SHP_DRONE = 77;
-  SHP_BOMBER = 85;
+  SHP_HELI = 55;
+  SHP_PLANE = 67;
+  SHP_DRONE = 79;
+  SHP_BOMBER = 91;
   ZONE_SECTORS = 51;
   { eight views, sniper windows, five colours, name, boss; the disk loader replaces it }
   ZONE_INFO: array[0..70] of Byte = (48, 32, 16, 0, 40, 24, 8, 44, 28, 16, 80, 52, 60, 48, 20, 44, 60, 60, 60, 40, 60, 60, 40, 60, 64, 64, 36, 24, 32, 24, 68, 16, 72, 24, 72, 40, 24, 60, 72, 24, 4, 8, 14, 10, 186, 66, 69, 82, 76, 73, 78, 0, 0, 0, 0, 0, 0, 65, 82, 77, 79, 82, 69, 68, 32, 84, 82, 65, 73, 78, 32);

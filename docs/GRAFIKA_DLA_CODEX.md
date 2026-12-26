@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.25. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.26. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,22 +50,14 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie (gr15.25)
+## Zamówienie (gr15.26)
 
-TRUCK i TANK dla Los Angeles są w grze od gr15.25, bez żadnej poprawki. Tak samo proszę robić następne: ten sam styl, jasny dach i boki `3`, krawędzie i podwozie `2`, ciemne szyby `0`.
-
-Pamięć w grze: wolne 218 bajtów. Na dyskietce wolne ok. 27 KB. Punkt 1 nie wymaga już żadnego kodu, punkt 2 trochę kodu od Claude.
+Wszystkie pojazdy stref są w grze od gr15.26, bez poprawek. Pamięć w grze: wolne 207 bajtów. Na dyskietce wolne ok. 27 KB.
 
 Kolejność:
 
-1. **Reszta pojazdów stref**, numer w nazwie to strefa (1 Los Angeles, 2 Bliski Wschód, 3 War 2420):
-   - `TRUCK_2`, `TRUCK_WHEELS_2`, `TANK_2`, `TANK_TRACKS_2`: pick-up z karabinem i stary czołg.
-   - `TRUCK_3`, `TRUCK_WHEELS_3`, `TANK_3`, `TANK_TRACKS_3`: poduszkowiec (zamiast kół druga klatka fartucha lub podmuchu) i czołg na niskich gąsienicach.
-   - `HELI_1`, `HELI_2`, `HELI_3`, 16 x 12, oraz druga klatka wirnika `HELI_B_1`, `HELI_B_2`, `HELI_B_3`, też pełne 16 x 12.
-   - `BOMBER_1`, `BOMBER_2`, `BOMBER_3`, 28 x 12, i `PLANE_1`, `PLANE_2`, 20 x 8. W 2420 zamiast samolotu lata DRONE.
-   - Druga klatka podwozia musi mieć tę samą przezroczystość co pierwsza. Zmiany między klatkami mogą być dowolne, nie muszą się zgadzać z tabelą z Berlina.
-   - Czego brakuje, gra bierze z Berlina, więc można oddawać po kawałku.
-2. **Obrazki między strefami**, tak jak ekran tytułowy: 160 x 144, 4 kolory, po jednym przed każdą strefą (Berlin, LA, Bliski Wschód, 2420). Mieszczą się dokładnie 4. Bez napisów w obrazku, tekst wstawi gra. Do każdego podać 4 kolory Atari.
+1. **Obrazki przed strefami**: `berlin`, `los_angeles`, `bliski_wschod`, `war_2420`. Mieszczą się dokładnie 4. Format jak `art/codex/screens/title.map` na gałęzi `codex-grafika`: 160 x 144, znaki 0 do 3, do każdego podgląd PNG i 4 kolory Atari. Bez napisów w obrazku, tekst wstawi gra na dole. Styl ekranu tytułowego: jeden mocny motyw, duże plamy, mało drobnych pikseli. Pomysły: Berlin to ruiny i reflektory, LA to miasto nocą w fiolecie, Bliski Wschód to kopuły i dym o zachodzie, 2420 to turkusowe wieże i dysze statku. Robot w obecnym kształcie, najlepiej jako sylwetka.
+2. **Poprawka HELI_3**: na tle jasnych okien War 2420 wirniki giną. Mocniejsza sylwetka, ogon i wirniki w `3`.
 3. **Błysk z lufy czołgu**: druga klatka górnej części TANK, 16 x 6, strzał i cofnięta lufa.
 4. **Ogień na wraku**: 8 x 8, 3 klatki w pętli, kolory `2` i `3`.
 5. **Poprawki bez kosztu**, te same rozmiary: SPECIAL (nogi jak w nowym biegu), HELI (widoczna kabina i ogon), DRONE, wagony pociągu.
