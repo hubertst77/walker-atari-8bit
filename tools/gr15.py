@@ -272,6 +272,7 @@ TANK_WRECK = """
     """
 
 
+# The crate and the tower come from Codex (Walker Plus, sprites.py).
 # Vehicles drawn by hand for this size: . empty, 0 black, 1 shadow, 2 metal, 3 the colour of
 # the army (white above the street). They drive to the right.
 HAND = {
@@ -311,18 +312,48 @@ HAND = {
         ........
         """,
     'CRATE': """
-        .333333.
-        33222233
-        2......2
-        .2....2.
-        ..2..2..
-        33333333
-        31222213
-        32133123
-        32133123
-        31222213
-        33333333
-        11111111
+        23333332
+        32122123
+        31111113
+        21133112
+        21133112
+        21333312
+        21333312
+        21133112
+        21133112
+        31111113
+        32122123
+        23333332
+        """,
+    'TOWER': """
+        .....3..........
+        .....2..........
+        .....2..3333....
+        ....233333332...
+        ...22222222222..
+        ...2111111113333
+        ...23112113221..
+        ...22222222221..
+        ..3333333333333.
+        ..1222222222221.
+        ...321.....32...
+        ...321.....32...
+        ...322.....32...
+        ...2122...221...
+        ...21.22.2221...
+        ...21..232.21...
+        ...21.2222.21...
+        ...2122..2221...
+        ...322....232...
+        ...3333333332...
+        ...221....222...
+        ...221...2222...
+        ..2222..22.222..
+        ..221.222..122..
+        ..22122222.122..
+        ..2222...22222..
+        .23332.....3332.
+        .22222.....2222.
         """,
 }
 # Men eight pixels wide. A round helmet, a grey face and rifle and one clear step keep them
@@ -611,7 +642,6 @@ def thin_line(solid, rotor):
 
 SOLID = {}
 SHAPE_BYTES = 112                # room at $0340, see SHAPES
-FILES = {'TOWER': 'tower-v2.png'}
 
 
 def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True, weight=(1, 1, 1.05, 1.25)):
@@ -671,10 +701,6 @@ def shade(q):
 
 
 def sprites():
-    # Machines on the street stay grey: colour 3 would be green there.
-    line = (2.2, 1.9, 1, 1)      # keep the thin dark seams of the machines
-    # Result 0 black, 1 shadow, 2 body, 3 light; see shade().
-    street_grey = lambda p: 0 if lum(p) < 55 else 1 if lum(p) < 100 else 2 if lum(p) < 165 else 3
     # Aircraft: a dark belly, a body the players tint blue and a lit upper edge.
     metal = lambda p: 1 if lum(p) < 62 else 2 if lum(p) < 150 else 3
     edge = (1, 1.1, 1, 1.35)
@@ -685,7 +711,6 @@ def sprites():
         'BOMBER_1': small('bomber/01.png', 28, 12, 28, 12, metal, weight=edge),
         'PLANE_0': small('aircraft-v2/00.png', 20, 8, 20, 8, metal, weight=edge),
         'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, metal, weight=edge),
-        'TOWER': small('tower-v2.png', 14, 28, 16, 28, street_grey, 1, weight=line),
     }
     for name, art in (MEN | HAND).items():
         s[name], SOLID[name] = by_hand(art)
@@ -808,7 +833,7 @@ def build():
             assert drawn[name].shape == q.shape, (name, q.shape)
             q = drawn[name]
         assets[key] = pack(q).tobytes()
-        body = q + SOLID.get(name, SOLID[FILES['TOWER']] if name == 'TOWER' else 0)
+        body = q + SOLID.get(name, 0)
         key_ = keyline(body)
         if name.startswith(('HELI', 'PLANE', 'BOMBER')):      # no black frame in front of a bright sky
             key_ = thin_line(body > 0, name.startswith('HELI'))

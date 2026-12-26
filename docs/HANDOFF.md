@@ -1,4 +1,13 @@
-# Przekazanie 0.3.0-gr15.18
+# Przekazanie 0.3.0-gr15.19
+
+- Wieża strażnicza to teraz kratownica z platformą, a skrzynka ma biały krzyż. Oba rysunki pochodzą z paczki Walker Plus od Codex.
+- Reszta tej paczki została sprawdzona w grze i odłożona: powstała na wersji 0.2.5, a żołnierze, czołg i ciężarówka są w obecnych kolorach mniej czytelne.
+
+Wolne ok. 60 B przed $9800.
+
+Sprawdzone: 17 testów Atari800 i testy A8 Web. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.18
 
 - Ludzie narysowani od nowa: hełm, twarz, karabin i wyraźny krok. Dotyczy piechoty, snajperów, spadochroniarzy, wspinacza, granatnika, strzelca z wyrzutnią i leżących.
 - Skrzynka z jasną ramką i krzyżem lepiej odcina się od tła.
