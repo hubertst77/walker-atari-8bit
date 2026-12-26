@@ -54,7 +54,7 @@ Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, be
 
 Brak. Wszystko z listy jest w grze od gr15.30. Następne rysunki dopiero po uwagach autora z grania.
 
-Pamięć w grze: wolne 57 bajtów. Na dyskietce ok. 4,5 KB.
+Pamięć w grze: wolne 137 bajtów. Na dyskietce ok. 4,5 KB.
 
 ## Czego nie rysować
 

@@ -1,4 +1,14 @@
-# Walker 0.3.0-gr15.32
+# Walker 0.3.0-gr15.33
+
+- Wybuch czołgu, ciężarówki, miny lub wieży rozrzuca stojących obok żołnierzy na obie strony. Każdy z nich daje 100 punktów.
+- Gdy robot rusza na żołnierzy, najbliżsi zawracają i uciekają z rękami w górze. Nie strzelają wtedy, a stojących tuż przy robocie szarża nadal dogania.
+- Duży wybuch wstrząsa obrazem: krótko przy czołgu i wagonie, dłużej przy śmierci bossa i robota.
+- Naprawione: obok leżącego żołnierza bywała zielona kreska (błąd gr15.31 i gr15.32).
+- Pociski wrogów i podział drogi strzału robota w asm, cztery zmienne zmniejszone do bajtu. Wolne 137 bajtów zamiast 57.
+
+Sprawdzone: 19 testów Atari800, testy A8 Web i nowy tests/a8web/blast.mjs (rozrzut, wstrząs, panika). Porównanie obrazu klatka po klatce, teraz także w trakcie wstrząsu: 5724 klatki TV, 0 błędnych. Automat przeszedł całą kampanię. FPS z chodem i ogniem: fala 4 19,6 (gr15.31: 20,0), zagęszczona 22,1 (21,3), pociąg 22,2. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.32
 
 - Trzech na czterech trafionych na ulicy żołnierzy wylatuje w powietrze (wcześniej co drugi). Czwarty osuwa się jak dotąd.
 

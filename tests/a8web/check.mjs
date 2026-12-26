@@ -42,6 +42,7 @@ const S = Object.fromEntries(['GAMESTATE', 'ZONENUM', 'LIVES', 'SHIELD', 'ZONELE
 const LINE = 114, FRAME = 312 * LINE, SAMPLE = 240 * LINE;
 const DLS = { 0xBC00: [0xA000, 102, 0xB000], 0xBCB5: [0x0800, 51, 0x1000], 0xBD6A: [0xC000, 102, 0xD800] };
 const want = new Uint8Array(320 * 144);
+let lift = 0;                    // a blast shakes the picture: it begins two lines higher, the players stay
 let seed = 7;
 const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff, (seed >> 8) % n);
 
@@ -50,23 +51,24 @@ function expected() {
   if (!map) return false;
   const [a, split, b] = map, pf = [mem(0x2C8), mem(0x2C4), mem(0x2C5), mem(0x2C6)];
   const street = [pf[0], pf[1], mem(0x695), mem(0x690)], blood = [pf[0], pf[1], mem(0x695), mem(0x6DA)], col = [0, 1, 2, 3].map(i => mem(0x2C0 + i)), fifth = mem(0x2C7);
-  for (let y = 0; y < 144; y++) {
+  lift = mem(dl + 1) === 0x50 ? 2 : 0;
+  for (let y = lift; y < 144; y++) {
     const row = y < split ? a + y * 40 : b + (y - split) * 40, pal = y >= 129 ? blood : y >= 115 ? street : pf;
     for (let x = 0; x < 40; x++) {
       const v = mem(row + x);
       for (let k = 0; k < 4; k++) {
-        const c = pal[v >> (6 - 2 * k) & 3], at = y * 320 + x * 8 + k * 2;
+        const c = pal[v >> (6 - 2 * k) & 3], at = (y - lift) * 320 + x * 8 + k * 2;
         want[at] = want[at + 1] = c;
       }
     }
-    const put = (h, colour) => { const x = (h - 48) * 2; if (x >= 0 && x < 320) want[y * 320 + x] = want[y * 320 + x + 1] = colour; };
-    const miss = mem(0x9B00 + y + 32);
+    const put = (h, colour) => { const x = (h - 48) * 2; if (x >= 0 && x < 320) want[(y - lift) * 320 + x] = want[(y - lift) * 320 + x + 1] = colour; };
+    const miss = mem(0x9B00 + y - lift + 32);
     for (let i = 0; i < 4; i++) {
       const wide = [1, 2, 1, 4][reg[12] >> 2 * i & 3];
       for (let k = 0; k < 2 * wide; k++) if (miss & (2 >> (k / wide | 0)) << 2 * i) put(reg[4 + i] + k, fifth);
     }
     for (let i = 3; i >= 0; i--) {
-      const bits = mem(0x9C00 + 256 * i + y + 32), up = i && y < 80;
+      const bits = mem(0x9C00 + 256 * i + y - lift + 32), up = i && y < 80;
       const h = up ? sky[i] : reg[i], w = up ? sky[8 + i] + 1 : 1, ink = up ? sky[18 + i] : reg[18 + i];
       for (let k = 0; k < 8 * w; k++) if (bits & 128 >> (k / w | 0)) put(h + k, ink);
     }
@@ -92,7 +94,7 @@ for (let f = 0; f < N; f++) {
   if (valid) {
     checked++;
     let diff = 0, first = -1;
-    for (let y = 0; y < 144; y++) for (let x = 0; x < 320; x++) {
+    for (let y = 0; y < 144 - lift; y++) for (let x = 0; x < 320; x++) {
       const got = m.frame[(y + 24) * 376 + 28 + x];
       if ((got ^ want[y * 320 + x]) & 0xFE) { diff++; rowsBad[y] = (rowsBad[y] ?? 0) + 1; if (first < 0) first = y * 320 + x; }
     }

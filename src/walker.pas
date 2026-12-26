@@ -119,7 +119,9 @@ const
 
   HURT        = 60;      { shield below which the damage shows }
   MAN_RUN     = 128;     { Pose: a running man }
-  TOSSED      = 240;     { fallV of a man thrown up, twelve ticks }
+  MAX_FALL    = 4;
+  TOSSED      = 240;     { fallV of a man thrown up, twelve ticks; 16 less: to the right }
+  PANIC       = 127;     { solCd of a man who runs from the walker }
 
   ST_PLAY     = 0;
   ST_OVER     = 1;
@@ -256,11 +258,13 @@ var
   zoneLeg: Byte absolute $F4;       { 0 = 1/2, 1 = 2/2 }
   waveNum: Byte absolute $F5;       { 0..4 }
   waveTimer: Byte absolute $0416;
+  shake: Byte absolute $0417;       { TV frames the picture still shakes }
+  blastX: Byte absolute $0418;      { a machine blows up there, 0 = no }
   score: Word absolute $6C;
   lives: Byte absolute $0419;
   overTimer: Byte absolute $D7;       { destruction sequence after the last life }
-  shield: SmallInt absolute $75;
-  heat: SmallInt absolute $72;
+  shield: Byte absolute $75;
+  heat: Byte absolute $72;
   overheated: Byte absolute $EA;       { 0 or 1 }
   hudLeg: Byte absolute $0420;
   hudWave: Byte absolute $0421;
@@ -272,7 +276,7 @@ var
   hudScore: Word absolute $0427;
   hudDirty: Byte absolute $78;       { 0 or 1 }
   fireCool: Byte absolute $F8;
-  walkDir: SmallInt absolute $D4;   { -1 left, 0 idle, 1 right }
+  walkDir: Byte absolute $D4;   { 255 left, 0 idle, 1 right }
   walkerFrame: Byte absolute $F7;
   walkMoved: Byte absolute $042E;       { 1 if the walker actually moved this frame }
   stepTimer: Byte absolute $042F;
@@ -341,7 +345,7 @@ var
   climberShakes: Byte absolute $045F;
   climberLastShake: Byte absolute $0460;
   bombTimer: Byte absolute $64;
-  climberDir: SmallInt absolute $57;
+  climberDir: Byte absolute $57;
 
   bomberAct: Byte absolute $59;
   bomberX: Byte absolute $5A;
@@ -392,7 +396,7 @@ var
   eshX:    array[0..MAX_ES-1] of Byte absolute $0500;
   eshY:    array[0..MAX_ES-1] of Byte absolute $0504;
   eshKind: array[0..MAX_ES-1] of Byte absolute $0461;   { + 1 = falls, + 2 = bursts and can be shot }
-  eshNew: Byte absolute $045E;        { slot of the last enemy shot, $FF = there was none }
+  eshNew: Byte absolute $045E;        { slot of the last enemy shot, MAX_ES = there was none }
   shotWide: Byte absolute $0469;      { size bits of rockets }
   pShotWide: Byte absolute $046A;
   specOn: Byte absolute $046E;        { soldier 0 throws grenades or carries a launcher }
@@ -406,10 +410,11 @@ var
   SPR_EXP_D: array[0..215] of Byte absolute $0540;  { blasts without colour 3 }
 
   { Men and aircraft shot down fall to the street. Y = 0 is unused. }
-  fallY: array[0..1] of Byte absolute $050C;
-  fallX: array[0..1] of Byte absolute $050E;
-  fallV: array[0..1] of Byte absolute $0514;
-  fallM: array[0..1] of Byte absolute $0516;     { 1 = machine }
+  fallY: array[0..MAX_FALL-1] of Byte absolute $050C;
+  { Player lines above the picture are never shown }
+  fallX: array[0..MAX_FALL-1] of Byte absolute $9D00;
+  fallV: array[0..MAX_FALL-1] of Byte absolute $0514;
+  fallM: array[0..MAX_FALL-1] of Byte absolute $9D04;     { 1 = machine }
 
   trainAct: Byte absolute $65;
   carHp:    array[0..MAX_CAR-1] of Byte absolute $051C;
@@ -1431,6 +1436,22 @@ ker_no_palette:
     lda #$FF
     sta readyBuf
 ker_shadow:
+    ldy shake             ; every other frame the picture begins two lines higher
+    beq ker_still
+    dey
+    sty shake
+    tya
+    and #1
+    asl
+    asl
+    asl
+    asl
+    asl
+    eor #$70
+    sta DL_ADDR+1
+    sta DL1_ADDR+1
+    sta DL2_ADDR+1
+ker_still:
     jsr WSOUND.POKEYTICK
     lda $0230
     sta $D402
@@ -2705,6 +2726,9 @@ begin
     cpy #MAN_PRONE        ; the only wide one
     bne pose_thin
     inc w
+    lda x                 ; and there is no room to move him
+    and #$FC
+    sta x
 pose_thin:
     lda pic_lo,y
     sta $E0
@@ -2927,14 +2951,14 @@ begin
     Sprite(SP_CRATE, crateX, crateY - CRATE_H);
 
   { Men shot out of the sky }
-  for i := 0 to 1 do
+  for i := 0 to MAX_FALL - 1 do
     if (fallY[i] <> 0) and (fallM[i] = 0) then
     begin
       r := fallV[i];
-      if r >= TOSSED then
+      if r >= TOSSED - 16 then
       begin
         { Thrown up from the street }
-        r := r - TOSSED;
+        r := r and 15;
         Pose(MAN_TOSS + r shr 2, fallX[i], GY + 1 - TossUp[r]);
       end
       else
@@ -3081,7 +3105,9 @@ draw_done:
 sol_draw:
     ldy i
     lda adr.solAct,y
-    beq sol_next
+    bne sol_here
+    jmp sol_next
+sol_here:
     lda adr.solX,y
     sta r
     lda adr.solCd,y
@@ -3107,6 +3133,15 @@ sol_up:
     iny
     bne sol_pose
 sol_man:
+    cmp #PANIC
+    bne sol_brave
+    lda r
+    and #2
+    lsr
+    adc #MAN_PANIC
+    tay
+    bne sol_pose
+sol_brave:
     lda r
     and #3
     bne sol_run
@@ -3138,7 +3173,9 @@ sol_next:
     inc i
     lda i
     cmp #MAX_SOL
-    bne sol_draw
+    beq sol_all
+    jmp sol_draw
+sol_all:
   };
 
   { Armored Train Boss (5 cars) }
@@ -3530,13 +3567,13 @@ begin
   if (hudHeat <> heat) or (hudOverheat <> overheated) then
   begin
     if overheated <> 0 then i := $FF else i := $AA;
-    HudBar(6, 9, Byte(heat), i);
+    HudBar(6, 9, heat, i);
     hudHeat := heat;
     hudOverheat := overheated;
   end;
   if hudShield <> shield then
   begin
-    HudBar(21, 11, Byte(shield), $FF);
+    HudBar(21, 11, shield, $FF);
     hudShield := shield;
   end;
 
@@ -3899,16 +3936,6 @@ duck_next:
   };
 end;
 
-{ A machine is gone: points (in 25s), blast and noise. }
-procedure Destroyed(ex, ey, pts: Byte);
-begin
-  Inc(score, Word(pts) * 25);
-  if ey > GY - 16 then Duck(ex);
-  hudDirty := 1;
-  SpawnExplosion(ex, ey);
-  PokeyPlay(SFX_BLAST + 10 shl 4);
-end;
-
 { Something falls: x, y is its corner. Without room it is on the ground at once. }
 procedure Landed(x, machine: Byte);
 begin
@@ -3934,7 +3961,7 @@ var
   i: Byte;
 begin
   if x > 4 then x := x - 4 else x := 0;
-  for i := 0 to 1 do
+  for i := 0 to MAX_FALL - 1 do
     if fallY[i] = 0 then
     begin
       fallX[i] := x;
@@ -3945,7 +3972,9 @@ begin
       begin
         fallY[i] := GY - 9;
         fallV[i] := 0;
-        if bodyNo <> 0 then fallV[i] := TOSSED;     { three of four are thrown up }
+        { Three of four are thrown up, near a blast all of them and away from it }
+        if (bodyNo or blastX) <> 0 then fallV[i] := TOSSED;
+        if (blastX <> 0) and (x >= blastX) then fallV[i] := TOSSED - 16;
       end;
       fallM[i] := machine;
       Exit;
@@ -3957,14 +3986,15 @@ procedure TickFalls;
 var
   i: Byte;
 begin
-  for i := 0 to 1 do
+  for i := 0 to MAX_FALL - 1 do
     if fallY[i] <> 0 then
     begin
       Inc(fallV[i]);
-      if fallV[i] >= TOSSED then
+      if fallV[i] >= TOSSED - 16 then
       begin
-        if fallX[i] <> 0 then Dec(fallX[i]);
-        if fallV[i] < TOSSED + 12 then Continue;
+        if fallV[i] < TOSSED then Inc(fallX[i])
+        else if fallX[i] <> 0 then Dec(fallX[i]);
+        if fallV[i] and 15 < 12 then Continue;
       end
       else if fallV[i] > 8 then fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
       if (fallM[i] <> 0) and (fallV[i] and 3 = 0) then SpawnExplosion(fallX[i] + 4, fallY[i] + 5);
@@ -3993,6 +4023,31 @@ begin
   Inc(score, 100);
   hudDirty := 1;
   PokeyPlay(SFX_SOLDIER + 6 shl 4);
+end;
+
+{ A machine is gone: points (in 25s), blast and noise. }
+procedure Destroyed(ex, ey, pts: Byte);
+var
+  i: Byte;
+begin
+  Inc(score, Word(pts) * 25);
+  if ey > GY - 16 then
+  begin
+    { Men close to it are thrown about, others lie down }
+    blastX := ex - 4;
+    for i := 0 to MAX_SOL - 1 do
+      if (solAct[i] <> 0) and (Byte(solX[i] + 22 - ex) < 37) then
+      begin
+        solAct[i] := 0;
+        SoldierDown(solX[i] + 4, GY - 8);
+      end;
+    blastX := 0;
+    Duck(ex);
+  end;
+  if pts > 9 then shake := 10;
+  hudDirty := 1;
+  SpawnExplosion(ex, ey);
+  PokeyPlay(SFX_BLAST + 10 shl 4);
 end;
 
 procedure Supplies;
@@ -4134,7 +4189,7 @@ wave_tab:
     ; The vanguard stays ahead of the convoy.
     .byte truckAct+$80,1,truckX+$80,0,<adr.solX,52,<(adr.solX+1),64,<truckHp,3,<truckParked,0,<truckCargo,3,truckCd+$80,25,0
     .byte planeAct+$80,1,planeX+$80,0,<planeY,24,<planeHp,3,<planeDrop,24,0
-    .byte climberAct+$80,1,<climberPhase,0,climberX+$80,150,climberY+$80,GY-10,climberDir+$80,0,climberDir+$81,0,<climberShakes,0,<climberLastShake,0,0
+    .byte climberAct+$80,1,<climberPhase,0,climberX+$80,150,climberY+$80,GY-10,climberDir+$80,0,<climberShakes,0,<climberLastShake,0,0
     .byte bomberAct+$80,1,bomberX+$80,0,<bomberY,34,<bomberHp,4,<bomberCd,28,0
     .byte <(adr.tankAct+1),1,<(adr.tankX+1),72,<(adr.tankHp+1),4,<(adr.tankCd+1),85,0
     .byte heliAct+$80,1,heliX+$80,10,<heliY,28,<heliHp,3,<heliCd,45,0
@@ -4336,11 +4391,12 @@ end;
 
 procedure DamageWalker(dmg: Byte);
 begin
-  if trainer = 0 then shield := shield - SmallInt(dmg);
+  if trainer = 0 then
+    if shield > dmg then shield := shield - dmg else shield := 0;
   flashTimer := 6;
   hudDirty := 1;
   PokeyPlay(SFX_HIT + 8 shl 4);
-  if shield <= 0 then
+  if shield = 0 then
   begin
     if lives > 1 then
     begin
@@ -4352,18 +4408,48 @@ begin
     else
     begin
       lives := 0;
-      shield := 0;
       if gameState = ST_PLAY then overTimer := OVER_TICKS;
+      shake := 60;
       gameState := ST_OVER;
       RecordBest;
     end;
   end;
 end;
 
+{ (a - b) / 5 as a signed byte }
+function Fifth(a, b: Byte): Byte;
+begin
+  asm {
+    ldy #$FF
+    sec
+    lda a
+    sbc b
+    bcc fifth_minus
+fifth_plus:
+    iny
+    sbc #5
+    bcs fifth_plus
+    sty Result
+    bcc fifth_done
+fifth_minus:
+    eor #$FF
+    adc #1
+    sec
+fifth_more:
+    iny
+    sbc #5
+    bcs fifth_more
+    tya
+    eor #$FF
+    adc #1                ; carry is clear
+    sta Result
+fifth_done:
+  };
+end;
+
 procedure FirePlayerShot;
 var
   i: Byte;
-  ddx, ddy: SmallInt;
 begin
   if (fireCool > 0) or (overheated <> 0) then Exit;
   for i := 0 to MAX_SH - 1 do
@@ -4374,10 +4460,8 @@ begin
       pshX[i] := gunX[7];
       pshY[i] := gunY[7];
       { Five steps; the last one ends exactly in the crosshair, see UpdateGame. }
-      ddx := SmallInt(cx) - SmallInt(pshX[i]);
-      ddy := SmallInt(cy) - SmallInt(pshY[i]);
-      pshDx[i] := Byte(ddx div 5);
-      pshDy[i] := Byte(ddy div 5);
+      pshDx[i] := Fifth(cx, pshX[i]);
+      pshDy[i] := Fifth(cy, pshY[i]);
       pshTx[i] := cx;
       pshTy[i] := cy;
       pshLife[i] := 5;
@@ -4397,34 +4481,72 @@ begin
 end;
 
 procedure SpawnEnemyShot(ex, ey: Byte);
-var
-  i: Byte;
-  ddx, ddy: SmallInt;
 begin
-  eshNew := $FF;
-  for i := 0 to MAX_ES - 1 do
-    if eshAct[i] = 0 then
-    begin
-      eshNew := i;
-      eshKind[i] := 0;
-      eshAct[i] := 1;
-      eshX[i] := ex;
-      eshY[i] := ey;
-      ddx := SmallInt(wx + 8) - SmallInt(ex);
-      ddy := SmallInt(GY - 20) - SmallInt(ey);
-      eshDx[i] := Byte(ddx div 16);
-      if eshDx[i] = 0 then eshDx[i] := 2;
-      eshDy[i] := Byte(ddy div 16);
-      { Rockets climb out of the tubes and curve down, see UpdateGame. }
-      if (zoneNum = 2) and (trainAct <> 0) then
-      begin
-        eshDy[i] := $FE;
-        eshKind[i] := 1;
-      end;
-      eshLife[i] := 55;
-      PokeyPlay(SFX_RIFLE + 4 shl 4);
-      Exit;
-    end;
+  asm {
+    ldy #0
+esh_look:
+    lda adr.eshAct,y
+    beq esh_free
+    iny
+    cpy #MAX_ES
+    bne esh_look
+    jmp esh_made
+    ; A sixteenth of a difference, carry clear = it is negative
+esh_div:
+    bcs esh_plus
+    eor #$FF
+    adc #1
+    jsr esh_plus
+    eor #$FF
+    clc
+    adc #1
+    rts
+esh_plus:
+    lsr
+    lsr
+    lsr
+    lsr
+    rts
+esh_free:
+    lda #1
+    sta adr.eshAct,y
+    lda ex
+    sta adr.eshX,y
+    lda ey
+    sta adr.eshY,y
+    lda #55
+    sta adr.eshLife,y
+    lda wx
+    clc
+    adc #8
+    sec
+    sbc ex
+    jsr esh_div
+    bne esh_moves
+    lda #2
+esh_moves:
+    sta adr.eshDx,y
+    lda #0
+    sta adr.eshKind,y
+    lda #GY-20
+    sec
+    sbc ey
+    jsr esh_div
+    sta adr.eshDy,y
+    ; Rockets climb out of the tubes and curve down, see UpdateGame
+    lda zoneNum
+    cmp #2
+    bne esh_made
+    lda trainAct
+    beq esh_made
+    lda #$FE
+    sta adr.eshDy,y
+    lda #1
+    sta adr.eshKind,y
+esh_made:
+    sty eshNew
+  };
+  if eshNew < MAX_ES then PokeyPlay(SFX_RIFLE + 4 shl 4);
 end;
 
 procedure UpdateInput;
@@ -4441,7 +4563,7 @@ begin
   begin
     heldKey := KBCODE and $3F;
     if heldKey < 16 then latchKey := latchKey or KeyDir[heldKey]
-    else if heldKey = KEY_Z then walkDir := -1
+    else if heldKey = KEY_Z then walkDir := 255
     else if heldKey = KEY_X then walkDir := 1
     else if (heldKey = KEY_SPACE) and (gameState = ST_PLAY) then FirePlayerShot;
   end;
@@ -5644,7 +5766,7 @@ begin
   end;
   solCd[0] := 100;
   SpawnEnemyShot(solX[0] + 6, GY - 9);
-  if eshNew = $FF then Exit;
+  if eshNew = MAX_ES then Exit;
   eshKind[eshNew] := 2;
   eshDx[eshNew] := 2;
   eshDy[eshNew] := 0;
@@ -5752,7 +5874,7 @@ begin
   walkMoved := 0;
   if walkDir <> 0 then
   begin
-    if walkDir < 0 then
+    if walkDir > 127 then
     begin
       if wx > 88 then begin Dec(wx, 2); Inc(walkerFrame); walkMoved := 1; end;
     end
@@ -6051,8 +6173,34 @@ begin
         sta j
         ldy i
         lda adr.solCd,y
+        bmi inf_down
+        lda walkMoved         ; does the walker come for him?
+        beq inf_calm
+        lda walkDir
+        bpl inf_calm
+        clc
+        lda adr.solX,y
+        beq inf_calm
+        adc #44
+        cmp wx
+        bcc inf_calm
+        lda #PANIC
+        sta adr.solCd,y
+        lda frameCnt
+        and #3
+        beq inf_done          ; the closest ones are too slow
+        lda adr.solX,y
+        sbc #1
+        sta adr.solX,y
+        bcs inf_done
+inf_calm:
+        lda adr.solCd,y
         beq inf_fire
-        bpl inf_count
+        cmp #PANIC
+        bne inf_count
+        lda #30
+        bne inf_count
+inf_down:
         cmp #129              ; he lies: no step, no shot, then up again
         bcs inf_lie
         lda #20
@@ -6206,36 +6354,89 @@ tank_set:
   { Update enemy shots }
   shotWide := 0;
   for i := 0 to MAX_ES - 1 do
-    if eshAct[i] <> 0 then
+  begin
+    j := 0;
+    asm {
+    ldy i
+    lda adr.eshAct,y
+    bne esh_flies
+    jmp esh_none
+esh_flies:
+    clc
+    lda adr.eshX,y
+    adc adr.eshDx,y
+    sta shotX
+    cmp #SCR_W
+    bcs esh_gone
+    sta adr.eshX,y
+    clc
+    lda adr.eshY,y
+    adc adr.eshDy,y
+    sta shotY
+    cmp #SCR_H
+    bcs esh_gone
+    sta adr.eshY,y
+    sec
+    lda adr.eshLife,y
+    sbc #1
+    sta adr.eshLife,y
+    and #3
+    bne esh_straight
+    lda adr.eshKind,y
+    lsr
+    bcc esh_straight
+    lda adr.eshDy,y       ; it falls faster and faster
+    adc #0
+    sta adr.eshDy,y
+esh_straight:
+    lda adr.eshKind,y
+    cmp #2
+    bne esh_thin
+    lda adr.WideBits,y
+    ora shotWide
+    sta shotWide
+esh_thin:
+    lda adr.eshLife,y
+    bne esh_lives
+    sta adr.eshAct,y
+esh_lives:
+    sec
+    lda shotX
+    sbc wx
+    cmp #20
+    bcs esh_misses
+    lda shotY
+    cmp #GY-WALKER_H
+    bcc esh_misses
+    inc j                 ; 1 = a bullet, 2 = a grenade or a rocket
+    lda adr.eshKind,y
+    cmp #2
+    bcc esh_gone
+    inc j
+    bne esh_gone
+esh_misses:
+    lda adr.eshKind,y
+    cmp #3
+    bne esh_none
+    lda shotY
+    cmp #GY-3
+    bcc esh_none
+    lda #3                ; the grenade lies on the street
+    sta j
+esh_gone:
+    lda #0
+    sta adr.eshAct,y
+esh_none:
+    };
+    if j = 1 then DamageWalker(8 + zoneNum)
+    else if j = 2 then Burst(shotX, shotY, 16)
+    else if j = 3 then
     begin
-      shotX := eshX[i] + eshDx[i];
-      shotY := eshY[i] + eshDy[i];
-      if (shotX >= SCR_W) or (shotY >= SCR_H) then
-        eshAct[i] := 0
-      else
-      begin
-        eshX[i] := shotX;
-        eshY[i] := shotY;
-        eshLife[i] := eshLife[i] - 1;
-        if (eshKind[i] and 1 <> 0) and (eshLife[i] and 3 = 0) then
-          eshDy[i] := eshDy[i] + 1;
-        if eshLife[i] = 0 then eshAct[i] := 0;
-        if eshKind[i] = 2 then shotWide := shotWide or WideBits[i];
-        if (shotX >= wx) and (shotX < wx + 20) and (shotY >= GY - WALKER_H) then
-        begin
-          eshAct[i] := 0;
-          if eshKind[i] < 2 then DamageWalker(8 + zoneNum)
-          else Burst(shotX, shotY, 16);
-        end
-        else if (eshKind[i] = 3) and (shotY >= GY - 3) then
-        begin
-          eshAct[i] := 0;
-          j := 0;
-          if Byte(shotX + 8 - wx) < 36 then j := 10;
-          Burst(shotX, GY - 6, j);
-        end;
-      end;
+      j := 0;
+      if Byte(shotX + 8 - wx) < 36 then j := 10;
+      Burst(shotX, GY - 6, j);
     end;
+  end;
 
   { Train boss AI. After the shots: a new one is first shown right at the gun. }
   if (trainAct <> 0) and (trainIn = 0) then
@@ -6268,6 +6469,7 @@ tank_set:
     if (deadCars = MAX_CAR) and (gameState = ST_PLAY) then
     begin
       overTimer := 44;     { blasts first, see UpdateEnd }
+      shake := 50;
       Inc(score, 1000);
       hudDirty := 1;
       PokeyPlay(SFX_BLAST + 10 shl 4);

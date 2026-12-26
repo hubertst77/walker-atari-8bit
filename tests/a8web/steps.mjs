@@ -77,4 +77,13 @@ for (const man of [0, 1]) for (const cd of [40, 56]) {
     if (got[q] !== (empty[q] & hole[y][c] | ink[y][c])) fail(`man ${man} at rest, countdown ${cd}: pixel ${c},${y}`);
   }
 }
+// Flat on the street: three bytes wide, never moved inside a byte, nothing beside him.
+for (let at = 40; at < 44; at++) {
+  const px = at & 0xFC, ink = bits(sym('adr.MEN_ART') + 80 + 68, 3, 5), hole = shape(ink);
+  const got = picture(() => { put('SPECON', 0); put('adr.SOLACT', 1, 1); put('adr.SOLX', at, 1); put('adr.SOLCD', 150, 1); });
+  for (let y = 0; y < 5; y++) for (let c = -8; c < 24; c++) {
+    const q = (124 + y) * 160 + px + c, want = c < 0 || c > 11 ? empty[q] : empty[q] & hole[y][c] | ink[y][c];
+    if (got[q] !== want) fail(`man lying at ${at}: pixel ${c},${y}`);
+  }
+}
 console.log(`[PASS] every position drawn as computed: ${report.join(', ')}, men standing and kneeling with and without the flash`);

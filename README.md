@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.32
+# Walker 0.3.0-gr15.33
+
+- Wybuch czołgu, ciężarówki, miny lub wieży rozrzuca stojących obok żołnierzy na obie strony. Każdy z nich daje 100 punktów.
+- Gdy robot rusza na żołnierzy, najbliżsi zawracają i uciekają z rękami w górze. Nie strzelają wtedy, a stojących tuż przy robocie szarża nadal dogania.
+- Duży wybuch wstrząsa obrazem: krótko przy czołgu i wagonie, dłużej przy śmierci bossa i robota.
+- Naprawione: obok leżącego żołnierza bywała zielona kreska (błąd gr15.31 i gr15.32).
+- Pociski wrogów i podział drogi strzału robota w asm, cztery zmienne zmniejszone do bajtu. Wolne 137 bajtów zamiast 57.
+
+## Poprzednio, 0.3.0-gr15.32
+
 
 - Trzech na czterech trafionych na ulicy żołnierzy wylatuje w powietrze (wcześniej co drugi). Czwarty osuwa się jak dotąd.
 

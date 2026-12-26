@@ -40,16 +40,19 @@ SpawnWave z tablicy, wspólne wywołania rysowania. Zysk 104 bajty, mniej niż s
 
 Trafienia w ludzi z tablicy HitMachines (216 B), maski ludzi liczone w locie, wspólny wjazd bossa i pociągu (BlitIn), sterowanie z tablicy kierunków. Zwolnione miejsce zajęły nowe klatki, pauza i uszkodzenia robota.
 
+## Zrobione w gr15.33
+
+Pociski wrogów (tworzenie i ruch) i Fifth zamiast dzielenia 16-bitowego: ok. 230 B. walkDir, heat, shield, climberDir jako bajty: ok. 100 B.
+
 ## Kolejka: pamięć
 
 Zysk to szacunek z rozmiaru dzisiejszego kodu, nie pomiar.
 
 | Co | Dziś | Zysk ok. | Ryzyko |
 |---|---|---|---|
-| Ruch pocisków wroga w asm | 293 B | 100 B | małe |
 | Lina i bomba wspinacza, bomby: wspólne rysowanie punktów | ok. 390 B | 100-150 B | małe |
 
-Razem ok. 200-270 bajtów, czyli 10-13 klatek człowieka (teraz 20 B każda).
+Razem ok. 100-150 bajtów, czyli 5-7 klatek człowieka (teraz 20 B każda).
 
 ## Kolejka: szybkość
 

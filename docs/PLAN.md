@@ -1,6 +1,6 @@
 # Plan do wersji 1.0
 
-Stan: 0.3.0-gr15.32. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 57 bajtów pamięci i 4,5 KB na dyskietce.
+Stan: 0.3.0-gr15.33. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 137 bajtów pamięci i 4,5 KB na dyskietce.
 
 ## 1. Ostatnia paczka grafiki
 

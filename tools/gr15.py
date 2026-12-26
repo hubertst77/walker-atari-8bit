@@ -533,6 +533,30 @@ TOSS = ("""
     .3.223.3
     ...333..
     """)
+# The walker comes for him: he turns back and runs with his hands up.
+PANIC = ("""
+    3..333..
+    33.223.3
+    .3..2233
+    ..33333.
+    ...333..
+    ...333..
+    ....33..
+    ...3322.
+    .333..22
+    .....2..
+    """, """
+    ..333..3
+    3.223.33
+    33..22..
+    .33333..
+    ...333..
+    ...333..
+    ....33..
+    ..2333..
+    ..2.33..
+    .22..33.
+    """)
 # He has thrown himself down, the rifle points at the walker.
 PRONE = """
     ......333...
@@ -945,7 +969,7 @@ def build():
     poses = []
     for name, pictures in (('STAND', (STAND[0],)), ('KNEEL', (KNEEL[0],)), ('STAND_FIRE', (STAND[1],)), ('KNEEL_FIRE', (KNEEL[1],)),
                            ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS),
-                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB)):
+                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC)):
         consts += f'  MAN_{name} = {n};\n'
         for a in pictures:
             poses.append((RUN_BYTES + len(art), len(a.split())))
