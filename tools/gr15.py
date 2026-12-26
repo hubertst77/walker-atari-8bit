@@ -105,6 +105,26 @@ def boss_sprite(n):
     return b''.join(a.tobytes() for a in (d[:, :half], d[:, half:], m[:, :half], m[:, half:]))
 
 
+# What a hole in a boss leaves of its picture: 8 pixels by 4 lines. The same table is in walker.pas, BossHole.
+HOLE = np.array([[int(c) for c in r] for r in ('11000011', '10000001', '00000011', '11010111')])
+
+
+def boss_holes(n):
+    """Addresses of four holes, by turns in the left and in the right half: where the armour is thick and light."""
+    if not n:
+        return bytes(8)
+    half, h = BOSSES[n][:2]
+    q = np.stack([np.frombuffer(boss_sprite(n)[:2 * half * h], np.uint8) >> 6 - 2 * i & 3 for i in range(4)], -1)
+    halves, out, taken = q.reshape(2, h, half * 4), [], []
+    for k in range(4):
+        best = max((int((halves[k & 1][y:y + 4, 4 * x:4 * x + 8] * (1 - HOLE)).sum()) - abs(y - h * (.3 if k < 2 else .6)) * .5, y, x)
+                   for y in range(1, h - 5) for x in range(half - 1)
+                   if all(i != k & 1 or abs(y - b) > 4 or abs(x - a) > 1 for i, b, a in taken))
+        taken.append((k & 1, best[1], best[2]))
+        out.append(0x9800 + (k & 1) * half * h + best[1] * half + best[2])
+    return b''.join(a.to_bytes(2, 'little') for a in out)
+
+
 # Armoured train, by Codex: . empty, 0 black, 1 shadow, 2 plate, 3 light. The lower
 # 14 rows are on the street, where colour 3 belongs to the soldiers. It drives to the right.
 TRAIN = [CODEX[f'TRAIN_{n}'] for n in range(3)]
@@ -703,7 +723,7 @@ def zone_blob(n):
     pano = zone_pano(n)
     strip = pack(pano)[:SKY_ROWS]
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
-    blob = (zone_info(n, pano) + tank_flash(n)).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
+    blob = (zone_info(n, pano) + tank_flash(n) + boss_holes(n)).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
     blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
     blob += (b''.join(vehicles(n).values()) + air_shapes(n)).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
@@ -997,10 +1017,10 @@ def build():
     pano = panorama()
     strip = pack(pano)[:SKY_ROWS]
     assets['BG_BERLIN_DATA'] = strip[:LOW_ROWS].tobytes()
-    info = ', '.join(map(str, zone_info(0, pano) + tank_flash(0)))
+    info = ', '.join(map(str, zone_info(0, pano) + tank_flash(0) + boss_holes(0)))
     src = src.replace('@TABLES@', f'  ZONE_SECTORS = {ZONE_SECTORS};\n'
-                      '  { eight views, sniper windows, five colours, name, boss, tank firing; the disk loader replaces it }\n'
-                      f'  ZONE_INFO: array[0..118] of Byte = ({info});\n')
+                      '  { eight views, sniper windows, five colours, name, boss, tank firing, holes in the boss; the disk loader replaces it }\n'
+                      f'  ZONE_INFO: array[0..126] of Byte = ({info});\n')
     grids = walker()
     # One table: four cabs (level, 18 and 36 degrees up, 18 down), then nine leg poses.
     cabs, legs = [], []

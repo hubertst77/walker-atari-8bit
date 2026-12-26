@@ -45,7 +45,7 @@ def main():
                 assert low[sym('GAMESTATE')] == 0, f'{where}: not playing'
                 assert low[sym('HUDMESSAGE')] != 255, f'{where}: LOADING left in the panel'
                 info = sym('adr.ZONE_INFO')
-                assert low[info:info + 119] == want[:119], f'{where}: zone table'
+                assert low[info:info + 127] == want[:127], f'{where}: zone table'
                 art = sym('adr.BG_BERLIN_DATA')
                 assert low[art:art + 5104] == want[256:256 + 5104], f'{where}: upper rows'
                 assert high[0xE4D0 - 0xDFE0:0xFC98 - 0xDFE0] == want[21 * 256:21 * 256 + 6088], f'{where}: lower rows'

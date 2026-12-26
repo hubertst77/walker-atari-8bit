@@ -260,6 +260,9 @@ var
   waveTimer: Byte absolute $0416;
   shake: Byte absolute $0417;       { TV frames the picture still shakes }
   blastX: Byte absolute $0418;      { a machine blows up there, 0 = no }
+  holes: Byte absolute $0441;       { in the boss, see BossHole }
+  torchT: Byte absolute $0452;       { ticks a man in flames still has, 0 = there is none }
+  torchX: Byte absolute $0453;
   score: Word absolute $6C;
   lives: Byte absolute $0419;
   overTimer: Byte absolute $D7;       { destruction sequence after the last life }
@@ -1078,6 +1081,13 @@ begin
       pCoreY := splashY + 24;
       if splashT > 3 then pCore := 64 else pCore := 80;
     end;
+  end;
+  if (torchT <> 0) and ((pCoreY or eshAct[2] or eshAct[3]) = 0) then
+  begin
+    pCoreX := (torchX and $FC) + 48;
+    pCoreY := 149;
+    pCore := 0;
+    if (frameCnt and 1) <> 0 then pCore := 48;
   end;
   { Sparks from a battered walker, the first heart of a blast. His holes: UpdateCrosshairPMG }
   t := Peek($D20A);
@@ -2853,12 +2863,10 @@ end;
 
 procedure DrawEntities;
 const
-  ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
   { Lines above the street. He stays in the band where colour 3 is his uniform. }
   TossUp: array[0..11] of Byte = (2, 4, 5, 6, 7, 7, 7, 6, 5, 4, 3, 1);
 var
   i, j, wf, sxb, r: Byte;
-  ry: SmallInt;
 begin
   { Walker first: its box is composed from the background. Restore only
     the columns it left since this buffer was drawn last. }
@@ -2904,6 +2912,11 @@ begin
   begin
     r := wx + 6;
     sxb := 57;
+  end
+  else if (holes <> 0) and (trainAct <> 0) and (bossCol > 16) then
+  begin
+    r := (bossCol - 16 + bossPar[0]) shl 2;
+    sxb := bossRow - 18;
   end;
   if r <> 0 then
   begin
@@ -3178,6 +3191,17 @@ sol_next:
 sol_all:
   };
 
+  if torchT <> 0 then
+  begin
+    if torchT < 8 then Pose(MAN_FALL + 3 - torchT shr 1, torchX, GY + 1)
+    else
+    begin
+      Pose(MAN_PANIC + (torchT shr 1) and 1, torchX, GY + 1);
+      bossPtr := Word(@SPR_FIRE) + (frameCnt and 2) shl 4;
+      Sprite(SP_FIRE, torchX and $FC, 112);
+    end;
+  end;
+
   { Armored Train Boss (5 cars) }
   if (trainAct <> 0) and (zoneNum <> 0) then
   begin
@@ -3282,35 +3306,24 @@ sol_all:
       BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, Pointer(bossPtr + r), @SPR_EXP_M[r]);
     end;
 
-  { Projectiles }
+  { Projectiles: two pixels, three lines of them where one has struck }
   for i := 0 to MAX_SH - 1 do
     if pshAct[i] <> 0 then
     begin
-      sxb := pshX[i] shr 2;
-      r := pshX[i] and 3;
-      ry := pshY[i];
+      sxb := pshX[i];
+      r := pshY[i];
       wf := 1;
-      if pshLife[i] = 0 then begin Dec(ry); wf := 3; end;      { a spark }
-      if r = 3 then AddDirty(sxb, ry, 2, wf)
-      else AddDirty(sxb, ry, 1, wf);
+      if pshLife[i] = 0 then
+      begin
+        Dec(r);
+        wf := 3;
+      end;
+      AddDirty(sxb shr 2, r, 2, wf);
       for wf := wf downto 1 do
       begin
-      SetRow(ry, sxb);
-      Inc(ry);
-      asm {
-        ldy r
-        lda adr.ShotInk,y
-        ldy #0
-        ora ($E2),y
-        sta ($E2),y
-      };
-      if (r = 3) and (sxb < SCR_WB - 1) then
-        asm {
-          ldy #1
-          lda ($E2),y
-          ora #$C0
-          sta ($E2),y
-        };
+        PlotPixel(sxb, r, 3);
+        PlotPixel(sxb + 1, r, 3);
+        Inc(r);
       end;
     end;
 
@@ -3505,10 +3518,26 @@ end;
 { A bar of width cells, four pixels each, three lines high. }
 procedure HudBar(cell, width, val, ink: Byte);
 begin
-  zpCnt := (Word(width shl 2) * val) div 100;     { lit pixels }
   zpDst := HUD_ADDR + 11 * SCR_WB + cell;
   asm {
-    ldy #0
+    lda width             ; lit pixels: 4 * width * val / 100
+    asl
+    asl
+    sta $E7
+    lda #0
+    sta $E6
+    ldy val
+    beq bar_cell
+bar_count:
+    clc
+    adc $E7
+    cmp #100
+    bcc bar_less
+    sbc #100
+    inc $E6
+bar_less:
+    dey
+    bne bar_count
 bar_cell:
     lda $E6
     cmp #4
@@ -3600,9 +3629,16 @@ begin
   if (messageId = 4) and (hudBoss <> bossHp) then
   begin
     hudPos := HUD_ADDR + 696;
-    HudDigit(bossHp div 10);
-    HudDigit(bossHp mod 10);
     hudBoss := bossHp;
+    messageId := bossHp;
+    i := 0;
+    while messageId > 9 do
+    begin
+      Dec(messageId, 10);
+      Inc(i);
+    end;
+    HudDigit(i);
+    HudDigit(messageId);
   end;
   if hudScore <> score then
   begin
@@ -3787,7 +3823,8 @@ begin
     Inc(zoneSec, ZONE_SECTORS);
     Dec(n);
   end;
-  LoadBlock(Word(@ZONE_INFO), 119);
+  LoadBlock(Word(@ZONE_INFO), 127);
+  holes := 0;            { and a new boss }
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
@@ -3986,6 +4023,13 @@ procedure TickFalls;
 var
   i: Byte;
 begin
+  { A man in flames runs away from the walker until he breaks down }
+  if torchT <> 0 then
+  begin
+    Dec(torchT);
+    if (torchT > 7) and (torchX <> 0) then Dec(torchX);
+    if torchT = 0 then Landed(torchX, 0);
+  end;
   for i := 0 to MAX_FALL - 1 do
     if fallY[i] <> 0 then
     begin
@@ -4045,6 +4089,12 @@ begin
     Duck(ex);
   end;
   if pts > 9 then shake := 10;
+  { Sometimes one of the crew gets out }
+  if (ey > GY - 16) and (pts > 1) and (torchT = 0) and (Peek($D20A) > 100) then
+  begin
+    torchX := ex - 4;
+    torchT := 46;
+  end;
   hudDirty := 1;
   SpawnExplosion(ex, ey);
   PokeyPlay(SFX_BLAST + 10 shl 4);
@@ -4222,10 +4272,80 @@ wave_ready:
   hudDirty := 1;
 end;
 
+{ One more hole in the picture of the boss, or the last one filled again with what was there. The
+  old bytes wait in lines of the players above and below the picture. }
+procedure BossHole(heal: Byte);
+begin
+  if heal <> 0 then Dec(holes);
+  asm {
+    txa
+    pha
+    lda holes
+    asl
+    tay
+    lda adr.ZONE_INFO+119,y
+    sta $E0
+    lda adr.ZONE_INFO+120,y
+    sta $E1
+    ldy #$F8              ; $9DF8, $9E00, $9EF8, $9F00
+    lda holes
+    lsr
+    bcc hole_low
+    ldy #0
+hole_low:
+    adc #$9D
+    sty $E4
+    sta $E5
+    ldx #0
+hole_row:
+    lda #0
+hole_byte:
+    sta $E7
+    tay
+    lda ($E0),y
+    pha
+    txa
+    tay
+    lda heal
+    beq hole_make
+    pla
+    lda ($E4),y
+    jmp hole_put
+hole_make:
+    pla
+    sta ($E4),y
+    and hole_left,x
+hole_put:
+    ldy $E7
+    sta ($E0),y
+    inx
+    tya
+    eor #1
+    bne hole_byte
+    clc
+    lda $E0
+    adc adr.bossPar
+    sta $E0
+    bcc hole_line
+    inc $E1
+hole_line:
+    cpx #8
+    bne hole_row
+    pla
+    tax
+    jmp hole_end
+hole_left:
+    .byte $F0,$0F,$C0,$03,$00,$0F,$F3,$3F
+hole_end:
+  };
+  if heal = 0 then Inc(holes);
+end;
+
 procedure ResetGame;
 var
   i: Byte;
 begin
+  while holes <> 0 do BossHole(1);
   gameState := ST_PLAY;
   zoneLeg := 0;
   waveNum := 1;
@@ -4416,34 +4536,30 @@ begin
   end;
 end;
 
-{ (a - b) / 5 as a signed byte }
-function Fifth(a, b: Byte): Byte;
+{ (a - b) / d as a signed byte, towards zero }
+function Part(a, b, d: Byte): Byte;
 begin
   asm {
     ldy #$FF
     sec
     lda a
     sbc b
-    bcc fifth_minus
-fifth_plus:
-    iny
-    sbc #5
-    bcs fifth_plus
-    sty Result
-    bcc fifth_done
-fifth_minus:
+    php
+    bcs part_more
     eor #$FF
     adc #1
     sec
-fifth_more:
+part_more:
     iny
-    sbc #5
-    bcs fifth_more
+    sbc d
+    bcs part_more
     tya
+    plp
+    bcs part_plus
     eor #$FF
-    adc #1                ; carry is clear
+    adc #1
+part_plus:
     sta Result
-fifth_done:
   };
 end;
 
@@ -4460,8 +4576,8 @@ begin
       pshX[i] := gunX[7];
       pshY[i] := gunY[7];
       { Five steps; the last one ends exactly in the crosshair, see UpdateGame. }
-      pshDx[i] := Fifth(cx, pshX[i]);
-      pshDy[i] := Fifth(cy, pshY[i]);
+      pshDx[i] := Part(cx, pshX[i], 5);
+      pshDy[i] := Part(cy, pshY[i], 5);
       pshTx[i] := cx;
       pshTy[i] := cy;
       pshLife[i] := 5;
@@ -4491,22 +4607,6 @@ esh_look:
     cpy #MAX_ES
     bne esh_look
     jmp esh_made
-    ; A sixteenth of a difference, carry clear = it is negative
-esh_div:
-    bcs esh_plus
-    eor #$FF
-    adc #1
-    jsr esh_plus
-    eor #$FF
-    clc
-    adc #1
-    rts
-esh_plus:
-    lsr
-    lsr
-    lsr
-    lsr
-    rts
 esh_free:
     lda #1
     sta adr.eshAct,y
@@ -4516,22 +4616,31 @@ esh_free:
     sta adr.eshY,y
     lda #55
     sta adr.eshLife,y
+    lda #0
+    sta adr.eshKind,y
+    sty eshNew
+    lda #16
+    sta PART.D
     lda wx
     clc
     adc #8
-    sec
-    sbc ex
-    jsr esh_div
+    sta PART.A
+    lda ex
+    sta PART.B
+    jsr PART
+    ldy eshNew
+    lda PART.RESULT
     bne esh_moves
     lda #2
 esh_moves:
     sta adr.eshDx,y
-    lda #0
-    sta adr.eshKind,y
     lda #GY-20
-    sec
-    sbc ey
-    jsr esh_div
+    sta PART.A
+    lda ey
+    sta PART.B
+    jsr PART
+    ldy eshNew
+    lda PART.RESULT
     sta adr.eshDy,y
     ; Rockets climb out of the tubes and curve down, see UpdateGame
     lda zoneNum
@@ -5791,7 +5900,7 @@ begin
     if planeDrop < 14 then
     begin
       if planeDrop = 13 then PokeyPlay(SFX_CHARGE + 8 shl 4);
-      droneDx := Byte((SmallInt(wx) + 2 - SmallInt(planeX)) div 14);
+      droneDx := Part(wx + 2, planeX, 14);
     end
     else if droneBack = 0 then
     begin
@@ -6318,7 +6427,13 @@ tank_set:
               hudDirty := 1;
               { Hits hold the dozer back. }
               if (zoneNum = 1) and ((carHp[0] and 3) = 0) and (bossCol > 17) then Dec(bossCol, 2);
-              if carHp[0] = 0 then Destroyed(shotX, shotY, 10)
+              if (carHp[0] = 26) or (carHp[0] = 13) then
+              begin
+                { Two pieces of the armour are gone }
+                BossHole(0);
+                BossHole(0);
+              end;
+              if (carHp[0] = 0) or (carHp[0] = 26) or (carHp[0] = 13) then Destroyed(shotX, shotY, 10)
               else PokeyPlay(SFX_RICOCHET + 5 shl 4);
             end;
           end

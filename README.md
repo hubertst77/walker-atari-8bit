@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.33
+# Walker 0.3.0-gr15.34
+
+- Płonący żołnierz: z wybuchającego czołgu, ciężarówki lub wieży czasem wybiega człowiek w płomieniach, ucieka z rękami w górze, osuwa się i zostaje na ulicy. Nie strzela i nie liczy się do fali ani do wyniku.
+- Bossowie stref 2-4 niszczeją: przy 26 i 13 punktach wybuch wyrywa po dwie dziury w pancerzu, od pierwszej unosi się nad nimi dym. Przy powtórzeniu strefy boss jest znów cały. Pociąg w Berlinie jak dotąd traci wagony.
+- Jedna funkcja Part zamiast trzech procedur dzielenia z biblioteki Pascala, prostsze rysowanie strzałów. Wolne 25 bajtów.
+
+## Poprzednio, 0.3.0-gr15.33
+
 
 - Wybuch czołgu, ciężarówki, miny lub wieży rozrzuca stojących obok żołnierzy na obie strony. Każdy z nich daje 100 punktów.
 - Gdy robot rusza na żołnierzy, najbliżsi zawracają i uciekają z rękami w górze. Nie strzelają wtedy, a stojących tuż przy robocie szarża nadal dogania.

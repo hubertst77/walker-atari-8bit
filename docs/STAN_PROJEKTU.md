@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.33
+# Walker 0.3.0-gr15.34
+
+- Płonący żołnierz: z wybuchającego czołgu, ciężarówki lub wieży czasem wybiega człowiek w płomieniach, ucieka z rękami w górze, osuwa się i zostaje na ulicy. Nie strzela i nie liczy się do fali ani do wyniku.
+- Bossowie stref 2-4 niszczeją: przy 26 i 13 punktach wybuch wyrywa po dwie dziury w pancerzu, od pierwszej unosi się nad nimi dym. Przy powtórzeniu strefy boss jest znów cały. Pociąg w Berlinie jak dotąd traci wagony.
+- Jedna funkcja Part zamiast trzech procedur dzielenia z biblioteki Pascala, prostsze rysowanie strzałów. Wolne 25 bajtów.
+
+Sprawdzone: 19 testów Atari800, testy A8 Web i nowy tests/a8web/damage.mjs (dziury, naprawa po GAME OVER, płonący). Porównanie obrazu klatka po klatce: 5724 klatki TV, 0 błędnych. Automat przeszedł dwie kampanie z rzędu. FPS z chodem i ogniem: fala 4 18,6 z płonącym na ekranie, 19,7 bez niego (gr15.33: 19,6), zagęszczona 22,2, pociąg 21,9. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.33
 
 - Wybuch czołgu, ciężarówki, miny lub wieży rozrzuca stojących obok żołnierzy na obie strony. Każdy z nich daje 100 punktów.
 - Gdy robot rusza na żołnierzy, najbliżsi zawracają i uciekają z rękami w górze. Nie strzelają wtedy, a stojących tuż przy robocie szarża nadal dogania.
