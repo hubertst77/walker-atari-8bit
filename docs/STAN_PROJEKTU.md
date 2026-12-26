@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.27
+# Walker 0.3.0-gr15.28
+
+- Nowy ekran wygranej od Codex: żołnierz z flagą nad miastem. Ekran tytułowy zostaje z robotem.
+- Miny, czołgi, ciężarówkę, wieżę i lotnictwo rysuje jedna pętla w asm z tych samych tablic co trafienia. Obraz i prędkość bez zmian, wolne 296 bajtów zamiast 189.
+- Nowy dokument docs/PLAN.md: co zostało do wersji 1.0.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.27
 
 - Przed każdą strefą jest obrazek od Codex z nazwą miejsca: Berlin 1944, Los Angeles 2019, Middle East, War 2420. Strefa wczytuje się pod nim, potem gra czeka na ogień lub klawisz.
 - Obrazek pojawia się w całości, a nie paskami. Do tego czasu ekran jest czarny z napisem LOADING.

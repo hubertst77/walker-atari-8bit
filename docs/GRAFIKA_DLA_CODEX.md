@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.27. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.28. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,11 +50,11 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie (gr15.27)
+## Zamówienie (gr15.28)
 
 Obrazki przed strefami i poprawiony HELI_3 są w grze od gr15.27. Rysunki bez zmian, inne są tylko kolory: Berlin $82 $16, Bliski Wschód $22 $18, War 2420 $94 $9A. W emulatorze $3x wychodzi czerwone, a $Ax zielone, dlatego piaskowy to $1x, a turkus $9x.
 
-Pamięć w grze: wolne 189 bajtów. Na dyskietce wolne ok. 4,5 KB, więc kolejnych pełnych ekranów już nie będzie.
+Pamięć w grze: wolne 296 bajtów. Na dyskietce wolne ok. 4,5 KB, więc kolejnych pełnych ekranów już nie będzie.
 
 Kolejność:
 

@@ -2631,35 +2631,6 @@ btw_done:
   end;
 end;
 
-{ The wheels show the second picture on every other two pixels of the way. Both machines
-  share the picture in memory: it is changed only when the wanted one differs. }
-procedure Wheels(x: Byte);
-begin
-  asm {
-    lda x
-    and #2
-wheels_now:
-    cmp #0
-    beq wheels_done
-    sta wheels_now+1
-    ldy #17
-wheels_truck:
-    lda adr.SPR_TRUCK_D+54,y
-    eor adr.WHEEL_TURN,y
-    sta adr.SPR_TRUCK_D+54,y
-    dey
-    bpl wheels_truck
-    ldy #11
-wheels_tank:
-    lda adr.SPR_TANK_D+36,y
-    eor adr.WHEEL_TURN+18,y
-    sta adr.SPR_TANK_D+36,y
-    dey
-    bpl wheels_tank
-wheels_done:
-  };
-end;
-
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
@@ -2745,15 +2716,6 @@ begin
       DrawSniperWindow(snX[i], snY[i], r);
     end;
 
-  { Gun Tower }
-  if towerAct <> 0 then
-    Sprite(SP_TOWER, towerX, GY - TOWER_H + 1);
-
-  { Mines }
-  for i := 0 to MAX_MINE - 1 do
-    if mineAct[i] <> 0 then
-      Sprite(SP_MINE, mineX[i], GY - MINE_H + 1);
-
   { Supply crate }
   if crateAct <> 0 then
     Sprite(SP_CRATE, crateX, crateY - CRATE_H);
@@ -2784,50 +2746,97 @@ begin
       Sprite(SP_PARA, paraX[i], paraY[i]);
     end;
 
-  { Helicopter }
-  if heliAct <> 0 then
-  begin
-    flap := 4;
-    topShape := SHP_HELI;
-    Sprite(SP_HELI, heliX, heliY);
-  end;
-
-  { Plane }
-  if planeAct <> 0 then
-  begin
-    if zoneNum = 3 then
-    begin
-      topShape := SHP_DRONE;
-      Sprite(SP_DRONE, planeX, planeY);
-    end
-    else
-    begin
-      topShape := SHP_PLANE;
-      Sprite(SP_PLANE, planeX, planeY);
-    end;
-  end;
-
-  { Bomber }
-  if bomberAct <> 0 then
-  begin
-    topShape := SHP_BOMBER;
-    Sprite(SP_BOMBER, bomberX, bomberY);
-  end;
-
-  { Truck }
-  if truckAct <> 0 then
-  begin
-    Wheels(truckX);
-    Sprite(SP_TRUCK, truckX, GY - TRUCK_H + 1);
-  end;
-
-  { Tanks }
-  for i := 0 to MAX_TANK - 1 do
-    if tankAct[i] <> 0 then
-    begin
-      Wheels(tankX[i]);
-      Sprite(SP_TANK, tankX[i], GY - TANK_H + 1);
-    end;
+  { All machines, from the plane down to the mines, by the tables of HitMachines }
+  asm {
+    lda #9
+    sta i
+draw_machine:
+    ldy i
+    lda HITMACHINES.mach_act,y
+    jsr HITMACHINES.mach_peek
+    beq draw_next
+    ldy i
+    lda HITMACHINES.mach_x,y
+    jsr HITMACHINES.mach_peek
+    sta SPRITE.X
+    ldy i
+    lda draw_sprite,y
+    cpy #9
+    bne draw_known
+    ldy zoneNum
+    cpy #3
+    bne draw_plane
+    lda #SHP_DRONE
+    sta topShape
+    lda #SP_DRONE
+    bne draw_air
+draw_plane:
+    ldy #9
+draw_known:
+    cpy #7
+    bcc draw_ground
+    pha
+    lda draw_shape-7,y
+    sta topShape
+    pla
+    cpy #7
+    bne draw_air
+    ldy #4               ; the rotor
+    sty flap
+draw_air:
+    sta SPRITE.N
+    ldy i
+    lda HITMACHINES.mach_y,y
+    jsr HITMACHINES.mach_peek
+    jmp draw_it
+draw_ground:
+    sta SPRITE.N
+    cmp #SP_TRUCK        ; and the tanks
+    bcc draw_still
+    jsr draw_wheels
+draw_still:
+    lda draw_top,y
+draw_it:
+    sta SPRITE.Y
+    jsr SPRITE
+draw_next:
+    dec i
+    bpl draw_machine
+    jmp draw_done
+draw_sprite:
+    .byte SP_MINE,SP_MINE,SP_MINE,SP_TANK,SP_TANK,SP_TRUCK,SP_TOWER,SP_HELI,SP_BOMBER,SP_PLANE
+draw_top:
+    .byte GY-MINE_H+1,GY-MINE_H+1,GY-MINE_H+1,GY-TANK_H+1,GY-TANK_H+1,GY-TRUCK_H+1,GY-TOWER_H+1
+draw_shape:
+    .byte SHP_HELI,SHP_BOMBER,SHP_PLANE
+draw_wheels:
+    ; The wheels show the second picture on every other two pixels of the way. Both machines
+    ; share the picture in memory: it is changed only when the wanted one differs.
+    lda SPRITE.X
+    and #2
+wheels_now:
+    cmp #0
+    beq draw_turned
+    sta wheels_now+1
+    ldy #17
+wheels_truck:
+    lda adr.SPR_TRUCK_D+54,y
+    eor adr.WHEEL_TURN,y
+    sta adr.SPR_TRUCK_D+54,y
+    dey
+    bpl wheels_truck
+    ldy #11
+wheels_tank:
+    lda adr.SPR_TANK_D+36,y
+    eor adr.WHEEL_TURN+18,y
+    sta adr.SPR_TANK_D+36,y
+    dey
+    bpl wheels_tank
+draw_turned:
+    ldy i
+    rts
+draw_done:
+  };
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do
@@ -4445,7 +4454,7 @@ end;
   tanks, 5 tower, 6 truck, 7 helicopter, 8 bomber, 9 plane. }
 procedure HitMachines;
 const
-  MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 16, 8, 16, 20, 12);
+  MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 8, 16, 16, 20, 12);
 var
   k, mx, my, struck: Byte;
 begin
@@ -4518,19 +4527,19 @@ mach_low:
     lda ($E0),y
     rts
 mach_act:
-    .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<towerAct,<truckAct,<heliAct,<bomberAct,<planeAct
+    .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<truckAct,<towerAct,<heliAct,<bomberAct,<planeAct
 mach_x:
-    .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<towerX,<truckX,<heliX,<bomberX,<planeX
+    .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<truckX,<towerX,<heliX,<bomberX,<planeX
 mach_hp:
-    .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<towerHp,<truckHp,<heliHp,<bomberHp,<planeHp
+    .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<truckHp,<towerHp,<heliHp,<bomberHp,<planeHp
 mach_y:
-    .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-14,GY-6,<heliY,<bomberY,<planeY
+    .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-6,GY-14,<heliY,<bomberY,<planeY
 mach_dx:
-    .byte 4,4,4,8,8,8,12,8,14,10
+    .byte 4,4,4,8,8,12,8,8,14,10
 mach_rx:
-    .byte 7,7,7,11,11,9,13,9,15,11
+    .byte 7,7,7,11,11,13,9,9,15,11
 mach_ry:
-    .byte 6,6,6,9,9,17,9,9,9,7
+    .byte 6,6,6,9,9,9,17,9,9,7
 mach_done:
     };
     if struck = 1 then PokeyPlay(SFX_HIT + 6 shl 4)

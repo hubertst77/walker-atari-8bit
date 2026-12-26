@@ -28,6 +28,10 @@ Wniosek: ok. 70% czasu to pętle, które już są w asm. Przepisanie całej logi
 
 HitMachines: trafienia w 10 maszyn i min z jednej tablicy zamiast dziewięciu osobnych wywołań. Zysk 254 bajty, granice trafień bez zmian (test_emu_combat, test_emu_multihit). Wersja z szybszym szukaniem nie dała mierzalnej różnicy, a kosztowała 42 bajty, więc jej nie ma.
 
+## Zrobione w gr15.28
+
+Rysowanie maszyn jedną pętlą z tablic HitMachines. Zysk 107 bajtów, prędkość bez zmian.
+
 ## Kolejka: pamięć
 
 Zysk to szacunek z rozmiaru dzisiejszego kodu, nie pomiar.
@@ -35,14 +39,13 @@ Zysk to szacunek z rozmiaru dzisiejszego kodu, nie pomiar.
 | Co | Dziś | Zysk ok. | Ryzyko |
 |---|---|---|---|
 | Rysowanie bossów i pociągu: dwa podobne wywołania z obcinaniem w jedno | 543 B | 150-200 B | średnie, obcinanie na lewej krawędzi |
-| Lista zwykłych obiektów (wieża, miny, śmigłowiec, samolot, bombowiec, czołgi) z tablicy, jak HitMachines | ok. 280 B | 100-150 B | małe |
 | Trafienia w ludzi z tablicy | ok. 250 B | 80-120 B | małe |
 | Ruch pocisków wroga w asm | 293 B | 100 B | małe |
 | Lina i bomba wspinacza, bomby: wspólne rysowanie punktów | ok. 390 B | 100-150 B | małe |
 | Klawiatura i joystick | 405 B | 100 B | średnie, sterowanie |
 | SpawnWave: wartości startowe z tablicy | 647 B | 150-200 B | małe |
 
-Razem ok. 800-1000 bajtów, czyli 20-25 klatek człowieka (40 B każda).
+Razem ok. 700-850 bajtów, czyli 17-21 klatek człowieka (40 B każda).
 
 ## Kolejka: szybkość
 

@@ -1,5 +1,5 @@
-"""Pack native 160x144 ANTIC E maps. title and victory come from node tools/posters.js,
-the four zones are copies of art/codex/screens."""
+"""Pack native 160x144 ANTIC E maps. title comes from node tools/posters.js,
+victory and the four zones are copies of art/codex/screens."""
 import numpy as np
 import gr15
 

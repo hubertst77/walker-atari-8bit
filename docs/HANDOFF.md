@@ -1,4 +1,14 @@
-# Przekazanie 0.3.0-gr15.27
+# Przekazanie 0.3.0-gr15.28
+
+- Nowy ekran wygranej od Codex: żołnierz z flagą nad miastem. Ekran tytułowy zostaje z robotem.
+- Miny, czołgi, ciężarówkę, wieżę i lotnictwo rysuje jedna pętla w asm z tych samych tablic co trafienia. Obraz i prędkość bez zmian, wolne 296 bajtów zamiast 189.
+- Nowy dokument docs/PLAN.md: co zostało do wersji 1.0.
+
+Wolne przed $9800: 296 bajtów. Na dyskietce wolne 18 stron po 256 bajtów (4,5 KB).
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.27
 
 - Przed każdą strefą jest obrazek od Codex z nazwą miejsca: Berlin 1944, Los Angeles 2019, Middle East, War 2420. Strefa wczytuje się pod nim, potem gra czeka na ogień lub klawisz.
 - Obrazek pojawia się w całości, a nie paskami. Do tego czasu ekran jest czarny z napisem LOADING.
@@ -7,7 +17,7 @@
 
 Wolne przed $9800: 189 bajtów. Na dyskietce wolne 18 stron po 256 bajtów (4,5 KB).
 
-Na gałęzi codex-grafika są nowsze ekrany: tytuł z hełmem pilota i wygrana z flagą (art/codex/screens). Nie są w grze, wybór należy do autora.
+Na gałęzi codex-grafika są nowsze ekrany: tytuł z hełmem pilota i wygrana z flagą (art/codex/screens). Wygrana z flagą jest w grze od gr15.28, tytuł z hełmem nie.
 
 Sprawdzone: 19 testów Atari800 i testy A8 Web; pictures.mjs przechodzi tytuł, wszystkie strefy i wygraną. Zmierzone w emulatorze bez skrótów SIO: obrazek po 3,6 s, obrazek i strefa razem 11,5 s. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
 
