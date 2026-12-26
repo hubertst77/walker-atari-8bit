@@ -175,7 +175,6 @@ var
   CH:       Byte absolute $02FC;
   KBCODE:   Byte absolute $D209;
   SKSTAT:   Byte absolute $D20F;
-  VDSLST:   Word absolute $0200;
   NMIEN_HW: Byte absolute $D40E;
 
   ROW_ADDR: array[0..431] of Word absolute $FC98;
@@ -538,6 +537,8 @@ end;
 procedure InstallDLI;
 begin
   asm {
+    lda #$40             ; an interrupt between the two halves would jump into nowhere
+    sta $D40E
     lda #<dli_front
     sta $0200
     lda #>dli_front
@@ -2842,6 +2843,11 @@ begin
         if zoneNum <> 0 then Inc(bossPtr, 40);
       end;
       sxb := 2 + (r and 2) shr 1;
+      if (r and 3 = 0) and (r + 24 >= wx) and ((i <> 0) or (specOn = 0)) then
+      begin
+        bossPtr := Word(@SPR_STAND);
+        if solCd[i] > 51 then Inc(bossPtr, 40);
+      end;
       j := SOL_H;
       if solCd[i] > 127 then
       begin
@@ -4804,10 +4810,14 @@ way_gun:
 way_quiet:
     lda readyBuf
     bpl way_quiet
+    lda #$40             ; see InstallDLI
+    sta $D40E
     lda #<way_front
     sta $0200
     lda #>way_front
     sta $0201
+    lda #$C0
+    sta $D40E
     inc w_n
     lda w_dist
     asl
@@ -5648,7 +5658,11 @@ inf_count:
         clc
         adc #24
         cmp wx
-        bcs inf_done
+        bcc inf_walk
+        and #3                ; he stops on a whole byte, there he can stand and aim
+        beq inf_done
+        clc
+inf_walk:
         lda adr.solX,y
         adc #1
         sta adr.solX,y
@@ -5946,7 +5960,16 @@ pict_flip:
   FillChar(Pointer(SCREEN_ADDR), $1690, 0);
   FillChar(Pointer($D000), 8, 0);
   FillChar(Pointer(HUD_ADDR), 960, $55);
-  VDSLST := DLI_ADDR;      { without players }
+  asm {
+    lda #$40             ; see InstallDLI
+    sta $D40E
+    lda #<DLI_ADDR       ; without players
+    sta $0200
+    lda #>DLI_ADDR
+    sta $0201
+    lda #$C0
+    sta $D40E
+  };
   sdlstl := DL_ADDR;
   sdmctl := $22;
   zoneSec := pictBase + n * 23;

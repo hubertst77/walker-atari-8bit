@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.22. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.23. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -34,6 +34,7 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 | SOL_0, STEP_1, SOL_1, STEP_3 | 8 x 10 | 4 | cykl biegu w prawo, faza co 2 piksele drogi; ostatnia kolumna musi być pusta |
 | SOL_FLIP, SOL_FLIP2 | 8 x 10 | 2 | wspina się na robota |
 | SPECIAL | 8 x 10 | 2 osobne postacie | granatnik, strzelec z wyrzutnią |
+| STAND | 8 x 10 | 2 | stoi i celuje, druga klatka z błyskiem |
 | PRONE | 12 x 5 | 1 | leżący, strzela w prawo |
 | FALLS | 8 x 10 | 4 | śmierć; każda następna poza zaczyna się o 2 linie niżej |
 | BODIES | 12 x 6 | 3 | ciała; górne 4 linie: `3` to mundur, niżej `3` to krew |
@@ -55,7 +56,7 @@ Zamówienie z gr15.21 jest wykonane i w grze od gr15.22: wybuch, trzej bossowie,
 
 Wnioski z gry na przyszłość: duże pola `1` w górnej części bossów zlewały się z tłem, więc generator rozjaśnia je o jeden stopień. Większe powierzchnie rysować `2` i `3`, a `1` zostawić na cienie.
 
-Wolnych jest 48 bajtów, czyli jedna klatka człowieka. Nowe klatki wymagają najpierw zwolnienia pamięci. Bez kosztu można poprawiać istniejące rysunki w tych samych rozmiarach: SPECIAL (nogi jak w nowym biegu), HELI, DRONE, wagony pociągu (TRAIN).
+Wolnych jest 116 bajtów, czyli dwie klatki człowieka. Nowe klatki wymagają najpierw zwolnienia pamięci. Bez kosztu można poprawiać istniejące rysunki w tych samych rozmiarach: SPECIAL (nogi jak w nowym biegu), HELI, DRONE, wagony pociągu (TRAIN).
 
 ## Czego nie rysować
 

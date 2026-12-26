@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.22
+# Walker 0.3.0-gr15.23
+
+- Naprawione zamarzanie gry, które mogło się rzadko zdarzyć przy przejściu do następnej fali: adres przerwania obrazu był zmieniany w dwóch krokach i przerwanie mogło trafić między nie. Błąd był też w starszych wersjach.
+- Żołnierz, który doszedł na pozycję, staje w rozkroku i celuje, a przy strzale widać błysk z karabinu. Wcześniej stał w pozie biegu.
+- Granatnik i strzelec z wyrzutnią też celują w rozkroku.
+- Obraz dyskietki ma 180 KB zamiast 360 KB.
+- Skrypt budowania usuwa dziurę 279 bajtów, którą asembler zostawiał między kodem a danymi.
+
+## Poprzednio, 0.3.0-gr15.22
+
 
 - Trzej bossowie są narysowani ręcznie przez Codex zamiast pomniejszani z wersji HTML: wieża i gąsienice spychacza, wyrzutnia i kabina ciężarówki, dysze statku. Dwaj naziemni są o jeden odcień jaśniejsi niż w paczce, bo ich ciemny kolor był taki sam jak tło.
 - Wybuch to 6 rysowanych klatek od Codex: błysk, kula ognia, pierścień, rozpad, odłamki, dym. Odłamki i dym nie mają już czarnych plam wokół.
@@ -235,7 +244,7 @@ Osobny prototyp GR.8 z PMG i czterema DLI na ramkę. [Opis, testy i pomiary](doc
 
 # Walker — Atari 8-bit Port (.atr / .xex)
 
-Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bit 64 KB (800XL / 65XE), PAL** w **Mad-Pascal + MADS**, jako bootowalny obraz **`.atr` DS/DD 360 KB** oraz `.xex`.
+Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bit 64 KB (800XL / 65XE), PAL** w **Mad-Pascal + MADS**, jako bootowalny obraz **`.atr` SS/DD 180 KB** oraz `.xex`.
 
 Wersja: zob. [VERSION](VERSION) · historia: [CHANGELOG.md](CHANGELOG.md)
 

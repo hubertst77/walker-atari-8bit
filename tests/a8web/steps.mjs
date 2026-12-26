@@ -66,4 +66,13 @@ for (const [name, k] of Object.entries(KINDS)) {
   if (seen.size < 8) fail(`${name}: only positions ${[...seen]}`);
   report.push(`${name} by ${k.step} px`);
 }
-console.log(`[PASS] every position drawn as computed: ${report.join(', ')}`);
+// Close to the walker he stands and aims; the second picture has the flash of his rifle.
+for (const cd of [40, 56]) {
+  const at = v('WX') - 24 + 3 & 0xFC, a = sym('adr.SPR_STAND') + (cd > 50 ? 40 : 0), ink = bits(a, 2, 10), hole = bits(a + 20, 2, 10);
+  const got = picture(() => { put('SPECON', 0); put('adr.SOLACT', 1); put('adr.SOLX', at); put('adr.SOLCD', cd); });
+  for (let y = 0; y < 10; y++) for (let c = 0; c < 8; c++) {
+    const q = (119 + y) * 160 + at + c;
+    if (got[q] !== (empty[q] & hole[y][c] | ink[y][c])) fail(`standing man, countdown ${cd}: pixel ${c},${y}`);
+  }
+}
+console.log(`[PASS] every position drawn as computed: ${report.join(', ')}, a standing man with and without the flash`);

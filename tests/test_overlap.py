@@ -19,3 +19,12 @@ for file in ('src/walker.pas', 'src/wsound.pas'):
             assert a not in used, f'${a:04X}: {m[1]} and {used[a]}'
             used[a] = m[1]
 print(f'[PASS] {count} variables with fixed addresses, no byte used twice')
+
+# Both halves of the display interrupt vector may change only while that interrupt is off: once
+# the game froze, because the interrupt came between them.
+text = re.sub(r'[;{].*', '', (ROOT / 'src/walker.pas').read_text())
+safe = (r'lda #\$40\s+sta \$D40E\s+lda #<\S+\s+sta \$0200\s+lda #>\S+\s+sta \$0201\s+lda #\$C0\s+sta \$D40E')
+found = len(re.findall(safe, text))
+assert found == len(re.findall(r'sta \$0200', text)) == len(re.findall(r'sta \$0201', text)) == 3, found
+assert 'VDSLST' not in text.upper()
+print(f'[PASS] interrupt vector: {found} changes, each with the interrupt off')
