@@ -532,6 +532,15 @@ list_done:
 end_list = *
     org back_list
 done_list
+    ldy #28              ; prototype: the street in 320 dots
+list_fine:
+    lda DL_ADDR+122,y
+    ora #1
+    sta DL_ADDR+122,y
+    sta DL1_ADDR+122,y
+    sta DL2_ADDR+122,y
+    dey
+    bpl list_fine
   };
 end;
 
@@ -991,7 +1000,7 @@ top_new:
 top_size:
     sta adr.topZ,x
     cmp #1
-    lda DLI_ADDR+16       ; soldiers of the zone
+    lda adr.ZONE_INFO+44  ; soldiers of the zone
     bcc top_ink
     cpy #SHP_DRONE        ; in the colour of the army
     beq top_ink
@@ -1101,10 +1110,6 @@ far_blasts
     ldy #215
 blast_byte:
     lda adr.SPR_EXPA_D,y
-    lsr
-    and #$55
-    eor #$FF
-    and adr.SPR_EXPA_D,y
     sta adr.SPR_EXP_D,y
     dey
     cpy #$FF
@@ -1115,13 +1120,13 @@ blast_byte:
     ; DLI for the page at $0680: the street, the HUD, the top of the picture and
     ; the blood (see docs/GR15.md)
     .byte $48,$AD,$0B,$D4,$C9,$20,$90,$2C,$C9,$4C,$B0,$42
-    .byte $8D,$0A,$D4,$A9,$BA,$8D,$18,$D0,$A9,$0A,$8D,$17
+    .byte $8D,$0A,$D4,$A9,$00,$8D,$18,$D0,$A9,$0E,$8D,$17
     .byte $D0,$68,$40,$8D,$0A,$D4,$A9,$00,$8D,$1A,$D0,$A9
     .byte $22,$8D,$16,$D0,$A9,$28,$8D,$17,$D0,$A9,$1E,$8D
     .byte $18,$D0,$68,$40,$AD,$C8,$02,$8D,$1A,$D0,$AD,$C4
     .byte $02,$8D,$16,$D0,$AD,$C5,$02,$8D,$17,$D0,$AD,$C6
     .byte $02,$8D,$18,$D0,$68,$40,$C9,$54,$B0,$C9,$48,$68
-    .byte $48,$68,$8D,$0A,$D4,$A9,$34,$8D,$18,$D0,$68,$40
+    .byte $48,$68,$8D,$0A,$D4,$A9,$00,$8D,$18,$D0,$68,$40
     org back_blasts
 done_blasts
   };
@@ -1369,9 +1374,11 @@ ker_clock:
     lda adr.ZONE_INFO+42
     sta $02C6
     lda adr.ZONE_INFO+43
+    ora #$0E
     sta DLI_ADDR+21
-    lda adr.ZONE_INFO+44
+    and #$F0
     sta DLI_ADDR+16
+    sta DLI_ADDR+90
     ldx #$1E             ; yellow crosshair, lost against the desert sun
     lda zoneNum
     cmp #2
@@ -4883,6 +4890,10 @@ way_list:
     ldx #0
 way_list_row:
     ldy #$5E
+    cpx #115
+    bcc way_coarse
+    iny
+way_coarse:
     cpx #79
     beq way_dli
     cpx #113
@@ -4890,7 +4901,9 @@ way_list_row:
     cpx #127
     bne way_no_dli
 way_dli:
-    ldy #$DE
+    tya
+    ora #$80
+    tay
 way_no_dli:
     tya
     ldy #0
