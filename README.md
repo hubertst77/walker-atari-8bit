@@ -1,4 +1,16 @@
-# Walker 0.3.0-gr15.12
+# Walker 0.3.0-gr15.13
+
+- Każda strefa ma nowe zachowanie wroga:
+  - Berlin: grenadier staje przed robotem i rzuca granat łukiem. Wybuch zabiera 16 tarczy.
+  - Los Angeles: żołnierz klęka z wyrzutnią na ramię i odpala rakietę lecącą nisko przy ziemi. Wybuch zabiera 16 tarczy.
+  - Bliski Wschód: w czwartej fali ciężarówka po ok. 1,5 s rusza prosto na robota i ciągnie za sobą ogień. Zderzenie zabiera 30 tarczy, można ją rozbić po drodze.
+  - War 2420: trzy drony na falę. Dron przelatuje, zawisa i nurkuje na robota (18 tarczy).
+- Granaty i rakiety można zestrzelić (+50). Granatowi i dronowi można też zejść z drogi.
+- Przed rzutem, strzałem i nurkowaniem jest ostrzeżenie: poza i dźwięk.
+- Celowanie działka napisane w asemblerze: ok. 590 B mniej.
+
+## Poprzednio, 0.3.0-gr15.12
+
 
 - Najlepszy wynik zapisuje się na dyskietce (ostatni sektor obrazu) po GAME OVER i po wygranej, a ekran tytułowy go pokazuje. Zapis jest próbowany raz: dyskietka chroniona lub wyjęta nie zatrzymuje gry.
 - Panel: SCORE zamiast PTS. Znaki leżą teraz w równych polach po 4 piksele.

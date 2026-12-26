@@ -286,6 +286,39 @@ HAND = {
         11111111
         """,
 }
+# The special man of a zone while he takes aim (Berlin: grenade, L.A.: launcher), and the drone.
+SPECIAL = ("""
+    .2.33...
+    .3.33...
+    .33333..
+    ..3333..
+    ..33133.
+    ..333...
+    ..3133..
+    ..33.33.
+    .33..33.
+    .33...3.
+    """, """
+    ........
+    ...33...
+    ...33...
+    22222222
+    21111112
+    .3333...
+    .33313..
+    .333333.
+    ..33.33.
+    .333.33.
+    """)
+DRONE = """
+    2222........2222
+    ..11........11..
+    ..222333333222..
+    .22222233222222.
+    ..222230032222..
+    ....22222222....
+    ......3..3......
+    """
 # Smoke which moves up through a window: line 0 follows line 15 without a seam.
 SMOKE = """
     ...11...
@@ -573,8 +606,9 @@ def shapes(drawn):
     air = {'HELI0': ('HELI_0', 'helicopter-v2/00.png', 2), 'HELI1': ('HELI_1', 'helicopter-v2/02.png', 2),
            'PLANE': ('PLANE_0', 'aircraft-v2/00.png', 2), 'BOMBER': ('BOMBER_0', 'bomber/00.png', 4)}
     air = {n: tint(drawn[d], SOLID[f], k) for n, (d, f, k) in air.items()}
+    air['DRONE'] = tint(*by_hand(DRONE), 2)
     table, at = bytes(1), {}            # number 0 means none
-    for n in ('SOL0', 'SOL1', 'SNIPER', 'PARA0', 'PARA1', 'HELI0', 'HELI1', 'PLANE', 'BOMBER'):
+    for n in ('SOL0', 'SOL1', 'SNIPER', 'PARA0', 'PARA1', 'HELI0', 'HELI1', 'PLANE', 'DRONE', 'BOMBER'):
         bits = men[n] if n in men else air[n]
         rows = np.packbits(np.vstack([bits, np.zeros((12 - len(bits), 8), bool)]), axis=1).tobytes()
         lap = next(k for k in range(12, -1, -1) if table[1:].endswith(rows[:k]))
@@ -604,6 +638,12 @@ def build():
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
+    for name, arts in (('SPR_SPECIAL', SPECIAL), ('SPR_DRONE', (DRONE,))):
+        data = b''
+        for art in arts:
+            ink, solid = by_hand(art)
+            data += pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
+        src += f'  {name}: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}

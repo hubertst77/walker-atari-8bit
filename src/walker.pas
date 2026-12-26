@@ -371,6 +371,14 @@ var
   eshAct:  array[0..MAX_ES-1] of Byte absolute $04FC;
   eshX:    array[0..MAX_ES-1] of Byte absolute $0500;
   eshY:    array[0..MAX_ES-1] of Byte absolute $0504;
+  eshKind: array[0..MAX_ES-1] of Byte absolute $0461;   { + 1 = falls, + 2 = bursts and can be shot }
+  eshNew: Byte absolute $045E;        { slot of the last enemy shot, $FF = there was none }
+  shotWide: Byte absolute $0469;      { size bits of rockets }
+  pShotWide: Byte absolute $046A;
+  specOn: Byte absolute $046E;        { soldier 0 throws grenades or carries a launcher }
+  droneLeft: Byte absolute $046F;
+  droneDx: Byte absolute $045A;
+  droneBack: Byte absolute $045B;
   eshDx:   array[0..MAX_ES-1] of Byte absolute $0508;
   eshDy:   array[0..MAX_ES-1] of Byte absolute $0510;
   eshLife: array[0..MAX_ES-1] of Byte absolute $0518;
@@ -715,6 +723,9 @@ next_m:
     bne shot_size
     dex
 shot_size:
+    txa
+    ora pShotWide         ; a rocket is four times as long
+    tax
     stx shotSize
     clc
     lda #$3C
@@ -957,6 +968,8 @@ top_size:
     cmp #1
     lda DLI_ADDR+16       ; soldiers of the zone
     bcc top_ink
+    cpy #SHP_DRONE        ; in the colour of the army
+    beq top_ink
     lda #$86
 top_ink:
     sta $02C1,x
@@ -1017,6 +1030,7 @@ begin
     end;
   end;
   if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
+  pShotWide := shotWide;
   asm {
     ldy #8
 snap_top:
@@ -1963,56 +1977,157 @@ begin
 end;
 
 procedure AimGun;
-var
-  i: Byte;
-  dx, dy, fx, fy, ox, oy: SmallInt;
-  cab, run, rise: Byte;
 begin
-  { The cab is blitted on byte columns. Mount the gun on the drawn cab,
-    not on wx, or the barrel slides in and out on every step. }
-  cab := wx and $FC;
-  if (gunPrevWX <> cab) or (gunPrevCX <> cx) or (gunPrevCY <> cy) or (gunPrevDrop <> cabDrop) then
-  begin
-    gunPrevWX := cab;
-    gunPrevDrop := cabDrop;
-    gunPrevCX := cx;
-    gunPrevCY := cy;
-    ox := cab + 9;
-    oy := GY - 29 + cabDrop;
-    dx := SmallInt(cx) - ox;
-    dy := SmallInt(cy) - oy;
-    while (dx > 20) or (dx < -20) or (dy > 20) or (dy < -20) do
-    begin
-      if dx < 0 then dx := -((-dx) shr 1) else dx := dx shr 1;
-      if dy < 0 then dy := -((-dy) shr 1) else dy := dy shr 1;
-    end;
-    fx := ox shl 4;
-    fy := oy shl 4;
-    for i := 0 to 7 do
-    begin
-      fx := fx + dx;
-      fy := fy + dy;
-      gunX[i] := Byte(fx shr 4);
-      gunY[i] := Byte(fy shr 4);
-    end;
-    { A line is about half as high as a pixel is wide, so the head tilts
-      9 degrees at a quarter of the run and 27 at nine tenths. }
-    run := gunX[7];
-    if run < cab + 9 then run := cab + 9 - run else run := run - (cab + 9);
-    rise := gunY[7];
-    headPose := 0;
-    if rise > GY - 29 + cabDrop then
-    begin
-      rise := (rise - (GY - 29 + cabDrop)) shl 2;
-      if rise > run then headPose := 3;
-    end
-    else
-    begin
-      rise := GY - 29 + cabDrop - rise;
-      if rise > run then headPose := 2
-      else if Byte(rise shl 2) > run then headPose := 1;
-    end;
-  end;
+  { The cab is blitted on byte columns. Mount the gun on the drawn cab, not on
+    wx, or the barrel slides in and out on every step. Lengths and signs are kept
+    apart: $E3, $E4 across, $E5, $E6 down, halved until both are 20 or less.
+    Eight points, each a sixteenth of the length further. }
+  asm {
+    txa
+    pha
+    lda wx
+    and #$FC
+    tay
+    cmp gunPrevWX
+    bne aim_new
+    lda cx
+    cmp gunPrevCX
+    bne aim_new
+    lda cy
+    cmp gunPrevCY
+    bne aim_new
+    lda cabDrop
+    cmp gunPrevDrop
+    bne aim_new
+    jmp aim_done
+aim_new:
+    sty gunPrevWX
+    lda cx
+    sta gunPrevCX
+    lda cy
+    sta gunPrevCY
+    tya
+    clc
+    adc #9
+    sta $E1               ; the mount
+    lda cabDrop
+    sta gunPrevDrop
+    adc #99
+    sta $E2
+    lda cx
+    ldx $E1
+    jsr aim_length
+    sta $E3
+    sty $E4
+    lda cy
+    ldx $E2
+    jsr aim_length
+    sta $E5
+    sty $E6
+aim_halve:
+    lda $E3
+    cmp #21
+    bcs aim_too_long
+    lda $E5
+    cmp #21
+    bcc aim_short
+aim_too_long:
+    lsr $E3
+    lsr $E5
+    jmp aim_halve
+aim_short:
+    ldx #0
+    stx $E7
+    stx $E0
+aim_point:
+    clc
+    lda $E7
+    adc $E3
+    sta $E7
+    ldy $E4
+    jsr aim_sixteenth
+    adc $E1
+    sta adr.gunX,x
+    clc
+    lda $E0
+    adc $E5
+    sta $E0
+    ldy $E6
+    jsr aim_sixteenth
+    adc $E2
+    sta adr.gunY,x
+    inx
+    cpx #8
+    bne aim_point
+    ; A line is about half as high as a pixel is wide, so the head tilts
+    ; 9 degrees at a quarter of the run and 27 at nine tenths.
+    lda adr.gunX+7
+    ldx $E1
+    jsr aim_length
+    sta $E3
+    lda adr.gunY+7
+    ldx $E2
+    jsr aim_length
+    cpy #0
+    bne aim_up
+    asl
+    asl
+    ldy #3
+    cmp $E3
+    beq aim_level
+    bcs aim_pose
+aim_level:
+    ldy #0
+    beq aim_pose
+aim_up:
+    ldy #2
+    cmp $E3
+    beq aim_less
+    bcs aim_pose
+aim_less:
+    asl
+    asl
+    dey
+    cmp $E3
+    beq aim_level
+    bcc aim_level
+aim_pose:
+    sty headPose
+    jmp aim_done
+aim_length:               ; A = distance of A from X, Y = 1 if it is smaller
+    stx $E7
+    ldy #0
+    sec
+    sbc $E7
+    bcs aim_positive
+    iny
+    eor #$FF
+    adc #1
+aim_positive:
+    rts
+aim_sixteenth:            ; rounded down on both sides; the caller adds with carry
+    dey
+    beq aim_negative
+    lsr
+    lsr
+    lsr
+    lsr
+    clc
+    rts
+aim_negative:
+    clc
+    adc #15
+    lsr
+    lsr
+    lsr
+    lsr
+    eor #$FF
+    sec
+    rts
+aim_done:
+    pla
+    tax
+  };
 end;
 
 procedure DrawWalkerGun;
@@ -2406,9 +2521,17 @@ begin
   { Plane }
   if planeAct <> 0 then
   begin
-    flap := 2;
-    topShape := SHP_PLANE;
-    Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D));
+    if zoneNum = 3 then
+    begin
+      topShape := SHP_DRONE;
+      Sprite(planeX, planeY, 4, 7, Word(@SPR_DRONE));
+    end
+    else
+    begin
+      flap := 2;
+      topShape := SHP_PLANE;
+      Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D));
+    end;
   end;
 
   { Bomber }
@@ -2433,7 +2556,13 @@ begin
     if solAct[i] <> 0 then
     begin
       if ((frameCnt + i) and 4) = 0 then bossPtr := 0 else bossPtr := 2 * SOL_WB * SOL_H;
-      Sprite(solX[i], GY - SOL_H + 1, SOL_WB, SOL_H, Word(@SPR_SOL_0_D) + bossPtr);
+      bossPtr := bossPtr + Word(@SPR_SOL_0_D);
+      if (i = 0) and (specOn <> 0) and (solCd[0] < 25) then
+      begin
+        bossPtr := Word(@SPR_SPECIAL);
+        if zoneNum <> 0 then Inc(bossPtr, 40);
+      end;
+      Sprite(solX[i], GY - SOL_H + 1, SOL_WB, SOL_H, bossPtr);
     end;
 
   { Armored Train Boss (5 cars) }
@@ -3274,6 +3403,19 @@ end;
 procedure LimitActiveEnemies; forward;
 procedure ShowPicture(n: Byte); forward;
 
+{ War 2420 sends drones, one after the other. }
+procedure NextDrone;
+begin
+  planeAct := 0;
+  if (zoneNum <> 3) or (droneLeft = 0) then Exit;
+  Dec(droneLeft);
+  planeAct := 1;
+  planeX := 0;
+  planeHp := 2;
+  planeDrop := 84;
+  droneBack := 0;
+end;
+
 procedure SpawnWave(leg, num: Byte);
 const
   { Bits: crate, truck, plane, climber, bomber, second tank, helicopter, tower }
@@ -3284,6 +3426,8 @@ begin
   i := (leg shl 2) + num - 1;
   units := WaveUnits[i];
   if (zoneNum >= 2) and (i = 1) then units := units or 128;
+  specOn := 0;
+  if (zoneNum = 1) or ((zoneNum = 0) and (num > 1)) then specOn := 1;
   solCnt := 2 + num + leg + zoneNum;
   if solCnt > MAX_SOL then solCnt := MAX_SOL;
   for i := 0 to solCnt - 1 do
@@ -3329,6 +3473,12 @@ begin
     truckParked := 0;
     truckCargo := 3;
     truckCd := 25;
+    if (zoneNum = 2) and (num = 4) then
+    begin
+      { This one is full of explosives, see UpdateTruck. }
+      truckParked := 2;
+      truckCd := 40;
+    end;
   end;
 
   { Plane + paratroopers on Leg 1 W3, Leg 2 W1 & W4 }
@@ -3339,6 +3489,11 @@ begin
     planeY := 24;
     planeHp := 3;
     planeDrop := 24;
+    if zoneNum = 3 then
+    begin
+      droneLeft := 3;
+      NextDrone;
+    end;
   end;
 
   { Climber with bomb on Leg 1 W3, Leg 2 W1/W3/W4 }
@@ -3639,9 +3794,12 @@ var
   i: Byte;
   ddx, ddy: SmallInt;
 begin
+  eshNew := $FF;
   for i := 0 to MAX_ES - 1 do
     if eshAct[i] = 0 then
     begin
+      eshNew := i;
+      eshKind[i] := 0;
       eshAct[i] := 1;
       eshX[i] := ex;
       eshY[i] := ey;
@@ -3651,7 +3809,11 @@ begin
       if eshDx[i] = 0 then eshDx[i] := 2;
       eshDy[i] := Byte(ddy div 16);
       { Rockets climb out of the tubes and curve down, see UpdateGame. }
-      if (zoneNum = 2) and (trainAct <> 0) then eshDy[i] := $FE;
+      if (zoneNum = 2) and (trainAct <> 0) then
+      begin
+        eshDy[i] := $FE;
+        eshKind[i] := 1;
+      end;
       eshLife[i] := 55;
       PokeyPlay(SFX_RIFLE, 4);
       Exit;
@@ -4695,7 +4857,84 @@ way_done:
   };
 end;
 
+{ It bursts: grenades, rockets, drones and the car bomb. }
+procedure Burst(x, y, damage: Byte);
+begin
+  SpawnExplosion(x, y);
+  PokeyPlay(SFX_BLAST, 9);
+  if damage <> 0 then DamageWalker(damage);
+end;
+
+{ Soldier 0 of Berlin and L.A.: he stops at a distance, takes aim and lets go. }
+procedure SpecialSoldier;
+begin
+  if solX[0] + 56 < wx then       { in front of a tank }
+  begin
+    Inc(solX[0]);
+    solCd[0] := 30;
+    Exit;
+  end;
+  if solCd[0] <> 0 then
+  begin
+    Dec(solCd[0]);
+    if solCd[0] = 24 then PokeyPlay(SFX_CHARGE, 5);
+    Exit;
+  end;
+  solCd[0] := 100;
+  SpawnEnemyShot(solX[0] + 6, GY - 9);
+  if eshNew = $FF then Exit;
+  eshKind[eshNew] := 2;
+  eshDx[eshNew] := 2;
+  eshDy[eshNew] := 0;
+  if zoneNum = 0 then
+  begin
+    { A grenade comes down after 28 steps. It can be shot, or left behind. }
+    eshKind[eshNew] := 3;
+    if solX[0] + 44 >= wx then eshDx[eshNew] := 1;
+    eshDy[eshNew] := $FD;
+  end;
+end;
+
+{ To and fro, a short stop, then down on the walker. }
+procedure UpdateDrone;
+var
+  over: Byte;
+begin
+  if planeDrop <> 0 then
+  begin
+    Dec(planeDrop);
+    planeY := 40 + (planeDrop shr 1) and 3;     { below the helicopter }
+    if planeDrop < 14 then
+    begin
+      if planeDrop = 13 then PokeyPlay(SFX_CHARGE, 8);
+      droneDx := Byte((SmallInt(wx) + 2 - SmallInt(planeX)) div 14);
+    end
+    else if droneBack = 0 then
+    begin
+      Inc(planeX, 2);
+      if planeX > 100 then droneBack := 1;
+    end
+    else
+    begin
+      Dec(planeX, 2);
+      if planeX < 20 then droneBack := 0;
+    end;
+    Exit;
+  end;
+  planeX := planeX + droneDx;
+  Inc(planeY, 3);
+  over := 0;
+  if (planeY > 80) and (Byte(planeX + 8 - wx) < 24) then over := 18;
+  if (over <> 0) or (planeY > GY - 12) then
+  begin
+    Burst(planeX + 8, planeY + 4, over);
+    NextDrone;
+  end;
+end;
+
 procedure UpdateGame;
+const
+  WideBits: array[0..3] of Byte = (3, 12, 48, 192);
 var
   i, j, deadCars: Byte;
 begin
@@ -4843,7 +5082,8 @@ begin
     end;
 
   { Plane + Paratroopers AI }
-  if planeAct <> 0 then
+  if (planeAct <> 0) and (zoneNum = 3) then UpdateDrone
+  else if planeAct <> 0 then
   begin
     Inc(planeX, 2);
     if planeX >= SCR_W - 12 then
@@ -4948,7 +5188,27 @@ begin
   { Truck AI }
   if truckAct <> 0 then
   begin
-    if truckParked = 0 then
+    if truckParked = 2 then
+    begin
+      { Car bomb: a warning, then straight on. }
+      if (frameCnt and 7) = 0 then
+      begin
+        PokeyPlay(SFX_CHARGE, 7);
+        if truckCd = 0 then SpawnExplosion(truckX + 2, GY - 8);
+      end;
+      if truckCd <> 0 then Dec(truckCd)
+      else
+      begin
+        truckX := truckX + 1 + frameCnt and 1;
+        if truckX + 22 >= wx then
+        begin
+          truckAct := 0;
+          Wreck(truckX + 12);
+          Burst(truckX + 20, GY - 10, 30);
+        end;
+      end;
+    end
+    else if truckParked = 0 then
     begin
       if truckX < 20 then Inc(truckX)
       else
@@ -5006,7 +5266,9 @@ begin
 
   { Infantry AI }
   for i := 0 to MAX_SOL - 1 do
-    if solAct[i] <> 0 then
+    if solAct[i] = 0 then
+    else if (i = 0) and (specOn <> 0) then SpecialSoldier
+    else
     begin
       if solX[i] + 24 < wx then solX[i] := solX[i] + 1;
       if solCd[i] = 0 then
@@ -5049,6 +5311,18 @@ begin
         if pshLife[i] = 0 then pshAct[i] := 0;
 
         shotNo := i;
+        { Grenades and rockets burst in the air }
+        if zoneNum < 2 then
+          for j := 0 to MAX_ES - 1 do
+            if (eshAct[j] <> 0) and (eshKind[j] > 1) then
+              if Hit(eshX[j] + 1, eshY[j] + 2, 6, 7) <> 0 then
+              begin
+                eshAct[j] := 0;
+                Inc(score, 50);
+                hudDirty := 1;
+                Burst(eshX[j], eshY[j], 0);
+              end;
+
         { Hit infantry }
         if shotY >= GY - 14 then
           for j := 0 to MAX_SOL - 1 do
@@ -5086,7 +5360,7 @@ begin
             end;
 
         if planeAct <> 0 then
-          if HitMachine(planeX, planeY, 10, 4, 12, @planeHp) <> 0 then planeAct := 0;
+          if HitMachine(planeX, planeY, 10, 4, 12, @planeHp) <> 0 then NextDrone;
         if bomberAct <> 0 then
           if HitMachine(bomberX, bomberY, 14, 6, 20, @bomberHp) <> 0 then bomberAct := 0;
         if heliAct <> 0 then
@@ -5155,6 +5429,7 @@ begin
     end;
 
   { Update enemy shots }
+  shotWide := 0;
   for i := 0 to MAX_ES - 1 do
     if eshAct[i] <> 0 then
     begin
@@ -5167,13 +5442,22 @@ begin
         eshX[i] := shotX;
         eshY[i] := shotY;
         eshLife[i] := eshLife[i] - 1;
-        if (zoneNum = 2) and (trainAct <> 0) and (eshLife[i] and 3 = 0) then
+        if (eshKind[i] and 1 <> 0) and (eshLife[i] and 3 = 0) then
           eshDy[i] := eshDy[i] + 1;
         if eshLife[i] = 0 then eshAct[i] := 0;
+        if eshKind[i] = 2 then shotWide := shotWide or WideBits[i];
         if (shotX >= wx) and (shotX < wx + 20) and (shotY >= GY - WALKER_H) then
         begin
           eshAct[i] := 0;
-          DamageWalker(8 + zoneNum);
+          if eshKind[i] < 2 then DamageWalker(8 + zoneNum)
+          else Burst(shotX, shotY, 16);
+        end
+        else if (eshKind[i] = 3) and (shotY >= GY - 3) then
+        begin
+          eshAct[i] := 0;
+          j := 0;
+          if Byte(shotX + 8 - wx) < 36 then j := 10;
+          Burst(shotX, GY - 6, j);
         end;
       end;
     end;
