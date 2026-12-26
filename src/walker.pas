@@ -97,7 +97,6 @@ const
   SP_TOWER    = 2;
   SP_MINE     = 3;
   SP_CRATE    = 4;
-  SP_MAN      = 5;
   SP_PARA     = 6;
   SP_HELI     = 7;
   SP_DRONE    = 8;
@@ -107,6 +106,7 @@ const
   SP_TANK     = 12;
   SP_FLASH    = 13;
   SP_CLIMBER  = 14;
+  SP_FALL     = 15;       { and the next three }
   MEN_1       = $0100;   { soldiers moved by 1..3 pixels: the unused part of the stack }
   MEN_2       = $1F60;   { and what is left behind the tilted cabs }
   LANE_SHAPE   = $A0;     { one row of a machine, unused part of the expression stack }
@@ -2487,18 +2487,20 @@ sprite_lo:
     .byte 0,0,<adr.SPR_TOWER_D,<adr.SPR_MINE_D,<adr.SPR_CRATE_D
     .byte <adr.SPR_SOL_0_D,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
     .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,<adr.SPR_SOL_FLIP_D
+    .byte <adr.FALL_ART,<(adr.FALL_ART+40),<(adr.FALL_ART+72),<(adr.FALL_ART+96)
 sprite_hi:
     .byte 0,0,>adr.SPR_TOWER_D,>adr.SPR_MINE_D,>adr.SPR_CRATE_D
     .byte >adr.SPR_SOL_0_D,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
     .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,>adr.SPR_SOL_FLIP_D
+    .byte >adr.FALL_ART,>(adr.FALL_ART+40),>(adr.FALL_ART+72),>(adr.FALL_ART+96)
 sprite_w:
     .byte SOL_WB,CAR_WB,TOWER_WB,MINE_WB,CRATE_WB
     .byte SOL_WB,PARA_WB,HELI_WB,4,PLANE_WB
-    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB
+    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB,2,2,2,2
 sprite_h:
     .byte SOL_H,CAR_H,TOWER_H,MINE_H,CRATE_H
     .byte SOL_H,PARA_H,HELI_H,7,PLANE_H
-    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H
+    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H,10,8,6,4
 sprite_step:               ; by width: 2 man, 4 tank, 5 plane, 6 truck, 7 bomber
     .byte $FC,$FC,$FF,$FC,$FE,$FC
 sprite_ready:
@@ -2731,9 +2733,17 @@ begin
   for i := 0 to 1 do
     if (fallY[i] <> 0) and (fallM[i] = 0) then
     begin
-      topShape := SHP_SOL0;
-      flap := 2;
-      Sprite(SP_MAN, fallX[i], fallY[i]);
+      { The speed is the clock of the four pictures. In the air he is first thrown back,
+        then hangs limp. }
+      r := fallV[i] and 6;
+      topShape := SHP_FALL0;
+      if fallV[i] > 7 then r := 0;
+      if fallV[i] > 13 then
+      begin
+        r := 6;
+        topShape := SHP_FALL3;
+      end;
+      Sprite(SP_FALL + r shr 1, fallX[i], fallY[i] + r);
     end;
 
   { Paratroopers }
@@ -2763,7 +2773,6 @@ begin
     end
     else
     begin
-      flap := 2;
       topShape := SHP_PLANE;
       Sprite(SP_PLANE, planeX, planeY);
     end;
@@ -2772,7 +2781,6 @@ begin
   { Bomber }
   if bomberAct <> 0 then
   begin
-    flap := 2;
     topShape := SHP_BOMBER;
     Sprite(SP_BOMBER, bomberX, bomberY);
   end;
@@ -3582,7 +3590,7 @@ begin
     splashY := GY - 8;
     splashT := 6;
     bodyNo := bodyNo xor 1;
-    Decal(x, 124, 4, 11, Word(@BODY_ART) + bodyNo * 44);
+    Decal(x, 125, 3, 6, Word(@BODY_ART) + bodyNo * 18);
     PokeyPlay(SFX_SOLDIER + 6 shl 4);
   end;
 end;
@@ -3597,8 +3605,13 @@ begin
     begin
       fallX[i] := x;
       fallY[i] := y - 6;
-      { From the street a man is thrown up first. }
-      if y < GY - 16 then fallV[i] := 8 else fallV[i] := 2;
+      { On the street he breaks down where he stands, eight ticks long. }
+      fallV[i] := 8;
+      if (machine = 0) and (y >= GY - 16) then
+      begin
+        fallY[i] := GY - 9;
+        fallV[i] := 0;
+      end;
       fallM[i] := machine;
       Exit;
     end;
@@ -3613,7 +3626,7 @@ begin
     if fallY[i] <> 0 then
     begin
       Inc(fallV[i]);
-      fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
+      if fallV[i] > 8 then fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
       if (fallM[i] <> 0) and (fallV[i] and 3 = 0) then SpawnExplosion(fallX[i] + 4, fallY[i] + 5);
       if (fallV[i] > 7) and (fallY[i] >= GY - 11) then
       begin
@@ -3633,7 +3646,7 @@ begin
   if y = GY then
   begin
     if x > 7 then x := x - 6 else x := 0;
-    Decal(x, 124, 4, 11, Word(@BODY_ART) + 88);
+    Decal(x, 125, 3, 6, Word(@BODY_ART) + 36);
   end
   else
     Drop(x, y, 0);

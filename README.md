@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.20
+# Walker 0.3.0-gr15.21
+
+- Trafiony żołnierz nie zamienia się od razu w ciało: odrzuca go, uginają mu się nogi, osuwa się i pada (4 obrazki, 0,32 s). Pomysł, tempo i trzy nowe ciała pochodzą z paczki Walker GR15 Motion od Codex, cztery pozy są narysowane w stylu obecnych żołnierzy.
+- Strącony snajper, spadochroniarz i wspinacz najpierw odchyla się do tyłu, a potem spada bezwładnie. Zachowuje kolor wojska.
+- Nowe ekrany: tytułowy (robot, trzech żołnierzy, czerwony księżyc) i końcowy MISSION COMPLETE, oba od Codex.
+- Usunięta druga klatka samolotu (była identyczna) i bombowca (różniła się jednym pikselem), co zwolniło 248 bajtów.
+
+## Poprzednio, 0.3.0-gr15.20
+
 
 - Żołnierze biegną w czterech fazach zamiast dwóch, faza zmienia się co 2 piksele drogi.
 - Wspinacz na zmianę sięga lewą i prawą ręką.
