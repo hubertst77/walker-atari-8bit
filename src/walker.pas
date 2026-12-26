@@ -242,7 +242,7 @@ var
   gameState: Byte absolute $77;
   zoneNum: Byte absolute $74;       { 0 Berlin, 1 Los Angeles, 2 Middle East, 3 War 2420 }
   zoneSec: Word absolute $DB;       { next disk sector of the zone being loaded }
-  zoneBase: Word absolute $E8;       { first sector of the zones, 0 = not started from our disk }
+  zoneBase: Word absolute $E8;       { first page of the zones, 0 = not started from our disk }
   trainer: Byte absolute $0406;       { E: shots do no harm, for tests }
   jumpBoss: Byte absolute $0407;       { keys 1..4: start just before the boss }
   bossCol: Byte absolute $D6;       { byte column + 16 }
@@ -325,8 +325,8 @@ var
 
   heliAct: Byte absolute $52;
   heliX: Byte absolute $53;
-  heliY: Byte absolute $0455;
-  heliHp: Byte absolute $0456;
+  heliY: Byte absolute $0465;      { below $70 for HitMachines }
+  heliHp: Byte absolute $0474;
   heliCd: Byte absolute $0457;
   crateAct: Byte absolute $61;
   crateX: Byte absolute $0459;
@@ -432,8 +432,7 @@ var
   shotNo: Byte absolute $0533;        { the shot Hit looks at }
   shotX: Byte absolute $66;
   shotY: Byte absolute $67;
-  oneHit: Byte absolute $0536;
-  pictBase: Word absolute $ED;       { first sector of the pictures, 0 = none }
+  pictBase: Word absolute $ED;       { first page of the pictures, 0 = none }
   carCd:    array[0..MAX_CAR-1] of Byte absolute $0526;
   carSx:    array[0..MAX_CAR-1] of Byte absolute $052B;
 
@@ -3337,9 +3336,10 @@ end;
   Zones from the disk
   ========================================================================= }
 
-{ One sector, number zoneSec. command $52 reads it to SECTOR, $57 writes and
-  verifies the 256 bytes from best on, of which only four matter. Only this
-  call sees the OS ROM. The result is the SIO status, below 128 is good. }
+{ One page of 256 bytes, number zoneSec: the 128 byte sectors 2n and 2n + 1 of
+  a disk in enhanced density. command $52 reads both to SECTOR, $57 writes and
+  verifies the first one from best on, of which only four bytes matter. Only
+  this call sees the OS ROM. The result is the SIO status, below 128 is good. }
 function DiskSector(command: Byte): Byte;
 begin
   asm {
@@ -3366,10 +3366,26 @@ disk_dcb:
     sta $0305
 disk_call:
     lda zoneSec
+    asl @
     sta $030A
     lda zoneSec+1
+    rol @
     sta $030B
+disk_half:
     jsr $E459
+    lda $0303
+    bmi disk_end
+    lda command          ; $57 is odd: one sector is enough
+    ora $030A
+    lsr @
+    bcs disk_end
+    inc $030A
+    lda #$40
+    sta $0303
+    lda #<(SECTOR+128)   ; the same page
+    sta $0304
+    bne disk_half
+disk_end:
     sei
     lda #0
     sta $D20E
@@ -3381,7 +3397,7 @@ disk_call:
     tax
     jmp disk_exit
 disk_table:
-    .byte $31,1,$52,$40,<SECTOR,>SECTOR,7,0,0,1,0,0
+    .byte $31,1,$52,$40,<SECTOR,>SECTOR,7,0,128,0,0,0
 disk_exit:
   };
 end;
@@ -4418,25 +4434,107 @@ hit_no:
   };
 end;
 
-{ Shot against a machine with its middle at cx, cy. 1 = destroyed. }
-function HitMachine(x, y, midX, midY, pts: Byte; hp: PByte): Byte;
+{ The shot against all machines. A table instead of a call for each: 0..2 mines, 3 and 4
+  tanks, 5 tower, 6 truck, 7 helicopter, 8 bomber, 9 plane. }
+procedure HitMachines;
+const
+  MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 16, 8, 16, 20, 12);
+var
+  k, mx, my, struck: Byte;
 begin
-  Result := 0;
-  x := x + midX;
-  if Hit(x, y + midY, midX + 1, midY + 3) <> 0 then
+  for k := 9 downto 0 do
   begin
-    hp^ := hp^ - 1;
-    if hp^ = 0 then
+    asm {
+    lda #0
+    sta struck
+    ldy k
+    lda mach_act,y
+    jsr mach_peek
+    beq mach_out
+    ldy k
+    lda mach_x,y
+    jsr mach_peek
+    ldy k
+    clc
+    adc mach_dx,y
+    sta mx
+    sta HIT.X
+    lda mach_rx,y
+    sta HIT.RX
+    lda mach_ry,y
+    sta HIT.RY
+    lda mach_y,y
+    cmp #$70              ; an address below, a line of the street above
+    bcs mach_line
+    pha
+    lda mach_ry,y         ; the middle is three lines less than the reach
+    sbc #2                ; carry is clear
+    sta my
+    pla
+    jsr mach_peek
+    clc
+    adc my
+mach_line:
+    sta my
+    sta HIT.Y
+    jsr HIT
+    lda HIT.RESULT
+    beq mach_out
+    inc struck
+    ldy k
+    lda mach_hp,y
+    beq mach_dead         ; a mine
+    jsr mach_peek
+    sec
+    sbc #1
+    sta ($E0),y
+    bne mach_out
+mach_dead:
+    inc struck
+    ldy k
+    lda mach_act,y
+    jsr mach_peek
+    lda #0
+    sta ($E0),y
+mach_out:
+    jmp mach_done
+    ; The byte at $0052 to $0060 or $0461 to $04FF. Leaves Y = 0.
+mach_peek:
+    sta $E0
+    ldy #0
+    cmp #$61
+    bcc mach_low
+    ldy #4
+mach_low:
+    sty $E1
+    ldy #0
+    lda ($E0),y
+    rts
+mach_act:
+    .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<towerAct,<truckAct,<heliAct,<bomberAct,<planeAct
+mach_x:
+    .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<towerX,<truckX,<heliX,<bomberX,<planeX
+mach_hp:
+    .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<towerHp,<truckHp,<heliHp,<bomberHp,<planeHp
+mach_y:
+    .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-14,GY-6,<heliY,<bomberY,<planeY
+mach_dx:
+    .byte 4,4,4,8,8,8,12,8,14,10
+mach_rx:
+    .byte 7,7,7,11,11,9,13,9,15,11
+mach_ry:
+    .byte 6,6,6,9,9,17,9,9,9,7
+mach_done:
+    };
+    if struck = 1 then PokeyPlay(SFX_HIT + 6 shl 4)
+    else if struck = 2 then
     begin
-      Destroyed(x, y + midY, pts);
-      if pts <> 1 then
-        if y < 100 then Drop(x, y + midY, 1)
-        else if midX = 10 then TankWreck(x)
-        else Wreck(x);
-      Result := 1;
-    end
-    else
-      PokeyPlay(SFX_HIT + 6 shl 4);
+      Destroyed(mx, my, MachPts[k]);
+      if k > 6 then Drop(mx, my, 1)
+      else if k > 4 then Wreck(mx)
+      else if k > 2 then TankWreck(mx);
+      if k = 9 then NextDrone;
+    end;
   end;
 end;
 
@@ -5754,31 +5852,7 @@ inf_done:
               SoldierDown(paraX[j] + 4, paraY[j] + 6);
             end;
 
-        if planeAct <> 0 then
-          if HitMachine(planeX, planeY, 10, 4, 12, @planeHp) <> 0 then NextDrone;
-        if bomberAct <> 0 then
-          if HitMachine(bomberX, bomberY, 14, 6, 20, @bomberHp) <> 0 then bomberAct := 0;
-        if heliAct <> 0 then
-          if HitMachine(heliX, heliY, 8, 6, 16, @heliHp) <> 0 then heliAct := 0;
-        if shotY >= GY - 32 then
-        begin
-        if truckAct <> 0 then
-          if HitMachine(truckX, GY - 12, 12, 6, 8, @truckHp) <> 0 then truckAct := 0;
-        if towerAct <> 0 then
-          if HitMachine(towerX, GY - TOWER_H, 8, 14, 16, @towerHp) <> 0 then towerAct := 0;
-
-        for j := 0 to MAX_TANK - 1 do
-          if tankAct[j] <> 0 then
-            if HitMachine(tankX[j] - 2, GY - 12, 10, 6, 20, @tankHp[j]) <> 0 then tankAct[j] := 0;
-        end;
-
-        if shotY >= GY - 10 then
-          for j := 0 to MAX_MINE - 1 do
-            if mineAct[j] <> 0 then
-            begin
-              oneHit := 1;
-              if HitMachine(mineX[j] - 2, GY - 9, 6, 5, 1, @oneHit) <> 0 then mineAct[j] := 0;
-            end;
+        HitMachines;
 
         { Shoot supply crate }
         if crateAct <> 0 then

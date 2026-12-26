@@ -1,4 +1,14 @@
-# Walker 0.3.0-gr15.23
+# Walker 0.3.0-gr15.24
+
+- Nowe dźwięki broni i wybuchów. Karabin ma krótki trzask i uderzenie zamiast zjeżdżającego tonu, wybuch ma huk i dudnienie przez 0,75 s zamiast 0,4 s, przegrzanie syczy jak para. Wysokość szumu jest lekko losowa, więc strzały nie brzmią identycznie.
+- Karabin robota gra na innym kanale niż wybuchy, więc słychać go także w trakcie wybuchu.
+- Obraz dyskietki ma 130 KB (Enhanced Density, 1040 sektorów po 128 bajtów) zamiast 180 KB. To format stacji Atari 1050.
+- Trafienia w maszyny idą z jednej tablicy w asm, co zwolniło 254 bajty.
+- Nowy dokument docs/ANALIZA_ASM.md: pomiar, gdzie idzie czas, i lista rzeczy do przepisania.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Dźwięk zmierzony (głośność, barwa, długość), ale nikt go jeszcze nie ocenił ze słuchu. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.23
 
 - Naprawione zamarzanie gry, które mogło się rzadko zdarzyć przy przejściu do następnej fali: adres przerwania obrazu był zmieniany w dwóch krokach i przerwanie mogło trafić między nie. Błąd był też w starszych wersjach.
 - Żołnierz, który doszedł na pozycję, staje w rozkroku i celuje, a przy strzale widać błysk z karabinu. Wcześniej stał w pozie biegu.
@@ -335,7 +345,7 @@ W historycznym benchmarku 0.2.2 chód był wymuszany przez zapis tylko jednego b
 `make build` i `make smoke` przeszły. `make emu` na tym Macu nie uruchamia się bez `xvfb-run`; obraz ATR uruchomiono osobno w Atari800 z przechwyceniem zrzutów. W monitorze emulatora wymuszono koniec fali i koniec pierwszego odcinka, sprawdzając odpowiednio przejścia do fali 2/przesunięcia 8 oraz odcinka 2/przesunięcia 0.
 
 ## 1. Cel
-Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspiracja Amiga) na **Atari 8-bit 64 KB (800XL/65XE), PAL**, jako bootowalny **`.atr` SS/DD 180 KB** + `.xex`. Język: **Mad-Pascal + MADS**. Gra ma 4 strefy (BERLIN 1944, LA 2019, MIDDLE EAST, WAR 2420), każda 2 odcinki + boss.
+Natywny port przeglądarkowej gry **WALKER** (`walker_itch_v7`, HTML5/JS, inspiracja Amiga) na **Atari 8-bit 64 KB (800XL/65XE), PAL**, jako bootowalny **`.atr` Enhanced Density 130 KB** + `.xex`. Język: **Mad-Pascal + MADS**. Gra ma 4 strefy (BERLIN 1944, LA 2019, MIDDLE EAST, WAR 2420), każda 2 odcinki + boss.
 
 ## 2. Lokalizacje
 | Co | Gdzie |

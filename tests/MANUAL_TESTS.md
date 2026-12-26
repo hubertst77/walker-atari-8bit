@@ -34,6 +34,6 @@ Emulator lokalny / referencyjny: **Altirra** (Windows/Wine) lub **atari800** (`-
 ## HW — Real Hardware (Atari 800XL / 65XE / 130XE)
 | ID | Scenariusz | Oczekiwany wynik |
 | --- | --- | --- |
-| HW-01 | Boot z SIO2SD / FujiNet / SDrive-MAX | Czysty boot obrazu SS/DD 180 KB |
+| HW-01 | Boot z SIO2SD / FujiNet / SDrive-MAX | Czysty boot obrazu Enhanced Density 130 KB |
 | HW-02 | PAL 50 Hz vs NTSC 60 Hz | Poprawne kolory i tempo gry (akumulator / stałe prędkości) |
 | HW-03 | Stabilność DLI/VBI przez 10 min | Zero drżenia obrazu, przekłamań palety czy zwisów |

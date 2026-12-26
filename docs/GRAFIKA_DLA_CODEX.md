@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.23. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.24. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,13 +50,21 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie
+## Zamówienie (gr15.24)
 
-Zamówienie z gr15.21 jest wykonane i w grze od gr15.22: wybuch, trzej bossowie, BOMBER, PLANE, koła, gąsienice, bieg. Rysunki leżą w `art/codex/codex_sprites.py`.
+Zamówienie z gr15.21 jest wykonane i w grze od gr15.22. Wnioski: duże pola `1` w górnej części bossów zlewały się z tłem, więc większe powierzchnie rysować `2` i `3`, a `1` zostawić na cienie.
 
-Wnioski z gry na przyszłość: duże pola `1` w górnej części bossów zlewały się z tłem, więc generator rozjaśnia je o jeden stopień. Większe powierzchnie rysować `2` i `3`, a `1` zostawić na cienie.
+Pamięć w grze: wolne 241 bajtów. Na dyskietce wolne ok. 31 KB, dlatego najlepsze są rzeczy, które wczytują się razem ze strefą i zastępują poprzednie. Punkty 1 i 2 nie zajmują pamięci na obrazki, potrzebują tylko trochę kodu od Claude.
 
-Wolnych jest 116 bajtów, czyli dwie klatki człowieka. Nowe klatki wymagają najpierw zwolnienia pamięci. Bez kosztu można poprawiać istniejące rysunki w tych samych rozmiarach: SPECIAL (nogi jak w nowym biegu), HELI, DRONE, wagony pociągu (TRAIN).
+Kolejność od najlepszego efektu:
+
+1. **Własne pojazdy w każdej strefie.** Dziś ciężarówka, czołg, śmigłowiec, samolot i bombowiec wyglądają wszędzie tak samo. Berlin zostaje jak jest. Do narysowania dla Los Angeles, Bliskiego Wschodu i War 2420, w tych samych rozmiarach: TRUCK 24 x 12, TANK 16 x 12, HELI 16 x 12 (2 klatki), PLANE 20 x 8, BOMBER 28 x 12. Pomysły: LA to opancerzona furgonetka i wóz szturmowy; Bliski Wschód to pick-up z karabinem i stary czołg; 2420 to poduszkowiec i czołg na niskich gąsienicach. Koła ciężarówki (3 ostatnie wiersze) i gąsienice czołgu (3 ostatnie wiersze) oddać w dwóch klatkach. W 2420 zamiast samolotu lata DRONE, więc PLANE tam niepotrzebny. Nazwy: `TRUCK_1`, `TRUCK_2`, `TRUCK_3` i tak dalej, numer to strefa. Zacząć od samych TRUCK i TANK dla jednej strefy, Claude sprawdzi je w grze przed resztą.
+2. **Obrazki między strefami**, tak jak ekran tytułowy: 160 x 144, 4 kolory, po jednym przed każdą strefą (Berlin, LA, Bliski Wschód, 2420). Mieści się 5. Bez napisów w obrazku, tekst wstawi gra. Do każdego podać 4 kolory Atari.
+3. **Błysk z lufy czołgu**: druga klatka górnej części TANK, 16 x 6, strzał i cofnięta lufa.
+4. **Ogień na wraku**: 8 x 8, 3 klatki w pętli, kolory `2` i `3`.
+5. **Poprawki bez kosztu**, te same rozmiary: SPECIAL (nogi jak w nowym biegu), HELI (widoczna kabina i ogon), DRONE, wagony pociągu.
+
+Punkty 3 i 4 razem to ok. 145 bajtów, wejdą obok siebie.
 
 ## Czego nie rysować
 

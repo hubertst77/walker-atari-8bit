@@ -1,3 +1,15 @@
+# Walker 0.3.0-gr15.24
+
+- Nowe dźwięki broni i wybuchów. Karabin ma krótki trzask i uderzenie zamiast zjeżdżającego tonu, wybuch ma huk i dudnienie przez 0,75 s zamiast 0,4 s, przegrzanie syczy jak para. Wysokość szumu jest lekko losowa, więc strzały nie brzmią identycznie.
+- Karabin robota gra na innym kanale niż wybuchy, więc słychać go także w trakcie wybuchu.
+- Obraz dyskietki ma 130 KB (Enhanced Density, 1040 sektorów po 128 bajtów) zamiast 180 KB. To format stacji Atari 1050.
+- Trafienia w maszyny idą z jednej tablicy w asm, co zwolniło 254 bajty.
+- Nowy dokument docs/ANALIZA_ASM.md: pomiar, gdzie idzie czas, i lista rzeczy do przepisania.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Dźwięk zmierzony (głośność, barwa, długość), ale nikt go jeszcze nie ocenił ze słuchu. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.23
 
 - Naprawione zamarzanie gry, które mogło się rzadko zdarzyć przy przejściu do następnej fali: adres przerwania obrazu był zmieniany w dwóch krokach i przerwanie mogło trafić między nie. Błąd był też w starszych wersjach.

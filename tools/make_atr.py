@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Create a bootable Atari 8-bit .atr disk image (no DOS overhead).
 
-Supported layouts:
-  - ssdd: 180 KB (720 sectors, sectors 1..3 = 128 B, sectors 4..720 = 256 B)
-  - dsdd: 360 KB (1440 sectors, sectors 1..3 = 128 B, sectors 4..1440 = 256 B)
+The disk is in enhanced density: 1040 sectors of 128 bytes, 130 KB, readable by
+every drive from the Atari 1050 on. The catalog and the game count in pages of
+256 bytes: page n is made of the sectors 2n and 2n + 1. Sectors 1 and 2 boot.
 
-Directory table is placed at Sector 4:
+Directory table is placed at Sector 4 (page 2):
   Header (4 bytes): magic 'WLK1'
   Entry count (1 byte)
   Reserved (3 bytes)
   Entries (16 bytes each):
     name (8 bytes ASCII, padded with spaces)
-    start_sector (2 bytes LE, 1-based)
-    sector_count (2 bytes LE)
+    start_page (2 bytes LE)
+    page_count (2 bytes LE)
     byte_length  (4 bytes LE)
 """
 import argparse
@@ -30,52 +30,36 @@ def make_atr_header(total_image_bytes: int, sector_size: int) -> bytes:
     return struct.pack("<HHHBB8x", ATR_MAGIC, w_pars, sector_size, bt_pars_high, 0)
 
 
-def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tuple[str, bytes]], bootloader_path: str | None = None):
-    if layout == "ssdd":
-        total_sectors = 720
-    elif layout == "dsdd":
-        total_sectors = 1440
-    else:
-        raise ValueError(f"Unsupported layout: {layout}")
+SECTORS = 1040
+SECTOR = 128
+PAGE = 2 * SECTOR
+PAGES = SECTORS // 2          # pages 1 .. 519, sector 1040 stays free
 
-    sector_size = 256
-    # Atari ATR standard for DD disks: sectors 1..3 are always 128 bytes in the file image!
-    boot_bytes = 3 * 128
-    data_sectors = total_sectors - 3
-    total_bytes = boot_bytes + data_sectors * sector_size
 
+def page_offset(page: int) -> int:
+    return (2 * page - 1) * SECTOR
+
+
+def build_atr(out_path: str, xex_path: str | None, blobs: list[tuple[str, bytes]], bootloader_path: str | None = None):
+    total_bytes = SECTORS * SECTOR
     img = bytearray(total_bytes)
 
-    def sector_offset(sec_1based: int) -> int:
-        if sec_1based <= 3:
-            return (sec_1based - 1) * 128
-        return boot_bytes + (sec_1based - 4) * sector_size
-
-    def write_sector(sec_1based: int, payload: bytes):
-        max_len = 128 if sec_1based <= 3 else sector_size
-        off = sector_offset(sec_1based)
-        padded = payload[:max_len].ljust(max_len, b"\x00")
-        img[off:off + max_len] = padded
+    def write_page(page: int, payload: bytes):
+        off = page_offset(page)
+        img[off:off + PAGE] = payload[:PAGE].ljust(PAGE, b"\x00")
 
     if bootloader_path and os.path.exists(bootloader_path):
         with open(bootloader_path, "rb") as f:
             boot_data = f.read()
-        for idx in range(3):
-            chunk = boot_data[idx * 128:(idx + 1) * 128]
-            if chunk:
-                write_sector(1 + idx, chunk)
+        if len(boot_data) > PAGE:
+            raise RuntimeError(f"The boot loader has {len(boot_data)} bytes, two sectors hold {PAGE}")
+        img[:len(boot_data)] = boot_data
     else:
         # Minimal boot sector placeholder
-        boot_stub = bytearray(128)
-        boot_stub[0] = 0x00
-        boot_stub[1] = 0x01
-        boot_stub[2:4] = struct.pack("<H", 0x0600)
-        boot_stub[4:6] = struct.pack("<H", 0x0606)
-        boot_stub[6] = 0x60
-        write_sector(1, bytes(boot_stub))
+        img[:7] = struct.pack("<BBHHB", 0, 1, 0x0600, 0x0606, 0x60)
 
-    # Reserve sector 4 for catalog directory
-    next_sec = 5
+    # Page 2 is the catalog
+    next_page = 3
     entries = []
 
     engine_load = 0x2000
@@ -113,38 +97,36 @@ def build_atr(out_path: str, layout: str, xex_path: str | None, blobs: list[tupl
 
     for idx_e, (name, data) in enumerate(blobs):
         name8 = name.upper().encode("ascii")[:8].ljust(8, b" ")
-        scount = (len(data) + sector_size - 1) // sector_size
-        if next_sec + scount - 1 > total_sectors:
+        pcount = (len(data) + PAGE - 1) // PAGE
+        if next_page + pcount > PAGES:
             raise RuntimeError(
-                f"Disk overflow writing {name}: need sector {next_sec + scount - 1} > {total_sectors}"
+                f"Disk overflow writing {name}: needs page {next_page + pcount - 1}, the last one is {PAGES - 1}"
             )
-        for i in range(scount):
-            chunk = data[i * sector_size:(i + 1) * sector_size]
-            write_sector(next_sec + i, chunk)
+        for i in range(pcount):
+            chunk = data[i * PAGE:(i + 1) * PAGE]
+            write_page(next_page + i, chunk)
         # For entry 0 (ENGINE), store RUNAD in bytes 12..13 for bootloader.asm
         meta_len = engine_run if (idx_e == 0 and name8 == b"ENGINE  ") else len(data)
-        entries.append((name8, next_sec, scount, meta_len))
-        next_sec += scount
+        entries.append((name8, next_page, pcount, meta_len))
+        next_page += pcount
 
-    # Write catalog directory to sector 4
+    # Write catalog directory to page 2
     dir_buf = bytearray(b"WLK1")
     dir_buf.append(len(entries))
     dir_buf.extend(struct.pack("<HB", engine_load, 0))
     for name8, start_s, count_s, blen in entries:
         dir_buf.extend(struct.pack("<8sHHI", name8, start_s, count_s, blen))
-    if len(dir_buf) > sector_size:
-        raise RuntimeError(f"Directory overflows sector 4 ({len(dir_buf)} > {sector_size})")
-    write_sector(4, bytes(dir_buf))
+    if len(dir_buf) > SECTOR:
+        raise RuntimeError(f"Directory overflows page 2 ({len(dir_buf)} > {SECTOR})")
+    write_page(2, bytes(dir_buf))
 
-    header = make_atr_header(total_bytes, sector_size)
+    header = make_atr_header(total_bytes, SECTOR)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(header)
         f.write(img)
 
-    used_kb = ((next_sec - 1) * sector_size) / 1024.0
-    cap_kb = (total_bytes) / 1024.0
-    print(f"Wrote {out_path} ({layout.upper()}): {len(entries)} entries, {used_kb:.1f} / {cap_kb:.1f} KB used ({next_sec - 1}/{total_sectors} sectors)")
+    print(f"Wrote {out_path}: {len(entries)} entries, {next_page}/{PAGES} pages used")
 
 
 def collect_assets(assets_root: str, pictures: bool) -> list[tuple[str, bytes]]:
@@ -162,7 +144,6 @@ def collect_assets(assets_root: str, pictures: bool) -> list[tuple[str, bytes]]:
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--layout", choices=["ssdd", "dsdd"], default="dsdd")
     ap.add_argument("--xex", default=None)
     ap.add_argument("--bootloader", default=None)
     ap.add_argument("--assets", default=os.path.join(root, "assets_bin"))
@@ -170,7 +151,7 @@ def main():
     ap.add_argument("--no-pictures", action="store_true", help="disk for the tests: no title to click away")
     args = ap.parse_args()
     blobs = collect_assets(args.assets, not args.no_pictures)
-    build_atr(args.out, args.layout, args.xex, blobs, bootloader_path=args.bootloader)
+    build_atr(args.out, args.xex, blobs, bootloader_path=args.bootloader)
 
 
 if __name__ == "__main__":

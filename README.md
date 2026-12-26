@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.23
+# Walker 0.3.0-gr15.24
+
+- Nowe dźwięki broni i wybuchów. Karabin ma krótki trzask i uderzenie zamiast zjeżdżającego tonu, wybuch ma huk i dudnienie przez 0,75 s zamiast 0,4 s, przegrzanie syczy jak para. Wysokość szumu jest lekko losowa, więc strzały nie brzmią identycznie.
+- Karabin robota gra na innym kanale niż wybuchy, więc słychać go także w trakcie wybuchu.
+- Obraz dyskietki ma 130 KB (Enhanced Density, 1040 sektorów po 128 bajtów) zamiast 180 KB. To format stacji Atari 1050.
+- Trafienia w maszyny idą z jednej tablicy w asm, co zwolniło 254 bajty.
+- Nowy dokument docs/ANALIZA_ASM.md: pomiar, gdzie idzie czas, i lista rzeczy do przepisania.
+
+## Poprzednio, 0.3.0-gr15.23
+
 
 - Naprawione zamarzanie gry, które mogło się rzadko zdarzyć przy przejściu do następnej fali: adres przerwania obrazu był zmieniany w dwóch krokach i przerwanie mogło trafić między nie. Błąd był też w starszych wersjach.
 - Żołnierz, który doszedł na pozycję, staje w rozkroku i celuje, a przy strzale widać błysk z karabinu. Wcześniej stał w pozie biegu.
@@ -244,7 +253,7 @@ Osobny prototyp GR.8 z PMG i czterema DLI na ramkę. [Opis, testy i pomiary](doc
 
 # Walker — Atari 8-bit Port (.atr / .xex)
 
-Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bit 64 KB (800XL / 65XE), PAL** w **Mad-Pascal + MADS**, jako bootowalny obraz **`.atr` SS/DD 180 KB** oraz `.xex`.
+Natywny port gry **Walker** (prototyp HTML5/JS `walker_itch_v7`) na **Atari 8-bit 64 KB (800XL / 65XE), PAL** w **Mad-Pascal + MADS**, jako bootowalny obraz **`.atr` Enhanced Density 130 KB** oraz `.xex`.
 
 Wersja: zob. [VERSION](VERSION) · historia: [CHANGELOG.md](CHANGELOG.md)
 

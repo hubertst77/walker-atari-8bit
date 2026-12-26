@@ -10,7 +10,7 @@ const names = {}, sym = n => names[n] ??= parseInt(text.match(new RegExp(`^[ \\t
 const fail = t => { console.log('[FAIL] ' + t); process.exit(1); };
 const original = rd(file), image = original.slice();
 const entry = 16 + 384 + 8 + 3 * 16;                       // fourth entry of the catalog in sector 4
-const sector = image[entry + 8] + 256 * image[entry + 9], at = 16 + 384 + 256 * (sector - 4);
+const sector = image[entry + 8] + 256 * image[entry + 9], at = 16 + 128 * (2 * sector - 1);  // a page: sectors 2n, 2n + 1
 if (String.fromCharCode(...image.subarray(entry, entry + 5)) !== 'SCORE') fail('no SCORE entry');
 
 function boot(bytes, options) {
@@ -40,7 +40,7 @@ g.lose(1337);
 g.until('nothing saved', () => g.v('BESTNEW') === 0, 400); g.frames(60); g.shot('over');
 const first = g.disk.toBytes(), disk1 = first.slice();
 if (stored(disk1) < 1337 || (stored(disk1) ^ disk1[at + 2] + 256 * disk1[at + 3]) !== 0xFFFF) fail(`sector ${sector} holds ${stored(disk1)}`);
-for (let i = 0; i < disk1.length; i++) if (disk1[i] !== original[i] && (i < at || i >= at + 256)) fail('another sector was written at ' + i);
+for (let i = 0; i < disk1.length; i++) if (disk1[i] !== original[i] && (i < at || i >= at + 128)) fail('another sector was written at ' + i);
 const best = stored(disk1), tick = g.v('FRAMECNT');
 g.frames(20); if (g.v('FRAMECNT') === tick) fail('the game stopped after writing');
 g.press(12); g.frames(60);

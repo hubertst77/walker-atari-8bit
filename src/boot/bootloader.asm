@@ -2,7 +2,8 @@
 ; Walker Atari 8-bit - Hardened SIO Boot Loader (MADS syntax, raw opt h-)
 ; Placed in sectors 1..2 (128 bytes each)
 ; - Explicitly disables Atari BASIC ROM ($A000..$BFFF = RAM)
-; - Reads directory catalog "WLK1" from sector 4 (256 bytes, DD layout)
+; - Reads directory catalog "WLK1" from sector 4 (enhanced density: 128 bytes a
+;   sector; the catalog counts pages of 256 bytes, page n = sectors 2n and 2n+1)
 ; - Reloads all DCB registers fresh before every SIOV call
 ; - Loads flat ENGINE binary to load_addr and jumps to RUNAD
 ; ============================================================================
@@ -25,7 +26,7 @@ BASICF  = $03F8
 COLDST  = $0244
 BOOTQ   = $0009
 
-DIR_BUF = $0700         ; 256-byte sector buffer for WLK1 catalog
+DIR_BUF = $0700         ; sector buffer for WLK1 catalog
 RUN_PTR = $82           ; ZP pointer (2 bytes)
 
         opt h-
@@ -48,7 +49,7 @@ start:
         lda #$00
         sta COLDST
 
-        ; Read Sector 4 (WLK1 directory catalog, 256 bytes) into DIR_BUF
+        ; Read Sector 4 (WLK1 directory catalog) into DIR_BUF
         lda #$04
         sta cur_sec
         lda #$00
@@ -57,22 +58,16 @@ start:
         sta cur_buf
         lda #>DIR_BUF
         sta cur_buf+1
-        jsr read_sector_256
+        jsr read_sector
         bmi boot_err
 
         ; Verify magic 'WLK1'
-        lda DIR_BUF+0
-        cmp #'W'
+        ldx #$03
+magic:  lda DIR_BUF,x
+        cmp wlk1,x
         bne boot_err
-        lda DIR_BUF+1
-        cmp #'L'
-        bne boot_err
-        lda DIR_BUF+2
-        cmp #'K'
-        bne boot_err
-        lda DIR_BUF+3
-        cmp #'1'
-        bne boot_err
+        dex
+        bpl magic
 
         ; Load destination address from DIR_BUF+5..6
         lda DIR_BUF+5
@@ -88,12 +83,16 @@ start:
 
         ; Entry 0 start sector & count
         lda DIR_BUF+8+8
+        asl @
         sta cur_sec
         lda DIR_BUF+8+9
+        rol @
         sta cur_sec+1
         lda DIR_BUF+8+10
+        asl @
         sta sec_left
         lda DIR_BUF+8+11
+        rol @
         sta sec_left+1
 
 load_loop:
@@ -101,10 +100,15 @@ load_loop:
         ora sec_left+1
         beq load_done
 
-        jsr read_sector_256
+        jsr read_sector
         bmi boot_err
 
+        lda cur_buf
+        eor #$80
+        sta cur_buf
+        bmi same_page       ; loads start on a page
         inc cur_buf+1
+same_page:
         inc cur_sec
         bne no_carry
         inc cur_sec+1
@@ -128,7 +132,7 @@ boot_ret:
         clc
         rts
 
-read_sector_256:
+read_sector:
         lda #$31            ; Disk drive D1:
         sta DDEVIC
         lda #$01
@@ -143,9 +147,9 @@ read_sector_256:
         sta DBUFHI
         lda #$07            ; Timeout
         sta DTIMLO
-        lda #$00
+        lda #$80            ; 128 bytes per sector
         sta DBYTLO
-        lda #$01            ; 256 bytes per sector
+        lda #$00
         sta DBYTHI
         lda cur_sec
         sta DAUX1
@@ -153,6 +157,8 @@ read_sector_256:
         sta DAUX2
         jmp SIOV
 
+wlk1:
+        dta c'WLK1'
 cur_buf:
         dta a(0)
 cur_sec:

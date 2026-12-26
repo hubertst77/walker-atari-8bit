@@ -64,10 +64,10 @@ jobs:
           cat /tmp/mads.log
           ls -lh build/walker.xex
 
-      - name: Build DS/DD ATR image
+      - name: Build ATR image (enhanced density, 130 KB)
         run: |
           python3 tools/append_panorama.py build/walker.xex
-          python3 tools/make_atr.py --layout ssdd --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
+          python3 tools/make_atr.py --bootloader build/bootloader.bin --xex build/walker.xex --out build/walker.atr
           ls -lh build/walker.xex build/walker.atr
 
       - name: Run automated smoke & memory-map tests
