@@ -311,32 +311,6 @@ HAND = {
 # Men eight pixels wide. A round helmet, a grey face and rifle and one clear step keep them
 # readable. The runners leave the last column empty: it is needed to move them.
 MEN = {
-    'SOL_0': CODEX['SOL_0'],
-    'SOL_1': CODEX['SOL_1'],
-    'SOL_FLIP': """
-        ...333..
-        .2.223..
-        .3..22..
-        .33.33..
-        ..33333.
-        ...33.3.
-        ...33.2.
-        ..3333..
-        .33..3..
-        .3...33.
-        """,
-    'SOL_FLIP2': """
-        ..333...
-        ..322.2.
-        ..22..3.
-        ..33.33.
-        .33333..
-        .3.33...
-        .2.33...
-        ..3333..
-        ..3..33.
-        .33...3.
-        """,
     'PARA_0': """
         ..3333..
         .333333.
@@ -366,9 +340,121 @@ MEN = {
         ..22.2..
         """,
 }
-# Between the stride (SOL_0) and the straight leg (SOL_1): the rear leg leaves the ground, the
-# knee swings forward. Needed only while the game starts, which makes the moved pictures.
-MEN_STEPS = CODEX['STEP_1'], CODEX['STEP_3']
+# The man on the rope.
+CLIMB = ("""
+    ...333..
+    .2.223..
+    .3..22..
+    .33.33..
+    ..33333.
+    ...33.3.
+    ...33.2.
+    ..3333..
+    .33..3..
+    .3...33.
+    """, """
+    ..333...
+    ..322.2.
+    ..22..3.
+    ..33.33.
+    .33333..
+    .3.33...
+    .2.33...
+    ..3333..
+    ..3..33.
+    .33...3.
+    """)
+# Two steps in eight pictures, two pixels of the way each: heel, bent knee, push, both feet off the ground,
+# then the same with the other leg and the rifle raised. He sinks one line on the bent knee.
+RUN = ("""
+    ..333...
+    ..322...
+    ..22....
+    .333....
+    .332222.
+    .333....
+    ..33....
+    .2333...
+    22..33..
+    2....33.
+    """, """
+    ........
+    ..333...
+    ..322...
+    ..22....
+    .333....
+    .332222.
+    ..33....
+    .2233...
+    22.33...
+    ..333...
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .333....
+    .332222.
+    .333....
+    ..33....
+    ..3322..
+    .33..2..
+    .3..2...
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .333.22.
+    .33322..
+    .333....
+    ..33....
+    .3322...
+    33..22..
+    ........
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .333.22.
+    .33322..
+    .333....
+    ..33....
+    .3322...
+    33..22..
+    3....22.
+    """, """
+    ........
+    ..333...
+    ..322...
+    ..22....
+    .333.22.
+    .33322..
+    ..33....
+    .3322...
+    33.22...
+    ..222...
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .333....
+    .332222.
+    .333....
+    ..33....
+    ..2233..
+    .22..3..
+    .2..3...
+    """, """
+    ..333...
+    ..322...
+    ..22....
+    .333....
+    .332222.
+    .333....
+    ..33....
+    .2233...
+    22..33..
+    ........
+    """)
 # The special man of a zone while he takes aim (Berlin: grenade, L.A.: launcher), and the drone.
 SPECIAL = CODEX['SPECIAL_0'], CODEX['SPECIAL_1']
 # He has come close enough: legs apart, the rifle at his shoulder; then with the flash.
@@ -394,6 +480,58 @@ STAND = ("""
     ..333...
     .33.33..
     33...33.
+    """)
+# Every second man goes down on one knee instead; also seen while a man gets up.
+KNEEL = ("""
+    ..333...
+    ..322...
+    .3322222
+    .333.3..
+    ..33333.
+    .33..33.
+    333..33.
+    """, """
+    ..333...
+    ..322.2.
+    .3322222
+    .333.32.
+    ..33333.
+    .33..33.
+    333..33.
+    """)
+# On his way down to the street.
+DIVE = """
+    .....333
+    .....322
+    ..333222
+    33333322
+    3.333...
+    """
+# Thrown up by the shot: arms wide, level, head down.
+TOSS = ("""
+    .2..333.
+    ..3.322.
+    ..3333.3
+    ...3333.
+    ..333...
+    .33.33..
+    .3...33.
+    """, """
+    3.......
+    33.3....
+    .33333.2
+    ..3333.3
+    .33.3322
+    .3...333
+    ......33
+    """, """
+    .33...3.
+    ..33.33.
+    ...333..
+    ..3333..
+    .3.3333.
+    .3.223.3
+    ...333..
     """)
 # He has thrown himself down, the rifle points at the walker.
 PRONE = """
@@ -469,6 +607,16 @@ def by_hand(art):
     rows = art.split()
     assert len({len(r) for r in rows}) == 1, [len(r) for r in rows]
     return np.array([[int(c) if c != '.' else 0 for c in r] for r in rows]), np.array([[c != '.' for c in r] for r in rows])
+
+
+RUN_BYTES = 80         # the four unmoved pictures of a run come first
+
+
+def man_art(art):
+    """Rows of a man in colours 2 and 3 only: the game takes the shape from the high bit of a pixel."""
+    ink, solid = by_hand(art)
+    assert (ink != 1).all() and ((ink > 0) == solid).all(), art
+    return pack(ink).tobytes()
 
 
 def tank_flash(n):
@@ -700,7 +848,7 @@ def sprites():
         'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
     }
-    for name, art in (MEN | HAND).items():
+    for name, art in (MEN | HAND | {'SOL_0': RUN[0]}).items():
         s[name], SOLID[name] = by_hand(art)
     # The top of the tower stands above the street band, where colour 3 is white.
     top = s['TOWER'][:14].copy()
@@ -767,7 +915,7 @@ def build():
                  f'  STREET_ROWS = {STREET_ROWS};\n@TABLES@', src)
     src = re.sub(r'  SPR_(BOMBER|PLANE)_1_[DM]:[^;]*;\n?', '', src)      # the same as the first ones
     # One table per blast colour set, six phases of 36 bytes each.
-    src = re.sub(r'  SPR_CAR_[DM]:[^;]*;\n?', '', src)
+    src = re.sub(r'  SPR_(CAR|SOL_\w+)_[DM]:[^;]*;\n?', '', src)
     src = re.sub(r'CAR_H     = 14;.*', 'CAR_H     = 24;', src)
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
     phases = [by_hand(CODEX[f'EXPLOSION_{n}'])[0] for n in range(6)]
@@ -778,12 +926,9 @@ def build():
     src = src.rstrip() + '\n\n' + ''.join(
         f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
-    falls = b''
     for n, art in enumerate(FALLS):
-        ink, solid = by_hand(art)
-        assert ink.shape == (10, 8) and not solid[:2 * n].any()
-        falls += pack(ink[2 * n:]).tobytes() + pack(np.where(solid[2 * n:], 0, 3)).tobytes()
-    for name, art in (('FALL_ART', falls), ('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK)), ('TANK_WRECK', drawn_art(TANK_WRECK))):
+        assert not by_hand(art)[1][:2 * n].any()
+    for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK)), ('TANK_WRECK', drawn_art(TANK_WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
@@ -792,13 +937,27 @@ def build():
     fire = b''.join(pack(q).tobytes() + pack(np.where(keyline(q), 0, 3)).tobytes() for q, _ in flames)   # bright houses behind it
     assert len(fire) == 96 and not any((q[3:] == 3).any() for q, _ in flames)     # the street begins there
     src += f'  SPR_FIRE: array[0..95] of Byte = ({", ".join(map(str, fire))});\n\n'
-    for name, arts in (('SPR_SPECIAL', SPECIAL), ('SPR_STAND', STAND), ('SPR_DRONE', (DRONE,)), ('SPR_PRONE', (PRONE,))):
-        data = b''
-        for art in arts:
-            ink, solid = by_hand(art)
-            cover = keyline(ink + solid) if name == 'SPR_DRONE' else solid      # men have no black frame
-            data += pack(ink).tobytes() + pack(np.where(cover, 0, 3)).tobytes()
-        src += f'  {name}: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
+    ink, solid = by_hand(DRONE)
+    drone = pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
+    src += f'  SPR_DRONE: array[0..{len(drone) - 1}] of Byte = ({", ".join(map(str, drone))});\n\n'
+    # Men without a mask, procedure Man finds it.
+    art, consts, n = b'', '', 0
+    poses = []
+    for name, pictures in (('STAND', (STAND[0],)), ('KNEEL', (KNEEL[0],)), ('STAND_FIRE', (STAND[1],)), ('KNEEL_FIRE', (KNEEL[1],)),
+                           ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS),
+                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB)):
+        consts += f'  MAN_{name} = {n};\n'
+        for a in pictures:
+            poses.append((RUN_BYTES + len(art), len(a.split())))
+            art += man_art(a)
+            n += 1
+    art = b''.join(map(man_art, RUN[::2])) + art
+    src = src.replace('@TABLES@', consts + '@TABLES@')
+    (ROOT / 'src/generated/men.asm').write_text('; By tools/gr15.py: where the pictures MAN_* begin and how many lines they have\n'
+        'pic_lo:\n    .byte ' + ','.join(f'<(adr.MEN_ART+{at})' for at, _ in poses) +
+        '\npic_hi:\n    .byte ' + ','.join(f'>(adr.MEN_ART+{at})' for at, _ in poses) +
+        '\npic_h:\n    .byte ' + ','.join(str(h) for _, h in poses) + '\n')
+    src += f'  MEN_ART: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
     # Sniper: black recess, the man, his rifle, a ledge; the last column is the flash.
     man = np.zeros((11, 12), int)
     man[1:10, :8] = sprites()['SOL_0'][:9]
@@ -807,10 +966,6 @@ def build():
     man[10, :8] = 2
     data = pack(man).tobytes() + bytes((0, 0, 255)) * 11
     src += f'  SPR_SNIPER: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
-    # The second picture of the climber has to follow the first one, see Sprite.
-    zero = ', '.join(['$00'] * 20)
-    src = re.sub(r'(  SPR_SOL_FLIP_M:[^;]*;\n)', lambda m: m[1] + f'\n  SPR_SOL_FLIP2_D: array[0..19] of Byte = ({zero});\n'
-                 f'  SPR_SOL_FLIP2_M: array[0..19] of Byte = ({zero});\n', src)
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}
@@ -840,11 +995,8 @@ def build():
     for k, v in (('SPR_WALKER', codes), ('WALKER_INK', bytes(p[0] for p in pairs)), ('WALKER_HOLE', bytes(p[1] for p in pairs))):
         rows = ',\n    '.join(', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16))
         src += f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    {rows}\n  );\n\n'
-    steps = b''
-    for art in MEN_STEPS:
-        ink, solid = by_hand(art)
-        assert not solid[:, 7].any()
-        steps += pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
+    assert not any((by_hand(a)[0][:, 7:] > 0).any() for a in RUN)       # room to move them
+    steps = b''.join(map(man_art, RUN[1::2]))
     (ROOT / 'assets_bin/men_steps.bin').write_bytes(steps)
     drawn = sprites()
     table, at = shapes(drawn)
@@ -863,7 +1015,7 @@ def build():
             q = drawn[name]
         assets[key] = pack(q).tobytes()
         body = q + SOLID.get(name, 0)
-        assets[key[:-1] + 'M'] = (pack(np.where(body > 0, 0, 3)).tobytes() if name.startswith(('SOL', 'PARA'))
+        assets[key[:-1] + 'M'] = (pack(np.where(body > 0, 0, 3)).tobytes() if name.startswith('PARA')
                                   else machine_mask(name, body))
 
     def emit(m):

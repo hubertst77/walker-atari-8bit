@@ -1,4 +1,15 @@
-# Przekazanie 0.3.0-gr15.30
+# Przekazanie 0.3.0-gr15.31
+
+- Klawisz P zatrzymuje grę (napis PAUSE), dowolny klawisz ją wznawia. Dźwięk w tym czasie milczy.
+- Robot z tarczą poniżej 60 ma dziury w pancerzu i sypie iskrami, poniżej 30 dodatkowo dymi jak dotąd. Skrzynka z zapasami naprawia go także na obrazku.
+- Żołnierze biegną w ośmiu klatkach zamiast czterech: pełne dwa kroki, ugięcie nogi, lot nad ziemią i ruch karabinu. Co drugi strzela z klęku, padając widać rzut na ziemię, wstając klęk. Co drugi trafiony na ulicy wylatuje w powietrze i koziołkuje.
+- Rysunki ludzi nie mają już masek, gra liczy je w locie (procedura Pose). Klatka zajmuje 20 bajtów zamiast 40. Trafienia w ludzi są we wspólnej tablicy z maszynami, sterowanie w jednej tablicy kierunków.
+
+Wolne przed $9800: 59 bajtów. Na dyskietce wolne 18 stron po 256 bajtów (4,5 KB).
+
+Sprawdzone: 19 testów Atari800, testy A8 Web i nowy tests/a8web/hurt.mjs (pauza, dziury, iskry, dwa rodzaje śmierci), automat przeszedł całą kampanię. FPS z chodem i ogniem: fala 4 20,0 (gr15.30: 20,4), zagęszczona 21,3 (22,2), pociąg 22,2 (bez zmian). Liczenie masek kosztuje do 4% szybkości. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.30
 
 - Nowe rysunki od Codex: pociąg pancerny w Berlinie (działo, wagon, lokomotywa), granatnik, strzelec z wyrzutnią i dron. Rozmiary bez zmian. Zamówienie na grafikę jest w całości zrealizowane.
 - Wartości startowe fal z jednej tablicy, wspólne rysowanie wraków, ciał i obrazków z maską. Wolne 129 bajtów zamiast 25, zachowanie bez zmian.

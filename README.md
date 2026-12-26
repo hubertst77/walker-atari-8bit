@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.30
+# Walker 0.3.0-gr15.31
+
+- Klawisz P zatrzymuje grę (napis PAUSE), dowolny klawisz ją wznawia. Dźwięk w tym czasie milczy.
+- Robot z tarczą poniżej 60 ma dziury w pancerzu i sypie iskrami, poniżej 30 dodatkowo dymi jak dotąd. Skrzynka z zapasami naprawia go także na obrazku.
+- Żołnierze biegną w ośmiu klatkach zamiast czterech: pełne dwa kroki, ugięcie nogi, lot nad ziemią i ruch karabinu. Co drugi strzela z klęku, padając widać rzut na ziemię, wstając klęk. Co drugi trafiony na ulicy wylatuje w powietrze i koziołkuje.
+- Rysunki ludzi nie mają już masek, gra liczy je w locie (procedura Pose). Klatka zajmuje 20 bajtów zamiast 40. Trafienia w ludzi są we wspólnej tablicy z maszynami, sterowanie w jednej tablicy kierunków.
+
+## Poprzednio, 0.3.0-gr15.30
+
 
 - Nowe rysunki od Codex: pociąg pancerny w Berlinie (działo, wagon, lokomotywa), granatnik, strzelec z wyrzutnią i dron. Rozmiary bez zmian. Zamówienie na grafikę jest w całości zrealizowane.
 - Wartości startowe fal z jednej tablicy, wspólne rysowanie wraków, ciał i obrazków z maską. Wolne 129 bajtów zamiast 25, zachowanie bez zmian.

@@ -2,7 +2,8 @@
 """Check sniper windows, muzzle flash and restoration in both video buffers."""
 from pathlib import Path
 import tempfile
-from test_emu_gun import sprite
+import test_emu_renderer  # noqa: F401  (finds tools/)
+import gr15
 from test_emu_renderer import INPUT_CALL, change, initial_commands, run, set_view, view
 
 
@@ -12,7 +13,8 @@ def expected(sx, sy, flash, scroll, active):
     if not active:
         return pixels
     xb = sx//4
-    data, mask = sprite('SPR_SOL_0_D'), sprite('SPR_SOL_0_M')
+    data = gr15.man_art(gr15.RUN[0])
+    mask = [255 ^ (b & 0xAA | (b & 0xAA) >> 1) for b in data]
     for y in range(sy-6, sy+4):
         pixels[y, xb] = pixels[y, xb+1] = 0
     for row in range(10):

@@ -105,9 +105,7 @@ const
   SP_TRUCK    = 11;
   SP_TANK     = 12;
   SP_FLASH    = 13;
-  SP_CLIMBER  = 14;
-  SP_FALL     = 15;       { and the next three }
-  SP_FIRE     = 19;
+  SP_FIRE     = 14;
   MEN_1       = $0100;   { soldiers moved by 1..3 pixels: the unused part of the stack }
   MEN_2       = $1F60;   { and what is left behind the tilted cabs }
   LANE_SHAPE   = $A0;     { one row of a machine, unused part of the expression stack }
@@ -118,6 +116,10 @@ const
   SCR_H       = 144;
   STREET_Y    = 115;     { from here colour 3 is green }
   GY          = 128;     { ground baseline (feet level) }
+
+  HURT        = 60;      { shield below which the damage shows }
+  MAN_RUN     = 128;     { Pose: a running man }
+  TOSSED      = 240;     { fallV of a man thrown up, twelve ticks }
 
   ST_PLAY     = 0;
   ST_OVER     = 1;
@@ -140,15 +142,8 @@ const
   MAX_PENDING = 16;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
-  KEY_L       = 0;
-  KEY_J       = 1;
-  KEY_K       = 5;
-  KEY_PLUS    = 6;       { Left arrow (with or without Ctrl) }
-  KEY_STAR    = 7;       { Right arrow (with or without Ctrl) }
   KEY_RETURN  = 12;
-  KEY_I       = 13;
-  KEY_MINUS   = 14;      { Up arrow (with or without Ctrl) }
-  KEY_EQUAL   = 15;      { Down arrow (with or without Ctrl) }
+  KEY_P       = 10;
   KEY_X       = 22;
   KEY_Z       = 23;
   KEY_SPACE   = 33;
@@ -231,8 +226,8 @@ var
   dirtyW:     array[0..83] of Byte absolute $DF38;
   dirtyH:     array[0..83] of Byte absolute $DF8C;
   bossPtr: Word;
-  { Eight steps of a soldier, by his column: address of the shape, its mask follows }
-  ManShape: array[0..7] of Word absolute $01B4;
+  { Sixteen steps of a soldier, by his column: address of the shape }
+  ManShape: array[0..15] of Word absolute $01A0;
   zpSrc: Word absolute $E0;
   zpDst: Word absolute $E2;
   zpMsk: Word absolute $E4;
@@ -862,8 +857,10 @@ body_clear:
     dex
     bne body_clear
 body_cab:
-    ldy pHead
-    sty oldHead
+    lda pHead
+    sta oldHead
+    and #3
+    tay
     lda cab_lo,y
     sta $F0
     lda cab_hi,y
@@ -898,6 +895,22 @@ body_cab3:
     inx
     cpx #24
     bne body_cab3
+    lda pHead             ; 4 and more: with holes
+    cmp #4
+    bcc body_legs
+    lda pDrop
+    adc #112              ; carry is set
+    sta $F0
+    ldx #6
+body_hole:
+    lda hole_page,x
+    sta $F1
+    ldy hole_line,x
+    lda ($F0),y
+    and hole_keep,x
+    sta ($F0),y
+    dex
+    bpl body_hole
 body_legs:
     ldy pPose
     sty oldPose
@@ -931,6 +944,12 @@ body_leg3:
     cpx #24
     bne body_leg3
     jmp body_same
+hole_page:
+    .byte $9F,$9F,$9F,$9F,$9E,$9E,$9D
+hole_line:
+    .byte 17,18,19,21,17,18,19
+hole_keep:
+    .byte $CF,$8F,$CF,$F3,$3F,$9F,$F9
 cab_lo:
     .byte <PLAYERS,<TILT,<(TILT+72),<(TILT+144)
 cab_hi:
@@ -1055,6 +1074,14 @@ begin
       if splashT > 3 then pCore := 64 else pCore := 80;
     end;
   end;
+  { Sparks from a battered walker, the first heart of a blast. His holes: UpdateCrosshairPMG }
+  t := Peek($D20A);
+  if (shield < HURT) and (t < 40) and ((pCoreY or eshAct[2] or eshAct[3] or gameState) = 0) then
+  begin
+    pCoreX := (wx and $FC) + 52 + (t and 3) shl 2;
+    pCoreY := 112 + t shr 1;
+    pCore := 0;
+  end;
   if gameState = ST_OVER then pHpos0 := 0 else pHpos0 := cx + 45;
   pShotWide := shotWide;
   asm {
@@ -1083,7 +1110,12 @@ snap_top:
     sta pPose
     lda drawDrop
     sta pDrop
+    lda shield
+    cmp #HURT
     lda headPose
+    bcs snap_whole
+    adc #4
+snap_whole:
     sta pHead
   };
 end;
@@ -1236,7 +1268,7 @@ ker_more:
 far_men
     txa
     pha
-    ldx #7
+    ldx #15
 men_next:
     txa
     asl
@@ -1257,16 +1289,12 @@ men_next:
     adc #0
     sta $A4
     txa
-    and #6
+    and #14
     tay
-    lda men_from,y        ; each second pixel of the way is another phase of the step
+    lda men_from,y        ; each second pixel of the way is another picture
     sta $E0
     lda men_from+1,y
     sta $E1
-    lda #0
-    sta $E7
-    jsr men_part
-    dec $E7               ; the mask fills up with ones
     jsr men_part
 men_skip:
     dex
@@ -1275,11 +1303,18 @@ men_skip:
     tax
     rts
 men_lo:
-    .byte <adr.SPR_SOL_0_D,<MEN_1,<(MEN_1+40),<(MEN_1+100),<adr.SPR_SOL_1_D,<MEN_2,<(MEN_2+40),<(MEN_2+100)
+    .rept 4
+      .byte <(adr.MEN_ART+20*#)
+      .byte <([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80),<([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80+20),<([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80+50)
+    .endr
 men_hi:
-    .byte >adr.SPR_SOL_0_D,>MEN_1,>(MEN_1+40),>(MEN_1+100),>adr.SPR_SOL_1_D,>MEN_2,>(MEN_2+40),>(MEN_2+100)
+    .rept 4
+      .byte >(adr.MEN_ART+20*#)
+      .byte >([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80),>([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80+20),>([#/2]*[MEN_2-MEN_1]+MEN_1+[#&1]*80+50)
+    .endr
 men_from:
-    .word adr.SPR_SOL_0_D,men_step_1,adr.SPR_SOL_1_D,men_step_3
+    .word adr.MEN_ART,men_step_1,adr.MEN_ART+20,men_step_1+20
+    .word adr.MEN_ART+40,men_step_3,adr.MEN_ART+60,men_step_3+20
     ert * > $9E80-40
 men_step_1:
     ins '../assets_bin/men_steps.bin',0,40
@@ -1299,13 +1334,11 @@ men_row:
     iny
     lda ($E0),y
     sta $A1
-    lda $E7
+    lda #0
     sta $A2
     ldy $E6
 men_bit:
-    lda $E7
-    asl
-    ror $A0
+    lsr $A0
     ror $A1
     ror $A2
     dey
@@ -2424,6 +2457,22 @@ begin
   BlitMasked(xByte, topY, wb, h, Pointer(bossPtr), Pointer(bossPtr + gap));
 end;
 
+{ The same for what drives in from the left: column col - 25, the part before the edge is cut off }
+procedure BlitIn(col, topY, wb, h: Byte; gap: Word);
+begin
+  if col < 25 then
+  begin
+    blitCut := 25 - col;
+    col := 25;
+  end;
+  if blitCut < wb then
+  begin
+    Inc(bossPtr, blitCut);
+    BlitPtr(col - 25, topY, wb, h, gap);
+  end;
+  blitCut := 0;
+end;
+
 { Shape n of the table below, its mask follows it; x in pixels.
   Number SP_ANY takes the address from bossPtr. }
 procedure Sprite(n, x, y: Byte);
@@ -2492,22 +2541,20 @@ sprite_first:
     jmp sprite_ready
 sprite_lo:
     .byte 0,0,<adr.SPR_TOWER_D,<adr.SPR_MINE_D,<adr.SPR_CRATE_D
-    .byte <adr.SPR_SOL_0_D,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
-    .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,<adr.SPR_SOL_FLIP_D
-    .byte <adr.FALL_ART,<(adr.FALL_ART+40),<(adr.FALL_ART+72),<(adr.FALL_ART+96),0
+    .byte 0,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
+    .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,0
 sprite_hi:
     .byte 0,0,>adr.SPR_TOWER_D,>adr.SPR_MINE_D,>adr.SPR_CRATE_D
-    .byte >adr.SPR_SOL_0_D,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
-    .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,>adr.SPR_SOL_FLIP_D
-    .byte >adr.FALL_ART,>(adr.FALL_ART+40),>(adr.FALL_ART+72),>(adr.FALL_ART+96),0
+    .byte 0,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
+    .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,0
 sprite_w:
     .byte SOL_WB,CAR_WB,TOWER_WB,MINE_WB,CRATE_WB
     .byte SOL_WB,PARA_WB,HELI_WB,4,PLANE_WB
-    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB,2,2,2,2,2
+    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,2
 sprite_h:
     .byte SOL_H,CAR_H,TOWER_H,MINE_H,CRATE_H
     .byte SOL_H,PARA_H,HELI_H,7,PLANE_H
-    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H,10,8,6,4,8
+    .byte BOMBER_H,TRUCK_H,TANK_H,5,8
 sprite_step:               ; by width: 2 man, 4 tank, 5 plane, 6 truck, 7 bomber
     .byte $FC,$FC,$FF,$FC,$FE,$FC
 sprite_ready:
@@ -2638,10 +2685,153 @@ btw_done:
   end;
 end;
 
+{ A man, his feet on the line above base: pose n (MAN_*) at x in pixels, or MAN_RUN with the legs
+  that follow the way he has made. Men have the colours 2 and 3 only, so the high bit of a pixel
+  tells whether he covers it and no mask is stored. }
+procedure Pose(n, x, base: Byte);
+var
+  cols: Byte absolute $A3;
+  bits: Byte absolute $A4;
+  col: Byte absolute $A5;
+  w: Byte absolute $A6;
+  h: Byte absolute $A7;
+  y: Byte absolute $A8;
+begin
+  asm {
+    lda #2
+    sta w
+    ldy n
+    bmi pose_run
+    cpy #MAN_PRONE        ; the only wide one
+    bne pose_thin
+    inc w
+pose_thin:
+    lda pic_lo,y
+    sta $E0
+    lda pic_hi,y
+    sta $E1
+    lda pic_h,y
+    bne pose_high
+    icl '../src/generated/men.asm'
+pose_run:
+    lda x
+    and #2
+    beq pose_two
+    inc w
+pose_two:
+    lda x
+    and #15
+    asl
+    tay
+    lda adr.ManShape,y
+    sta $E0
+    lda adr.ManShape+1,y
+    sta $E1
+    lda x
+    and #$FC
+    sta x
+    lda #SOL_H
+pose_high:
+    sta h
+    sec
+    lda base
+    sbc h
+    sta y
+    lda x
+    and #3
+    asl
+    sta bits
+    cmp #1
+    lda w
+    adc #0
+    sta cols
+    lda x
+    lsr
+    lsr
+    sta col
+  };
+  if topShape <> 0 then Tint(x, y);
+  AddDirty(col, y, cols, h);
+  if col + cols > SCR_WB then cols := SCR_WB - col;
+  SetRow(y, col);
+  asm {
+    dec w
+    dec cols
+man_row:
+    lda $E0
+    sta $E4
+    lda $E1
+    sta $E5
+    lda bits
+    beq man_lay
+    lda #0
+    sta LANE_SHAPE+2
+    ldy w
+man_take:
+    lda ($E0),y
+    sta LANE_SHAPE,y
+    dey
+    bpl man_take
+    ldy bits
+man_move:
+    lsr LANE_SHAPE
+    ror LANE_SHAPE+1
+    ror LANE_SHAPE+2
+    dey
+    bne man_move
+    sty $E5
+    lda #LANE_SHAPE
+    sta $E4
+man_lay:
+    ldy cols
+man_byte:
+    lda ($E4),y
+    beq man_none
+    and #$AA
+    sta $E6
+    lsr
+    ora $E6
+    eor #$FF
+    and ($E2),y
+    ora ($E4),y
+    sta ($E2),y
+man_none:
+    dey
+    bpl man_byte
+    sec
+    lda $E0
+    adc w
+    sta $E0
+    bcc man_source
+    inc $E1
+man_source:
+    inc y
+    lda y
+    cmp #103              ; below the row 102 all buffers go on without a gap
+    bcs man_next
+    sta SETROW.Y
+    lda col
+    sta SETROW.XB
+    jsr SETROW
+    jmp man_count
+man_next:
+    clc
+    lda $E2
+    adc #40
+    sta $E2
+    bcc man_count
+    inc $E3
+man_count:
+    dec h
+    bne man_row
+  };
+end;
+
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
-  { A star of 8x5 pixels, then its mask }
+  { Lines above the street. He stays in the band where colour 3 is his uniform. }
+  TossUp: array[0..11] of Byte = (2, 4, 5, 6, 7, 7, 7, 6, 5, 4, 3, 1);
 var
   i, j, wf, sxb, r: Byte;
   ry: SmallInt;
@@ -2740,17 +2930,26 @@ begin
   for i := 0 to 1 do
     if (fallY[i] <> 0) and (fallM[i] = 0) then
     begin
-      { The speed is the clock of the four pictures. In the air he is first thrown back,
-        then hangs limp. }
-      r := fallV[i] and 6;
-      topShape := SHP_FALL0;
-      if fallV[i] > 7 then r := 0;
-      if fallV[i] > 13 then
+      r := fallV[i];
+      if r >= TOSSED then
       begin
-        r := 6;
-        topShape := SHP_FALL3;
+        { Thrown up from the street }
+        r := r - TOSSED;
+        Pose(MAN_TOSS + r shr 2, fallX[i], GY + 1 - TossUp[r]);
+      end
+      else
+      begin
+        { The speed is the clock of the four pictures. In the air he is first thrown back,
+          then hangs limp. }
+        topShape := SHP_FALL0;
+        if r > 13 then
+        begin
+          r := 6;
+          topShape := SHP_FALL3;
+        end
+        else if r > 7 then r := 0;
+        Pose(MAN_FALL + r shr 1, fallX[i], fallY[i] + SOL_H);
       end;
-      Sprite(SP_FALL + r shr 1, fallX[i], fallY[i] + r);
     end;
 
   { Paratroopers }
@@ -2876,32 +3075,71 @@ draw_done:
   };
 
   { Infantry }
-  for i := 0 to MAX_SOL - 1 do
-    if solAct[i] <> 0 then
-    begin
-      { Eight pictures: the legs follow the way he has made }
-      r := solX[i];
-      bossPtr := ManShape[r and 7];
-      if (i = 0) and (specOn <> 0) and (solCd[0] < 25) then
-      begin
-        bossPtr := Word(@SPR_SPECIAL);
-        if zoneNum <> 0 then Inc(bossPtr, 40);
-      end;
-      sxb := 2 + (r and 2) shr 1;
-      if (r and 3 = 0) and (r + 24 >= wx) and ((i <> 0) or (specOn = 0)) then
-      begin
-        bossPtr := Word(@SPR_STAND);
-        if solCd[i] > 51 then Inc(bossPtr, 40);
-      end;
-      j := SOL_H;
-      if solCd[i] > 127 then
-      begin
-        bossPtr := Word(@SPR_PRONE);
-        sxb := 3;
-        j := 5;
-      end;
-      BlitPtr(r shr 2, GY + 1 - j, sxb, j, sxb * j);
-    end;
+  asm {
+    lda #0
+    sta i
+sol_draw:
+    ldy i
+    lda adr.solAct,y
+    beq sol_next
+    lda adr.solX,y
+    sta r
+    lda adr.solCd,y
+    bpl sol_up
+    ldy #MAN_KNEEL        ; down, flat on the street, up on one knee
+    cmp #128+5
+    bcc sol_pose
+    ldy #MAN_PRONE
+    cmp #128+42
+    bcc sol_pose
+    ldy #MAN_DIVE
+    bne sol_pose
+sol_up:
+    cpy #0
+    bne sol_man
+    ldy specOn
+    beq sol_man
+    cmp #25
+    bcs sol_run
+    ldy #MAN_SPECIAL
+    lda zoneNum
+    beq sol_pose
+    iny
+    bne sol_pose
+sol_man:
+    lda r
+    and #3
+    bne sol_run
+    clc
+    lda r
+    adc #24
+    cmp wx
+    bcc sol_run
+    ldy i                 ; in front of the walker they stand or kneel by turns
+    lda adr.solCd,y
+    cmp #52
+    tya
+    and #1
+    bcc sol_aim
+    adc #MAN_STAND_FIRE-1
+sol_aim:
+    tay
+    bpl sol_pose
+sol_run:
+    ldy #MAN_RUN
+sol_pose:
+    sty POSE.N
+    lda r
+    sta POSE.X
+    lda #GY+1
+    sta POSE.BASE
+    jsr POSE
+sol_next:
+    inc i
+    lda i
+    cmp #MAX_SOL
+    bne sol_draw
+  };
 
   { Armored Train Boss (5 cars) }
   if (trainAct <> 0) and (zoneNum <> 0) then
@@ -2910,19 +3148,8 @@ draw_done:
     r := bossPar[0];
     for i := 0 to 1 do
     begin
-      sxb := bossCol + i * r;
       bossPtr := BOSS + i * r * bossPar[1];
-      if sxb < 16 then
-      begin
-        blitCut := 16 - sxb;
-        sxb := 16;
-      end;
-      if blitCut < r then
-      begin
-        Inc(bossPtr, blitCut);
-        BlitPtr(sxb - 16, bossRow, r, bossPar[1], 2 * r * bossPar[1]);
-      end;
-      blitCut := 0;
+      BlitIn(bossCol + 9 + i * r, bossRow, r, bossPar[1], 2 * r * bossPar[1]);
     end;
   end
   else if trainAct <> 0 then
@@ -2937,21 +3164,8 @@ draw_done:
           if i = 4 then bossPtr := BOSS + 480
           else if odd(i) then bossPtr := BOSS + 240;
           if trainIn <> 0 then
-          begin
             { Cut at the left edge while it drives in }
-            sxb := carSx[i] shr 2 + 25 - trainIn;
-            if sxb < 25 then
-            begin
-              blitCut := 25 - sxb;
-              sxb := 25;
-            end;
-            if blitCut < CAR_WB then
-            begin
-              Inc(bossPtr, blitCut);
-              BlitPtr(sxb - 25, GY - CAR_H + 1, CAR_WB, CAR_H, CAR_WB * CAR_H);
-            end;
-            blitCut := 0;
-          end
+            BlitIn(carSx[i] shr 2 + 25 - trainIn, GY - CAR_H + 1, CAR_WB, CAR_H, CAR_WB * CAR_H)
           else
           begin
             Sprite(SP_CAR, carSx[i], GY - CAR_H + 1);
@@ -2995,8 +3209,7 @@ draw_done:
         Inc(j, 2);
       end;
     end;
-    flap := 4;
-    Sprite(SP_CLIMBER, climberX, climberY);
+    Pose(MAN_CLIMB + (frameCnt and 4) shr 2, climberX, climberY + SOL_H);
   end;
 
   if bombTimer > 0 then
@@ -3014,9 +3227,11 @@ draw_done:
       sxb := bombX[i];
       r := bombY[i];
       AddDirty(sxb shr 2, r, 1, 3);
-      PlotPixel(sxb, r, 2);
-      PlotPixel(sxb, r + 1, 3);
-      PlotPixel(sxb, r + 2, 1);
+      for j := 3 downto 1 do
+      begin
+        PlotPixel(sxb, r, j);
+        Inc(r);
+      end;
     end;
 
   { Animated sprite explosions }
@@ -3147,7 +3362,7 @@ end;
 const
   T_MOVE = 0; T_CLEAR = 1; T_OVER = 2; T_BOMB = 3; T_BOSS = 4; T_HOT = 5;
   T_LEG = 6; T_WAVE = 7; T_LIVES = 8; T_HEAT = 9; T_SHIELD = 10; T_SCORE = 11;
-  T_LOAD = 12; T_FIRE = 13;      { these two replace each other; the pictures bring their own texts }
+  T_LOAD = 12; T_FIRE = 13; T_PAUSE = 14;      { these two replace each other; the pictures bring their own texts }
 
 { Text number n at its place. hudPos stays behind it. }
 procedure HudText(n: Byte);
@@ -3222,6 +3437,8 @@ hud_texts:
     .byte $4C,$4F,$41,$44,$49,$4E,$47,0    ; LOADING
     .word HUD_ADDR+17*40+15
     .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
+    .word HUD_ADDR+17*40+1
+    .byte $50,$41,$55,$53,$45,0    ; PAUSE
 hud_end:
   };
 end;
@@ -3728,6 +3945,7 @@ begin
       begin
         fallY[i] := GY - 9;
         fallV[i] := 0;
+        if bodyNo <> 0 then fallV[i] := TOSSED;     { every second one is thrown up }
       end;
       fallM[i] := machine;
       Exit;
@@ -3743,7 +3961,12 @@ begin
     if fallY[i] <> 0 then
     begin
       Inc(fallV[i]);
-      if fallV[i] > 8 then fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
+      if fallV[i] >= TOSSED then
+      begin
+        if fallX[i] <> 0 then Dec(fallX[i]);
+        if fallV[i] < TOSSED + 12 then Continue;
+      end
+      else if fallV[i] > 8 then fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
       if (fallM[i] <> 0) and (fallV[i] and 3 = 0) then SpawnExplosion(fallX[i] + 4, fallY[i] + 5);
       if (fallV[i] > 7) and (fallY[i] >= GY - 11) then
       begin
@@ -4205,28 +4428,27 @@ begin
 end;
 
 procedure UpdateInput;
+const
+  { Bits of the joystick for the codes 0..15: L J K + * and I - = }
+  KeyDir: array[0..15] of Byte = (8, 4, 0, 0, 0, 2, 4, 8, 0, 0, 0, 0, 0, 1, 1, 2);
 var
   heldKey, latchKey: Byte;
   kept: Word;
 begin
-  if (STICK0 and 4) = 0 then if cx > 6 then Dec(cx, 3);
-  if (STICK0 and 8) = 0 then if cx < 152 then Inc(cx, 3);
-  if (STICK0 and 1) = 0 then if cy > 12 then Dec(cy, 3);
-  if (STICK0 and 2) = 0 then if cy < GY - 4 then Inc(cy, 3);
-
   walkDir := 0;
-
+  latchKey := STICK0 xor 15;
   if (SKSTAT and 4) = 0 then
   begin
     heldKey := KBCODE and $3F;
-    if heldKey = KEY_Z then walkDir := -1
+    if heldKey < 16 then latchKey := latchKey or KeyDir[heldKey]
+    else if heldKey = KEY_Z then walkDir := -1
     else if heldKey = KEY_X then walkDir := 1
-    else if (heldKey = KEY_SPACE) and (gameState = ST_PLAY) then FirePlayerShot
-    else if (heldKey = KEY_J) or (heldKey = KEY_PLUS) then begin if cx > 6 then Dec(cx, 3); end
-    else if (heldKey = KEY_L) or (heldKey = KEY_STAR) then begin if cx < 152 then Inc(cx, 3); end
-    else if (heldKey = KEY_I) or (heldKey = KEY_MINUS) then begin if cy > 12 then Dec(cy, 3); end
-    else if (heldKey = KEY_K) or (heldKey = KEY_EQUAL) then begin if cy < GY - 4 then Inc(cy, 3); end;
+    else if (heldKey = KEY_SPACE) and (gameState = ST_PLAY) then FirePlayerShot;
   end;
+  if (latchKey and 4) <> 0 then if cx > 6 then Dec(cx, 3);
+  if (latchKey and 8) <> 0 then if cx < 152 then Inc(cx, 3);
+  if (latchKey and 1) <> 0 then if cy > 12 then Dec(cy, 3);
+  if (latchKey and 2) <> 0 then if cy < GY - 4 then Inc(cy, 3);
 
   latchKey := CH;
   if latchKey <> KEY_NONE then
@@ -4254,6 +4476,18 @@ begin
       Exit;
     end;
 {$endif}
+    if (latchKey = KEY_P) and (gameState = ST_PLAY) then
+    begin
+      { The picture stands still, any key goes on }
+      PokeyInit;
+      hudPos := HUD_ADDR + 681;
+      HudClear(23);
+      HudText(T_PAUSE);
+      repeat until CH <> KEY_NONE;
+      CH := KEY_NONE;
+      hudMessage := 255;
+      hudDirty := 1;
+    end;
     if (latchKey and $3F) = KEY_RETURN then
       if gameState <> ST_PLAY then
       begin
@@ -4466,14 +4700,15 @@ hit_no:
 end;
 
 { The shot against all machines. A table instead of a call for each: 0..2 mines, 3 and 4
-  tanks, 5 tower, 6 truck, 7 helicopter, 8 bomber, 9 plane. }
+  tanks, 5 tower, 6 truck, 7 helicopter, 8 bomber, 9 plane. The men are first: 10..12 on
+  parachutes, 13 climber, 14 and 15 in the windows, 16..21 on the street. }
 procedure HitMachines;
 const
   MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 8, 16, 16, 20, 12);
 var
   k, mx, my, struck: Byte;
 begin
-  for k := 9 downto 0 do
+  for k := 21 downto 0 do
   begin
     asm {
     lda #0
@@ -4481,11 +4716,44 @@ begin
     ldy k
     lda mach_act,y
     jsr mach_peek
-    beq mach_out
+    beq mach_skip
     ldy k
     lda mach_x,y
     jsr mach_peek
     ldy k
+    cpy #10
+    bcc mach_machine
+    adc #3                ; carry is set
+    sta mx
+    sta HIT.X
+    lda #7
+    sta HIT.RX
+    lda #9
+    sta HIT.RY
+    cpy #16
+    bcc man_above
+    lda adr.solCd-16,y
+    bpl man_upright
+    lda shotY             ; over one who lies
+    cmp #GY-7
+    bcc mach_skip
+man_upright:
+    lda #GY-5
+    bne mach_line
+man_above:
+    lda mach_y,y
+    jsr mach_peek
+    ldy k
+    cpy #14
+    bcs man_window
+    adc #6
+    bne mach_line
+man_window:
+    dec HIT.RY
+    bne mach_line
+mach_skip:
+    jmp mach_done
+mach_machine:
     clc
     adc mach_dx,y
     sta mx
@@ -4513,6 +4781,8 @@ mach_line:
     beq mach_out
     inc struck
     ldy k
+    cpy #10
+    bcs mach_dead
     lda mach_hp,y
     beq mach_dead         ; a mine
     jsr mach_peek
@@ -4543,12 +4813,17 @@ mach_low:
     rts
 mach_act:
     .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<truckAct,<towerAct,<heliAct,<bomberAct,<planeAct
+    .byte <adr.paraAct,<(adr.paraAct+1),<(adr.paraAct+2),<climberAct,<adr.snAct,<(adr.snAct+1)
+    .byte <(adr.solAct+0),<(adr.solAct+1),<(adr.solAct+2),<(adr.solAct+3),<(adr.solAct+4),<(adr.solAct+5)
 mach_x:
     .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<truckX,<towerX,<heliX,<bomberX,<planeX
+    .byte <adr.paraX,<(adr.paraX+1),<(adr.paraX+2),<climberX,<adr.snX,<(adr.snX+1)
+    .byte <(adr.solX+0),<(adr.solX+1),<(adr.solX+2),<(adr.solX+3),<(adr.solX+4),<(adr.solX+5)
 mach_hp:
     .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<truckHp,<towerHp,<heliHp,<bomberHp,<planeHp
 mach_y:
     .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-6,GY-14,<heliY,<bomberY,<planeY
+    .byte <adr.paraY,<(adr.paraY+1),<(adr.paraY+2),<climberY,<adr.snY,<(adr.snY+1)
 mach_dx:
     .byte 4,4,4,8,8,12,8,8,14,10
 mach_rx:
@@ -4559,6 +4834,13 @@ mach_done:
     };
     if struck = 1 then PokeyPlay(SFX_HIT + 6 shl 4)
     else if struck = 2 then
+    if k > 9 then
+    begin
+      if k > 15 then my := GY - 8
+      else if k > 13 then Inc(score, 50);
+      SoldierDown(mx, my);
+    end
+    else
     begin
       Destroyed(mx, my, MachPts[k]);
       if k > 6 then Drop(mx, my, 1)
@@ -4612,6 +4894,8 @@ way_shots:
     bpl way_shots
     sta pCoreY
     sta pFlash
+    lda pHead            ; level, the holes stay
+    and #4
     sta pHead
     lda panFine
     cmp target
@@ -5866,42 +6150,6 @@ tank_set:
                 hudDirty := 1;
                 Burst(eshX[j], eshY[j], 0);
               end;
-
-        { Hit infantry }
-        if shotY >= GY - 14 then
-          for j := 0 to MAX_SOL - 1 do
-            if (solAct[j] <> 0) and ((solCd[j] < 128) or (shotY > GY - 8)) then
-              if Hit(solX[j] + 4, GY - 5, 7, 9) <> 0 then
-              begin
-                solAct[j] := 0;
-                SoldierDown(solX[j] + 4, GY - 8);
-              end;
-
-        { Sniper windows at Y=54 or 68, hit radius 8 inclusive. }
-        if shotY <= 76 then
-          for j := 0 to MAX_SNIPER - 1 do
-            if snAct[j] <> 0 then
-              if Hit(snX[j] + 4, snY[j], 7, 8) <> 0 then
-              begin
-                snAct[j] := 0;
-                Inc(score, 50);
-                SoldierDown(snX[j] + 4, snY[j]);
-              end;
-
-        if climberAct <> 0 then
-          if Hit(climberX + 4, climberY + 5, 7, 9) <> 0 then
-          begin
-            climberAct := 0;
-            SoldierDown(climberX + 4, climberY + 5);
-          end;
-
-        for j := 0 to MAX_PARA - 1 do
-          if paraAct[j] <> 0 then
-            if Hit(paraX[j] + 4, paraY[j] + 6, 7, 9) <> 0 then
-            begin
-              paraAct[j] := 0;
-              SoldierDown(paraX[j] + 4, paraY[j] + 6);
-            end;
 
         HitMachines;
 

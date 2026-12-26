@@ -1,10 +1,12 @@
 # Plan do wersji 1.0
 
-Stan: 0.3.0-gr15.30. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 129 bajtów pamięci i 4,5 KB na dyskietce.
+Stan: 0.3.0-gr15.31. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolne 59 bajtów pamięci i 4,5 KB na dyskietce.
 
 ## 1. Ostatnia paczka grafiki
 
 - Codex: zamówienie zrealizowane w całości (gr15.30).
+
+- Nowe klatki żołnierzy, uszkodzenia robota i pauza: gr15.31.
 
 ## 2. Granie i strojenie
 
@@ -33,7 +35,7 @@ Bez tego nie wolno pisać, że gra działa na Atari.
 ## 5. Wydanie 1.0
 
 - Wyłączyć TRAINER (klawisze E i 1-4).
-- Instrukcja: sterowanie, wymagania (64 KB, PAL), opis wczytywania.
+- Instrukcja: sterowanie (także P, pauza), wymagania (64 KB, PAL), opis wczytywania.
 - Czysta paczka: ATR, instrukcja, zrzuty.
 - Decyzja autora, czy i gdzie publikować. Grafika tła pochodzi z wersji HTML, trzeba potwierdzić prawa do niej.
 

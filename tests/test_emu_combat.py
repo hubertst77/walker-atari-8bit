@@ -8,7 +8,7 @@ from test_emu_renderer import INPUT_CALL, change, initial_commands, read_byte, r
 CASES = {
     'soldier': (55, 123, 8, 'adr.SOLACT', {'adr.SOLACT':[1], 'adr.SOLX':[50], 'adr.SOLCD':[100]}),
     'sniper': (48, 68, 8, 'adr.SNACT', {'adr.SNACT':[1], 'adr.SNX':[44], 'adr.SNY':[68], 'adr.SNCD':[100]}),
-    'climber': (56, 95, 8, 'CLIMBERACT', {'CLIMBERACT':[1], 'CLIMBERPHASE':[0], 'CLIMBERX':[50], 'CLIMBERY':[90]}),
+    'climber': (56, 96, 8, 'CLIMBERACT', {'CLIMBERACT':[1], 'CLIMBERPHASE':[0], 'CLIMBERX':[50], 'CLIMBERY':[90]}),
     'para': (54, 57, 8, 'adr.PARAACT', {'adr.PARAACT':[1], 'adr.PARAX':[50], 'adr.PARAY':[50]}),
     'plane': (52, 44, 12, 'PLANEACT', {'PLANEACT':[1], 'PLANEX':[40], 'PLANEY':[40], 'PLANEHP':[1], 'PLANEDROP':[100]}),
     'bomber': (56, 46, 16, 'BOMBERACT', {'BOMBERACT':[1], 'BOMBERX':[40], 'BOMBERY':[40], 'BOMBERHP':[1], 'BOMBERCD':[100]}),

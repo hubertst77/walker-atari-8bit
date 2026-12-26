@@ -28,11 +28,13 @@ function picture(set) {
 }
 for (let i = 0; i < 12; i++) picture();
 const empty = picture();
-// The two phases between the drawings in memory are used while the game starts and then lost.
+// Every other picture of the run is used while the game starts and then lost.
 const STEPS = rd(new URL('../../assets_bin/men_steps.bin', import.meta.url));
 const bits = (a, w, h) => Array.from({ length: h }, (_, y) => Array.from({ length: 4 * w }, (_, x) => (a >= 0x10000 ? STEPS[a - 0x10000 + y * w + (x >> 2)] : mem(a + y * w + (x >> 2))) >> (6 - 2 * (x & 3)) & 3));
+// Men have no mask: whatever is not colour 0 covers the background.
+const shape = ink => ink.map(r => r.map(c => c ? 0 : 3));
 const KINDS = {
-  soldier: { act: 'adr.SOLACT', x: 'adr.SOLX', w: 2, h: 10, step: 1, shape: x => x & 2 ? 0x10000 + (x & 4) * 10 : sym('adr.SPR_SOL_0_D') + (x & 4) * 10, others: () => { put('SPECON', 0); put('adr.SOLCD', 50); } },
+  soldier: { act: 'adr.SOLACT', x: 'adr.SOLX', w: 2, h: 10, step: 1, man: 1, shape: x => (x & 2 ? 0x10000 : sym('adr.MEN_ART')) + (x >> 2 & 3) * 20, others: () => { put('SPECON', 0); put('adr.SOLCD', 50); } },
   tank: { act: 'adr.TANKACT', x: 'adr.TANKX', w: 4, h: 12, step: 1, shape: () => sym('adr.SPR_TANK_D'), others: () => put('adr.TANKCD', 50) },
   truck: { act: 'TRUCKACT', x: 'TRUCKX', w: 6, h: 12, step: 2, shape: () => sym('adr.SPR_TRUCK_D'), others: () => { put('TRUCKPARKED', 1); put('TRUCKCARGO', 0); } },
 };
@@ -47,7 +49,7 @@ for (const [name, k] of Object.entries(KINDS)) {
     const got = picture(() => { put(k.act, 1); put(k.x, at); k.others(); });
     // The update moves him before or after the drawing: accept the position held at the end.
     const wrong = x => {
-      const px = x - x % k.step, a = k.shape(px), ink = bits(a, k.w, k.h), hole = bits(a + k.w * k.h, k.w, k.h);
+      const px = x - x % k.step, a = k.shape(px), ink = bits(a, k.w, k.h), hole = k.man ? shape(ink) : bits(a + k.w * k.h, k.w, k.h);
       let n = 0;
       for (let y = 0; y < k.h; y++) for (let c = -8; c < 4 * k.w + 8; c++) {
         const q = (129 - k.h + y) * 160 + px + c, inside = c >= 0 && c < 4 * k.w;
@@ -60,19 +62,19 @@ for (const [name, k] of Object.entries(KINDS)) {
     drawn = [at, at + 1].find(x => wrong(x) === 0);
     if (WHEELS[name] && drawn !== undefined) (turns[drawn >> 1 & 1] ??= new Set()).add(wheels(name));
     if (drawn === undefined) fail(`${name} at ${at}: ${wrong(at)} or ${wrong(at + 1)} pixels wrong`);
-    seen.add(drawn % 8);
+    seen.add(drawn % 16);
   }
   if (WHEELS[name] && (turns[0]?.size !== 1 || turns[1]?.size !== 1 || [...turns[0]][0] === [...turns[1]][0])) fail(`${name}: wheels do not follow the way`);
-  if (seen.size < 8) fail(`${name}: only positions ${[...seen]}`);
+  if (seen.size < (k.man ? 16 : 8)) fail(`${name}: only positions ${[...seen]}`);
   report.push(`${name} by ${k.step} px`);
 }
-// Close to the walker he stands and aims; the second picture has the flash of his rifle.
-for (const cd of [40, 56]) {
-  const at = v('WX') - 24 + 3 & 0xFC, a = sym('adr.SPR_STAND') + (cd > 50 ? 40 : 0), ink = bits(a, 2, 10), hole = bits(a + 20, 2, 10);
-  const got = picture(() => { put('SPECON', 0); put('adr.SOLACT', 1); put('adr.SOLX', at); put('adr.SOLCD', cd); });
-  for (let y = 0; y < 10; y++) for (let c = 0; c < 8; c++) {
-    const q = (119 + y) * 160 + at + c;
-    if (got[q] !== (empty[q] & hole[y][c] | ink[y][c])) fail(`standing man, countdown ${cd}: pixel ${c},${y}`);
+// Close to the walker they stand or kneel and aim; the second picture has the flash of the rifle.
+for (const man of [0, 1]) for (const cd of [40, 56]) {
+  const h = man ? 7 : 10, at = v('WX') - 24 + 3 & 0xFC, a = sym('adr.MEN_ART') + 80 + (cd > 50 ? 34 : 0) + man * 20, ink = bits(a, 2, h), hole = shape(ink);
+  const got = picture(() => { put('SPECON', 0); put('adr.SOLACT', 1, man); put('adr.SOLX', at, man); put('adr.SOLCD', cd, man); });
+  for (let y = 0; y < h; y++) for (let c = 0; c < 8; c++) {
+    const q = (129 - h + y) * 160 + at + c;
+    if (got[q] !== (empty[q] & hole[y][c] | ink[y][c])) fail(`man ${man} at rest, countdown ${cd}: pixel ${c},${y}`);
   }
 }
-console.log(`[PASS] every position drawn as computed: ${report.join(', ')}, a standing man with and without the flash`);
+console.log(`[PASS] every position drawn as computed: ${report.join(', ')}, men standing and kneeling with and without the flash`);
