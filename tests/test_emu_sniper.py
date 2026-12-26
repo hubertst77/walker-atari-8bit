@@ -21,10 +21,11 @@ def expected(sx, sy, flash, scroll, active):
             i = row*2+col
             pixels[at] = (pixels[at] & mask[i]) | data[i]
     pixels[sy+4, xb] = pixels[sy+4, xb+1] = 0xAA
-    pixels[sy-2, xb+1] |= 0x0F
+    pixels[sy-1, xb+1] = 0xFF
     if flash:
-        pixels[sy-3, xb+2] |= 0xC0
-        pixels[sy-2, xb+2] |= 0x30
+        pixels[sy-2, xb+2] |= 0xC0
+        pixels[sy-1, xb+2] |= 0x30
+        pixels[sy, xb+2] |= 0xC0
     return pixels
 
 

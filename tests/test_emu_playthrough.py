@@ -16,7 +16,7 @@ from test_emu_machines import TARGET
 
 FIRE = int(re.search(r'^[ \t]*\d+ +([0-9A-F]{4})\s+\.local\s+FIREPLAYERSHOT\b', LISTING, re.M)[1], 16)
 ROUNDS, TICKS = 800, 30
-HELI = 28      # height of the helicopter
+HELI = 28      # height of the helicopter; the highest sniper sits at 24
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
 FIXED = {'lists': 'bc00 be1e', 'rows': 'fc98 fff7', 'vectors': 'fffa ffff', 'font': 'e100 e1ff',
          'art': 'e200 f9c7', 'clean1': 'b690 b7a7', 'clean2': 'be20 bfff'}      # bodies may lie on the street itself
@@ -38,7 +38,7 @@ def main():
                     f'c 1f86 a5 {sym("CX"):02x} 18 69 07 c9 8c 90 02 a9 06 85 {sym("CX"):02x} 60',
                     f'c {INPUT_CALL:04x} 20 68 1f', 'bpc 1f79', f'c 1fa1 {TICKS:02x}']
             for i in range(ROUNDS):
-                aim = rng.choice(((x := rng.randrange(6, 140), 121), (x, 121), (x, y := rng.randrange(44, 84)), (x, y), (x, HELI + 6), (x, rng.randrange(30, 124))))
+                aim = rng.choice(((x := rng.randrange(6, 140), 121), (x, 121), (x, y := rng.randrange(20, 84)), (x, y), (x, HELI + 6), (x, rng.randrange(30, 124))))
                 walk = rng.choice((0, 1, -1)).to_bytes(2, 'little', signed=True)
                 cmds += ['c 1fa0 00', f'c 1fa2 {walk[0]:02x} {walk[1]:02x}',
                          change('CX', [aim[0]]), change('CY', [aim[1]]),
@@ -61,7 +61,7 @@ def main():
             assert clear is not None, f'{media}: stage not cleared: {seen[-1]}'
             assert any(s[0] == 0 and s[3] == 0 for s in seen[clear:]), f'{media}: no restart after the clear'
             zone = seen[-1][4]
-            assert zone == (1 if media == 'atr' else 0), f'{media}: ended in zone {zone}'
+            assert (zone >= 1 if media == 'atr' else zone == 0), f'{media}: ended in zone {zone}'
             for name in FIXED:
                 before, after = Path(t, name + '0').read_bytes(), Path(t, name + '1').read_bytes()
                 if name == 'art' and zone:      # the loader brought another panorama

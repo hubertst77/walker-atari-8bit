@@ -1,4 +1,12 @@
-# Walker 0.3.0-gr15.17
+# Walker 0.3.0-gr15.18
+
+- Ludzie narysowani od nowa: hełm, twarz, karabin i wyraźny krok. Dotyczy piechoty, snajperów, spadochroniarzy, wspinacza, granatnika, strzelca z wyrzutnią i leżących.
+- Skrzynka z jasną ramką i krzyżem lepiej odcina się od tła.
+- Czołg ma własny wrak (wieża i opadnięta lufa), wrak ciężarówki jest czytelniejszy: żebra plandeki i pusta kabina.
+- Pomysły na ramkę skrzynki i osobne wraki pochodzą z paczki grafik Antigravity; same rysunki są nowe, bo paczka powstała pod starsze znaczenie kolorów.
+
+## Poprzednio, 0.3.0-gr15.17
+
 
 - Strzał leci dokładnie do celownika i tam się kończy: ostatni krok trafia co do piksela w jego środek, z małym błyskiem. Wcześniej pocisk leciał tylko w jego kierunku, z zaokrągleniem, i przelatywał dalej.
 - Pocisk leci krócej (5 kroków zamiast do 26). Wróg stojący na jego drodze nadal może oberwać, tak jak w wersji HTML.

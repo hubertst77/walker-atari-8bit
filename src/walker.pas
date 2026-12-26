@@ -3511,6 +3511,14 @@ begin
   Decal(x, 119, 6, 11, Word(@WRECK_ART));
 end;
 
+{ x is the middle of the tank }
+procedure TankWreck(x: Byte);
+begin
+  if x > 8 then x := x - 8 else x := 0;
+  smokeX := x + 4;
+  Decal(x, 119, 4, 11, Word(@TANK_WRECK));
+end;
+
 { A shot has struck the street, a man or a machine at x: half of the others nearby throw
   themselves down. They lie while solCd is 128 or more. }
 procedure Duck(x: Byte);
@@ -4358,7 +4366,9 @@ begin
     begin
       Destroyed(x, y + midY, pts);
       if pts <> 1 then
-        if y >= 100 then Wreck(x) else Drop(x, y + midY, 1);
+        if y < 100 then Drop(x, y + midY, 1)
+        else if midX = 10 then TankWreck(x)
+        else Wreck(x);
       Result := 1;
     end
     else

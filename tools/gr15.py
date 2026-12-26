@@ -245,17 +245,30 @@ BODIES = ("""
     ................
     """)
 WRECK = """
-    ......2.................
-    ......21......2.........
-    .....212.....12....2....
-    ..2..2122...2212..21....
-    ..22212222.2222122211...
-    .2112222122222112222121.
-    .22221111222212222112222
-    221222222111222222222122
-    111111111111111111111111
-    .122121122121.122112121.
-    1.1..111.11..11.1.1..1..
+    ..2..............2......
+    ..22...2........22......
+    ..2..2.2..2....22222....
+    .222.2222.22...2...22...
+    .2..2.2..2..2..2....2...
+    .22222222222222222222222
+    .21122112211221122222.22
+    222222222222222222222222
+    .11111111111111111111111
+    ..2222....2222....1..2..
+    ...22......22....11.222.
+    """
+TANK_WRECK = """
+    ................
+    ......2.........
+    .....22...2.....
+    ....2222222.....
+    ...22112222.....
+    ...2222222.22...
+    .22222222222.22.
+    2222112222222.22
+    1111111111111111
+    2.22.22.22.22.2.
+    .222222.222.22..
     """
 
 
@@ -299,50 +312,118 @@ HAND = {
         """,
     'CRATE': """
         .333333.
-        33333333
-        33233233
-        2.2..2.2
-        .2.22.2.
+        33222233
+        2......2
+        .2....2.
         ..2..2..
-        22222222
-        22233222
-        22333322
-        22233222
-        22222222
+        33333333
+        31222213
+        32133123
+        32133123
+        31222213
+        33333333
         11111111
+        """,
+}
+# Men eight pixels wide. A round helmet, a grey face and rifle and one clear step keep them
+# readable. The runners leave the last column empty: it is needed to move them.
+MEN = {
+    'SOL_0': """
+        ..333...
+        ..322...
+        ..22....
+        .33.....
+        .332222.
+        .333....
+        ..33....
+        .3.33...
+        33..3...
+        3...33..
+        """,
+    'SOL_1': """
+        ..333...
+        ..322...
+        ..22....
+        .33.....
+        .332222.
+        .333....
+        ..33....
+        ..33....
+        ..33....
+        ..333...
+        """,
+    'SOL_FLIP': """
+        ...333..
+        .2.223..
+        .3..22..
+        .33.33..
+        ..33333.
+        ...33.3.
+        ...33.2.
+        ..3333..
+        .33..3..
+        .3...33.
+        """,
+    'PARA_0': """
+        ..3333..
+        .333333.
+        33333333
+        3.3333.3
+        .1....1.
+        ..1..1..
+        ..1221..
+        .222222.
+        ...22...
+        ..2222..
+        .22..22.
+        .2....2.
+        """,
+    'PARA_1': """
+        ..3333..
+        .333333.
+        33333333
+        3.3333.3
+        .1....1.
+        ..1..1..
+        ..1221..
+        .222222.
+        ...22...
+        ...222..
+        ...2.2..
+        ..22.2..
         """,
 }
 # The special man of a zone while he takes aim (Berlin: grenade, L.A.: launcher), and the drone.
 SPECIAL = ("""
-    .2.33...
+    22.333..
+    22.322..
+    .3.22...
+    .3333...
+    ..33333.
+    ..33..2.
+    ..33....
     .3.33...
-    .33333..
-    ..3333..
-    ..33133.
-    ..333...
-    ..3133..
-    ..33.33.
-    .33..33.
-    .33...3.
+    33..3...
+    3...33..
     """, """
-    ........
-    ...33...
-    ...33...
+    ..333...
+    ..322...
     22222222
     21111112
-    .3333...
-    .33313..
-    .333333.
-    ..33.33.
-    .333.33.
+    .333.3..
+    .33333..
+    ..33....
+    .3.33...
+    33..3...
+    3...33..
     """)
 # He has thrown himself down, the rifle points at the walker.
 PRONE = """
     ......333...
-    ......3312..
-    ...333332222
-    33333333.3..
-    33.333......
+    ......322...
+    ..3333.22222
+    333.3333....
+    33...33.....
     """
 DRONE = """
     2222........2222
@@ -590,30 +671,23 @@ def shade(q):
 
 
 def sprites():
-    green = lambda p: 1 if lum(p) < 90 else 3
     # Machines on the street stay grey: colour 3 would be green there.
     line = (2.2, 1.9, 1, 1)      # keep the thin dark seams of the machines
     # Result 0 black, 1 shadow, 2 body, 3 light; see shade().
     street_grey = lambda p: 0 if lum(p) < 55 else 1 if lum(p) < 100 else 2 if lum(p) < 165 else 3
-    air = lambda p: 1 if lum(p) < 60 else 2 if lum(p) < 95 else 3
     # Aircraft: a dark belly, a body the players tint blue and a lit upper edge.
     metal = lambda p: 1 if lum(p) < 62 else 2 if lum(p) < 150 else 3
     edge = (1, 1.1, 1, 1.35)
     s = {
-        'SOL_0': small('infantry/00.png', 5, 10, 8, 10, green, 1),
-        'SOL_1': small('infantry/02.png', 5, 10, 8, 10, green, 1),
-        'SOL_FLIP': small('infantry/04.png', 5, 10, 8, 10, green, 1, flip=True),
         'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, metal, weight=edge),
         'BOMBER_1': small('bomber/01.png', 28, 12, 28, 12, metal, weight=edge),
         'PLANE_0': small('aircraft-v2/00.png', 20, 8, 20, 8, metal, weight=edge),
         'PLANE_1': small('aircraft-v2/01.png', 20, 8, 20, 8, metal, weight=edge),
-        'PARA_0': small('paratrooper/00.png', 8, 12, 8, 12, air),
-        'PARA_1': small('paratrooper/02.png', 8, 12, 8, 12, air),
         'TOWER': small('tower-v2.png', 14, 28, 16, 28, street_grey, 1, weight=line),
     }
-    for name, art in HAND.items():
+    for name, art in (MEN | HAND).items():
         s[name], SOLID[name] = by_hand(art)
     # The top of the tower stands above the street band, where colour 3 is white.
     top = s['TOWER'][:14].copy()
@@ -669,7 +743,7 @@ def build():
     src = src.rstrip() + '\n\n' + ''.join(
         f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
-    for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK))):
+    for name, art in (('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK)), ('TANK_WRECK', drawn_art(TANK_WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
@@ -684,8 +758,8 @@ def build():
     # Sniper: black recess, the man, his rifle, a ledge; the last column is the flash.
     man = np.zeros((11, 12), int)
     man[1:10, :8] = sprites()['SOL_0'][:9]
-    man[4, 6:8] = 3
-    man[3, 8] = man[4, 9] = 3
+    man[5, 4:8] = 3
+    man[4, 8] = man[5, 9] = man[6, 8] = 3
     man[10, :8] = 2
     data = pack(man).tobytes() + bytes((0, 0, 255)) * 11
     src += f'  SPR_SNIPER: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
