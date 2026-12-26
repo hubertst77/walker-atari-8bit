@@ -1,3 +1,12 @@
+# Walker 0.3.0-gr15.14
+
+- Żołnierze idą płynnie: co krok o 1 piksel. Wcześniej stali przez 4 kroki i przeskakiwali o 4 piksele. Nogi poruszają się zgodnie z przebytą drogą, a kto stoi, ten nie przebiera nogami.
+- Czołg, śmigłowiec i dron też przesuwają się co piksel, ciężarówka co 2. Samolot i bombowiec zostały przy 4 pikselach, bo ich przesuwanie za bardzo spowalnia grę.
+
+Sprawdzone: 17 testów Atari800, wszystkie testy A8 Web i nowy test tests/a8web/steps.mjs (obraz żołnierza, czołgu i ciężarówki liczony osobno dla każdej pozycji i porównany z buforem). FPS z chodem i ogniem: fala 4 19,35 (gr15.13: 20,41), zagęszczona 21,74 (24,00), pociąg 22,39 (22,39). Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.13
 
 - Każda strefa ma nowe zachowanie wroga:

@@ -12,6 +12,8 @@
   Memory map (BASIC ROM explicitly disabled via PORTB $D301 bit 1 = 1):
     $0052 - $0078, $00D4 - $00DF, $00E8 - $00EF, $00F4 - $00FF : busiest variables;
                     the OS leaves them alone while it reads the disk
+    $0100 - $01C3 : moved soldiers and their table, below the processor stack
+    $1F60 - $1FFF : three more moved soldiers
     $0400 - $047F : game state
     $0480 - $052F : entity arrays
     $0540 - $0617 : blasts for the street palette
@@ -90,6 +92,25 @@ const
   SHAPES      = $0340;   { players for soldiers and aircraft above the walker }
   BOSS        = $9800;   { 768 bytes below the missiles: boss halves or three train cars }
   HIGH_LOAD   = $A000;   { this block arrives with the program file }
+  SP_ANY      = 0;
+  SP_CAR      = 1;
+  SP_TOWER    = 2;
+  SP_MINE     = 3;
+  SP_CRATE    = 4;
+  SP_MAN      = 5;
+  SP_PARA     = 6;
+  SP_HELI     = 7;
+  SP_DRONE    = 8;
+  SP_PLANE    = 9;
+  SP_BOMBER   = 10;
+  SP_TRUCK    = 11;
+  SP_TANK     = 12;
+  SP_FLASH    = 13;
+  SP_CLIMBER  = 14;
+  MEN_1       = $0100;   { soldiers moved by 1..3 pixels: the unused part of the stack }
+  MEN_2       = $1F60;   { and what is left behind the tilted cabs }
+  LANE_SHAPE   = $A0;     { one row of a machine, unused part of the expression stack }
+  LANE_MASK    = $B0;
   TOP_END     = 111;     { player lines from here on belong to the walker }
   SCR_W       = 160;
   SCR_WB      = 40;
@@ -209,6 +230,9 @@ var
   dirtyY:     array[0..83] of Byte absolute $DEE4;
   dirtyW:     array[0..83] of Byte absolute $DF38;
   dirtyH:     array[0..83] of Byte absolute $DF8C;
+  bossPtr: Word;
+  { Eight steps of a soldier, by his column: address of the shape, its mask follows }
+  ManShape: array[0..7] of Word absolute $01B4;
   zpSrc: Word absolute $E0;
   zpDst: Word absolute $E2;
   zpMsk: Word absolute $E4;
@@ -1194,6 +1218,7 @@ ker_more:
     sta PAN_MORE,y
     dey
     bpl ker_more
+    jsr far_men
     lda #<ker_nmi
     sta $FFFA
     lda #>ker_nmi
@@ -1205,6 +1230,99 @@ ker_more:
     lda #$40
     sta $D40E
     rts
+    ; Soldiers moved by one, two and three pixels, two or three bytes wide
+far_men
+    txa
+    pha
+    ldx #7
+men_next:
+    txa
+    asl
+    tay
+    lda men_lo,x
+    sta $E2
+    sta adr.ManShape,y
+    lda men_hi,x
+    sta $E3
+    sta adr.ManShape+1,y
+    txa
+    and #3
+    beq men_skip
+    asl
+    sta $E6               ; bits to move
+    cmp #4                ; moved by one pixel he still fits in two bytes
+    lda #2
+    adc #0
+    sta $A4
+    txa
+    and #4
+    tay
+    lda men_lo,y
+    sta $E0
+    lda men_hi,y
+    sta $E1
+    lda #0
+    sta $E7
+    jsr men_part
+    dec $E7               ; the mask fills up with ones
+    jsr men_part
+men_skip:
+    dex
+    bpl men_next
+    pla
+    tax
+    rts
+men_lo:
+    .byte <adr.SPR_SOL_0_D,<MEN_1,<(MEN_1+40),<(MEN_1+100),<adr.SPR_SOL_1_D,<MEN_2,<(MEN_2+40),<(MEN_2+100)
+men_hi:
+    .byte >adr.SPR_SOL_0_D,>MEN_1,>(MEN_1+40),>(MEN_1+100),>adr.SPR_SOL_1_D,>MEN_2,>(MEN_2+40),>(MEN_2+100)
+    ert * > $9E80
+    org $9BB8              ; behind far_list
+men_part
+    lda #SOL_H
+    sta $A3
+men_row:
+    ldy #0
+    lda ($E0),y
+    sta $A0
+    iny
+    lda ($E0),y
+    sta $A1
+    lda $E7
+    sta $A2
+    ldy $E6
+men_bit:
+    lda $E7
+    asl
+    ror $A0
+    ror $A1
+    ror $A2
+    dey
+    bne men_bit
+men_put:
+    lda $A0,y
+    sta ($E2),y
+    iny
+    cpy $A4
+    bne men_put
+    clc
+    tya
+    adc $E2
+    sta $E2
+    bcc men_dst
+    inc $E3
+    clc
+men_dst:
+    lda $E0
+    adc #2
+    sta $E0
+    bcc men_src
+    inc $E1
+men_src:
+    dec $A3
+    bne men_row
+    rts
+    ert * > $9C00
     org back_kernel
 
 ker_nmi:
@@ -2190,7 +2308,6 @@ begin
     adc #32
     sta adr.topY,y
     lda x
-    and #$FC
     adc #48
     sta adr.topX,y
     lda topShape
@@ -2203,68 +2320,13 @@ tint_none:
 end;
 
 procedure DrawSniperWindow(sx, sy, flash: Byte);
-var
-  xb: Byte;
 begin
-  { SpawnWave places snipers on aligned, fully visible windows. }
+  { The third column holds the muzzle flash. The mask is black for two columns. }
   topShape := SHP_SNIPER;
   Tint(sx, sy - 5);
-  xb := sx shr 2;
-  if flash = 0 then AddDirty(xb, sy - 6, 2, 11)
-  else AddDirty(xb, sy - 6, 3, 11);
-  { SNIPER_Y keeps the window away from the row-51 gap of buffer 1.
-    The recess is black, so sprite data can be stored directly. }
-  SetRow(sy - 6, xb);
-  asm {
-    txa
-    pha
-    ldy #0
-    lda #0
-    sta ($E2),y
-    iny
-    sta ($E2),y
-    clc
-    lda $E2
-    adc #40
-    sta $E2
-    bcc sn_first_row_done
-    inc $E3
-sn_first_row_done:
-    ldx #0
-sn_window_row:
-    ldy #0
-    lda adr.SPR_SOL_0_D,x
-    sta ($E2),y
-    inx
-    iny
-    lda adr.SPR_SOL_0_D,x
-    sta ($E2),y
-    inx
-    clc
-    lda $E2
-    adc #40
-    sta $E2
-    bcc sn_stride_done
-    inc $E3
-sn_stride_done:
-    cpx #18
-    bne sn_window_row
-    ldy #0
-    lda #$AA
-    sta ($E2),y
-    iny
-    sta ($E2),y
-    pla
-    tax
-  };
-  { Rifle barrel and muzzle flash }
-  PlotPixel(sx + 6, sy - 2, 3);
-  PlotPixel(sx + 7, sy - 2, 3);
-  if flash > 0 then
-  begin
-    PlotPixel(sx + 8, sy - 3, 3);
-    PlotPixel(sx + 9, sy - 2, 3);
-  end;
+  if flash = 0 then blitCut := 1;
+  BlitMasked(sx shr 2, sy - 6, 3, 11, @SPR_SNIPER, @SPR_SNIPER[33]);
+  blitCut := 0;
 end;
 
 { Double-size caption, 12 cells of the OS ROM font. Bytes are the low
@@ -2340,12 +2402,37 @@ cap_skip:
   };
 end;
 
-{ Shape followed by its mask, x in pixels. }
-procedure Sprite(x, y, w, h: Byte; shape: Word);
+const
+  MuzzleFlash: array[0..19] of Byte = (
+    $03,$C0, $3F,$FC, $FA,$AF, $3F,$FC, $03,$C0,
+    $F0,$0F, $00,$00, $00,$00, $00,$00, $F0,$0F);
+
+{ Shape n of the table below, its mask follows it; x in pixels.
+  Number SP_ANY takes the address from bossPtr. }
+procedure Sprite(n, x, y: Byte);
 var
-  mask: Word;
+  w, h, xb, first, cols, passes: Byte;
 begin
   asm {
+    ldy n
+    lda sprite_lo,y
+    sta $E0
+    lda sprite_hi,y
+    sta $E1
+    bne sprite_known
+    lda bossPtr
+    sta $E0
+    lda bossPtr+1
+    sta $E1
+sprite_known:
+    lda sprite_h,y
+    sta h
+    lda sprite_w,y
+    sta w
+    tay
+    lda sprite_step-2,y   ; the widest ones stay on whole bytes, they would cost too much
+    and x
+    sta x
     lda #0
     ldy w
 sprite_size:
@@ -2368,38 +2455,176 @@ sprite_plain:
     ldy #2
 sprite_next:
     clc
-    lda shape
+    lda $E0
     adc $E6
-    sta shape
+    sta $E0
     bcc sprite_page
-    inc shape+1
+    inc $E1
 sprite_page:
     dey
     bne sprite_next
 sprite_first:
     sty flap
     clc
-    lda shape
+    lda $E0
     adc $E6
-    sta mask
-    lda shape+1
+    sta $E4
+    lda $E1
     adc #0
-    sta mask+1
+    sta $E5
+    jmp sprite_ready
+sprite_lo:
+    .byte 0,0,<adr.SPR_TOWER_D,<adr.SPR_MINE_D,<adr.SPR_CRATE_D
+    .byte <adr.SPR_SOL_0_D,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
+    .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,<adr.SPR_SOL_FLIP_D
+sprite_hi:
+    .byte 0,0,>adr.SPR_TOWER_D,>adr.SPR_MINE_D,>adr.SPR_CRATE_D
+    .byte >adr.SPR_SOL_0_D,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
+    .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,>adr.SPR_SOL_FLIP_D
+sprite_w:
+    .byte SOL_WB,CAR_WB,TOWER_WB,MINE_WB,CRATE_WB
+    .byte SOL_WB,PARA_WB,HELI_WB,4,PLANE_WB
+    .byte BOMBER_WB,TRUCK_WB,TANK_WB,2,SOL_WB
+sprite_h:
+    .byte SOL_H,CAR_H,TOWER_H,MINE_H,CRATE_H
+    .byte SOL_H,PARA_H,HELI_H,7,PLANE_H
+    .byte BOMBER_H,TRUCK_H,TANK_H,5,SOL_H
+sprite_step:               ; by width: 2 man, 4 tank, 5 plane, 6 truck, 7 bomber
+    .byte $FC,$FC,$FF,$FC,$FE,$FC
+sprite_ready:
   };
   if topShape <> 0 then Tint(x, y);
-  BlitMasked(x shr 2, y, w, h, Pointer(shape), Pointer(mask));
+  xb := x shr 2;
+  passes := (x and 3) shl 1;
+  if passes = 0 then BlitMasked(xb, y, w, h, Pointer(zpSrc), Pointer(zpMsk))
+  else if xb < SCR_WB then
+  begin
+    { A machine between two bytes of the screen: every row is moved to the
+      right in a short buffer and laid over the background from there. }
+    AddDirty(xb, y, w + 1, h);
+    asm {
+    txa
+    pha
+    sec
+    lda #SCR_WB
+    sbc xb
+    ldy w
+    iny
+    sty cols
+    cmp cols
+    bcs btw_whole
+    sta cols
+btw_whole:
+    sec
+    lda #8
+    sbc w
+    sta first
+    asl
+    sta btw_shape+1
+    sta btw_mask+1
+    ; Entry of the first row in the table of rows
+    clc
+    lda bufOff
+    adc y
+    sta $E6
+    lda bufOff+1
+    adc #0
+    asl $E6
+    rol
+    adc #>adr.ROW_ADDR
+    sta $E7
+btw_row:
+    ldx first
+    ldy #0
+btw_copy:
+    lda ($E0),y
+    sta LANE_SHAPE,x
+    lda ($E4),y
+    sta LANE_MASK,x
+    inx
+    iny
+    cpy w
+    bne btw_copy
+    lda #0
+    sta LANE_SHAPE+8
+    lda #$FF
+    sta LANE_MASK+8
+    ldy passes
+btw_bit:
+    clc
+    clv
+btw_shape:
+    bvc btw_s
+btw_s:
+    .rept 9
+      ror LANE_SHAPE+#
+    .endr
+    sec
+btw_mask:
+    bvc btw_m
+btw_m:
+    .rept 9
+      ror LANE_MASK+#
+    .endr
+    dey
+    bne btw_bit
+    ldy #<adr.ROW_ADDR
+    clc
+    lda ($E6),y
+    adc xb
+    sta $E2
+    iny
+    lda ($E6),y
+    adc #0
+    sta $E3
+    ldy #0
+    ldx first
+btw_lay:
+    lda ($E2),y
+    and LANE_MASK,x
+    ora LANE_SHAPE,x
+    sta ($E2),y
+    iny
+    inx
+    cpy cols
+    bne btw_lay
+    clc
+    lda $E0
+    adc w
+    sta $E0
+    bcc btw_src
+    inc $E1
+    clc
+btw_src:
+    lda $E4
+    adc w
+    sta $E4
+    bcc btw_msk
+    inc $E5
+    clc
+btw_msk:
+    lda $E6
+    adc #2
+    sta $E6
+    bcc btw_table
+    inc $E7
+btw_table:
+    dec h
+    beq btw_done
+    jmp btw_row
+btw_done:
+    pla
+    tax
+    };
+  end;
 end;
 
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
   { A star of 8x5 pixels, then its mask }
-  MuzzleFlash: array[0..19] of Byte = (
-    $03,$C0, $3F,$FC, $FA,$AF, $3F,$FC, $03,$C0,
-    $F0,$0F, $00,$00, $00,$00, $00,$00, $F0,$0F);
 var
   i, j, wf, sxb, r: Byte;
-  bossPtr: Word;
   ry: SmallInt;
 begin
   { Walker first: its box is composed from the background. Restore only
@@ -2481,16 +2706,16 @@ begin
 
   { Gun Tower }
   if towerAct <> 0 then
-    Sprite(towerX, GY - TOWER_H + 1, TOWER_WB, TOWER_H, Word(@SPR_TOWER_D));
+    Sprite(SP_TOWER, towerX, GY - TOWER_H + 1);
 
   { Mines }
   for i := 0 to MAX_MINE - 1 do
     if mineAct[i] <> 0 then
-      Sprite(mineX[i], GY - MINE_H + 1, MINE_WB, MINE_H, Word(@SPR_MINE_D));
+      Sprite(SP_MINE, mineX[i], GY - MINE_H + 1);
 
   { Supply crate }
   if crateAct <> 0 then
-    Sprite(crateX, crateY - CRATE_H, CRATE_WB, CRATE_H, Word(@SPR_CRATE_D));
+    Sprite(SP_CRATE, crateX, crateY - CRATE_H);
 
   { Men shot out of the sky }
   for i := 0 to 1 do
@@ -2498,7 +2723,7 @@ begin
     begin
       topShape := SHP_SOL0;
       flap := 2;
-      Sprite(fallX[i], fallY[i], SOL_WB, SOL_H, Word(@SPR_SOL_0_D));
+      Sprite(SP_MAN, fallX[i], fallY[i]);
     end;
 
   { Paratroopers }
@@ -2507,7 +2732,7 @@ begin
     begin
       topShape := SHP_PARA0;
       flap := 8;
-      Sprite(paraX[i], paraY[i], PARA_WB, PARA_H, Word(@SPR_PARA_0_D));
+      Sprite(SP_PARA, paraX[i], paraY[i]);
     end;
 
   { Helicopter }
@@ -2515,7 +2740,7 @@ begin
   begin
     flap := 4;
     topShape := SHP_HELI0;
-    Sprite(heliX, heliY, HELI_WB, HELI_H, Word(@SPR_HELI_0_D));
+    Sprite(SP_HELI, heliX, heliY);
   end;
 
   { Plane }
@@ -2524,13 +2749,13 @@ begin
     if zoneNum = 3 then
     begin
       topShape := SHP_DRONE;
-      Sprite(planeX, planeY, 4, 7, Word(@SPR_DRONE));
+      Sprite(SP_DRONE, planeX, planeY);
     end
     else
     begin
       flap := 2;
       topShape := SHP_PLANE;
-      Sprite(planeX, planeY, PLANE_WB, PLANE_H, Word(@SPR_PLANE_0_D));
+      Sprite(SP_PLANE, planeX, planeY);
     end;
   end;
 
@@ -2539,30 +2764,32 @@ begin
   begin
     flap := 2;
     topShape := SHP_BOMBER;
-    Sprite(bomberX, bomberY, BOMBER_WB, BOMBER_H, Word(@SPR_BOMBER_0_D));
+    Sprite(SP_BOMBER, bomberX, bomberY);
   end;
 
   { Truck }
   if truckAct <> 0 then
-    Sprite(truckX, GY - TRUCK_H + 1, TRUCK_WB, TRUCK_H, Word(@SPR_TRUCK_D));
+    Sprite(SP_TRUCK, truckX, GY - TRUCK_H + 1);
 
   { Tanks }
   for i := 0 to MAX_TANK - 1 do
     if tankAct[i] <> 0 then
-      Sprite(tankX[i], GY - TANK_H + 1, TANK_WB, TANK_H, Word(@SPR_TANK_D));
+      Sprite(SP_TANK, tankX[i], GY - TANK_H + 1);
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do
     if solAct[i] <> 0 then
     begin
-      if ((frameCnt + i) and 4) = 0 then bossPtr := 0 else bossPtr := 2 * SOL_WB * SOL_H;
-      bossPtr := bossPtr + Word(@SPR_SOL_0_D);
+      { Eight pictures: the legs follow the way he has made }
+      r := solX[i];
+      bossPtr := ManShape[r and 7];
       if (i = 0) and (specOn <> 0) and (solCd[0] < 25) then
       begin
         bossPtr := Word(@SPR_SPECIAL);
         if zoneNum <> 0 then Inc(bossPtr, 40);
       end;
-      Sprite(solX[i], GY - SOL_H + 1, SOL_WB, SOL_H, bossPtr);
+      sxb := 2 + (r and 2) shr 1;
+      BlitMasked(r shr 2, GY - SOL_H + 1, sxb, SOL_H, Pointer(bossPtr), Pointer(bossPtr + sxb * SOL_H));
     end;
 
   { Armored Train Boss (5 cars) }
@@ -2611,7 +2838,7 @@ begin
           end
           else
           begin
-            Sprite(carSx[i], GY - CAR_H + 1, CAR_WB, CAR_H, bossPtr);
+            Sprite(SP_CAR, carSx[i], GY - CAR_H + 1);
             { The train stands still: draw it over itself, do not restore the
               background below. A lost car asks for whole pictures. }
             if dirtyCnt[curBuf] <> 0 then Dec(dirtyCnt[curBuf]);
@@ -2623,7 +2850,7 @@ begin
   if (trainAct <> 0) and (muzzleT <> 0) then
   begin
     Dec(muzzleT);
-    Sprite(muzzleX - 2, muzzleY - 2, 2, 5, Word(@MuzzleFlash));
+    Sprite(SP_FLASH, muzzleX - 2, muzzleY - 2);
   end;
 
   { Gun over everything the walker passes }
@@ -2635,7 +2862,7 @@ begin
   if fireCool >= 3 then
   begin
     r := gunX[7];
-    Sprite(r - 4, gunY[7] - 2, 2, 5, Word(@MuzzleFlash));
+    Sprite(SP_FLASH, r - 4, gunY[7] - 2);
   end;
 
   { Climber & rope + attached bomb }
@@ -2651,7 +2878,7 @@ begin
         Inc(ry, 2);
       end;
     end;
-    Sprite(climberX, climberY, SOL_WB, SOL_H, Word(@SPR_SOL_FLIP_D));
+    Sprite(SP_CLIMBER, climberX, climberY);
   end;
 
   if bombTimer > 0 then
@@ -4868,7 +5095,7 @@ end;
 { Soldier 0 of Berlin and L.A.: he stops at a distance, takes aim and lets go. }
 procedure SpecialSoldier;
 begin
-  if solX[0] + 56 < wx then       { in front of a tank }
+  if (solX[0] + 56 < wx) or (solX[0] and 3 <> 0) then   { in front of a tank }
   begin
     Inc(solX[0]);
     solCd[0] := 30;

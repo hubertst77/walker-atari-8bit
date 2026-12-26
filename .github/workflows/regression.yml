@@ -71,6 +71,7 @@ jobs:
              && node $W/tests/a8web/boss.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/untouched.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/special.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
+             && node $W/tests/a8web/steps.mjs $W/build/walker-test.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && (for z in 0 1 2 3; do node $W/tests/a8web/smooth.mjs $W/build/walker-test.atr $W/build/walker.lst $z || exit 1; done) >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/best.mjs $W/build/walker.atr $W/build/walker.lst >> $W/ci_out/a8web.log 2>&1 \
              && node $W/tests/a8web/pictures.mjs $W/build/walker.atr $W/build/walker.lst $W/assets_bin/pictures.bin >> $W/ci_out/a8web.log 2>&1

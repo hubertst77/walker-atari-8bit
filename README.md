@@ -1,4 +1,10 @@
-# Walker 0.3.0-gr15.13
+# Walker 0.3.0-gr15.14
+
+- Żołnierze idą płynnie: co krok o 1 piksel. Wcześniej stali przez 4 kroki i przeskakiwali o 4 piksele. Nogi poruszają się zgodnie z przebytą drogą, a kto stoi, ten nie przebiera nogami.
+- Czołg, śmigłowiec i dron też przesuwają się co piksel, ciężarówka co 2. Samolot i bombowiec zostały przy 4 pikselach, bo ich przesuwanie za bardzo spowalnia grę.
+
+## Poprzednio, 0.3.0-gr15.13
+
 
 - Każda strefa ma nowe zachowanie wroga:
   - Berlin: grenadier staje przed robotem i rzuca granat łukiem. Wybuch zabiera 16 tarczy.

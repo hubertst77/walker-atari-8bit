@@ -14,7 +14,7 @@ from test_emu_renderer import INPUT_CALL, LISTING, ROOT, change, rolled, sym
 from test_emu_machines import TARGET
 
 FIRE = int(re.search(r'^[ \t]*\d+ +([0-9A-F]{4})\s+\.local\s+FIREPLAYERSHOT\b', LISTING, re.M)[1], 16)
-ROUNDS, TICKS = 400, 40
+ROUNDS, TICKS = 600, 40
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
 FIXED = {'lists': 'bc00 be1e', 'rows': 'fc98 fff7', 'vectors': 'fffa ffff', 'font': 'e100 e1ff',
          'art': 'e200 f9c7', 'clean1': 'b690 b7a7', 'clean2': 'be20 bfff'}      # bodies may lie on the street itself

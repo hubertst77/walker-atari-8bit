@@ -644,6 +644,14 @@ def build():
             ink, solid = by_hand(art)
             data += pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
         src += f'  {name}: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
+    # Sniper: black recess, the man, his rifle, a ledge; the last column is the flash.
+    man = np.zeros((11, 12), int)
+    man[1:10, :8] = sprites()['SOL_0'][:9]
+    man[4, 6:8] = 3
+    man[3, 8] = man[4, 9] = 3
+    man[10, :8] = 2
+    data = pack(man).tobytes() + bytes((0, 0, 255)) * 11
+    src += f'  SPR_SNIPER: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
     pat = r'\b(BG_BERLIN_DATA|SPR_\w+_[DM]):\s*array\[0\.\.\d+\]([^=]*)=\s*\((.*?)\);'
     old = {k: bytes(int(v, 16) for v in re.findall(r'\$([0-9A-Fa-f]{2})', body))
            for k, _, body in re.findall(pat, src, re.S)}
