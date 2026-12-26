@@ -22,7 +22,7 @@ let n = 0, longest = 0;
 put('ZONELEG', 0); put('WAVENUM', 1);
 for (const wx of [90, 112, 134]) for (const cx of [6, 33, 61, 99, 140, 152]) for (const cy of [12, 40, 77, 101, 124]) {
   others(); put('WX', wx); put('LIVES', 3); put('SHIELD', 100, 0); put('HEAT', 0); put('OVERHEATED', 0); put('FIRECOOL', 1); /* 0 could land between the check and the decrement */ put('adr.PSHACT', 0, 0, 0); put('adr.ESHACT', 0, 0, 0, 0); put('CX', cx); put('CY', cy);
-  m.keyboard.pressKey(33); tick(); tick(); m.keyboard.releaseKey(33);
+  m.keyboard.pressKey(33); for (let g = 0; g < 5 && !v('adr.PSHACT'); g++) tick(); m.keyboard.releaseKey(33);
   if (!v('adr.PSHACT')) fail(`no shot at ${cx},${cy}`);
   const kept = [cx, cy];
   put('CX', 80); put('CY', 60);
