@@ -2631,35 +2631,6 @@ btw_done:
   end;
 end;
 
-{ The wheels show the second picture on every other two pixels of the way. Both machines
-  share the picture in memory: it is changed only when the wanted one differs. }
-procedure Wheels(x: Byte);
-begin
-  asm {
-    lda x
-    and #2
-wheels_now:
-    cmp #0
-    beq wheels_done
-    sta wheels_now+1
-    ldy #17
-wheels_truck:
-    lda adr.SPR_TRUCK_D+54,y
-    eor adr.WHEEL_TURN,y
-    sta adr.SPR_TRUCK_D+54,y
-    dey
-    bpl wheels_truck
-    ldy #11
-wheels_tank:
-    lda adr.SPR_TANK_D+36,y
-    eor adr.WHEEL_TURN+18,y
-    sta adr.SPR_TANK_D+36,y
-    dey
-    bpl wheels_tank
-wheels_done:
-  };
-end;
-
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
@@ -2745,15 +2716,6 @@ begin
       DrawSniperWindow(snX[i], snY[i], r);
     end;
 
-  { Gun Tower }
-  if towerAct <> 0 then
-    Sprite(SP_TOWER, towerX, GY - TOWER_H + 1);
-
-  { Mines }
-  for i := 0 to MAX_MINE - 1 do
-    if mineAct[i] <> 0 then
-      Sprite(SP_MINE, mineX[i], GY - MINE_H + 1);
-
   { Supply crate }
   if crateAct <> 0 then
     Sprite(SP_CRATE, crateX, crateY - CRATE_H);
@@ -2784,50 +2746,97 @@ begin
       Sprite(SP_PARA, paraX[i], paraY[i]);
     end;
 
-  { Helicopter }
-  if heliAct <> 0 then
-  begin
-    flap := 4;
-    topShape := SHP_HELI;
-    Sprite(SP_HELI, heliX, heliY);
-  end;
-
-  { Plane }
-  if planeAct <> 0 then
-  begin
-    if zoneNum = 3 then
-    begin
-      topShape := SHP_DRONE;
-      Sprite(SP_DRONE, planeX, planeY);
-    end
-    else
-    begin
-      topShape := SHP_PLANE;
-      Sprite(SP_PLANE, planeX, planeY);
-    end;
-  end;
-
-  { Bomber }
-  if bomberAct <> 0 then
-  begin
-    topShape := SHP_BOMBER;
-    Sprite(SP_BOMBER, bomberX, bomberY);
-  end;
-
-  { Truck }
-  if truckAct <> 0 then
-  begin
-    Wheels(truckX);
-    Sprite(SP_TRUCK, truckX, GY - TRUCK_H + 1);
-  end;
-
-  { Tanks }
-  for i := 0 to MAX_TANK - 1 do
-    if tankAct[i] <> 0 then
-    begin
-      Wheels(tankX[i]);
-      Sprite(SP_TANK, tankX[i], GY - TANK_H + 1);
-    end;
+  { All machines, from the plane down to the mines, by the tables of HitMachines }
+  asm {
+    lda #9
+    sta i
+draw_machine:
+    ldy i
+    lda HITMACHINES.mach_act,y
+    jsr HITMACHINES.mach_peek
+    beq draw_next
+    ldy i
+    lda HITMACHINES.mach_x,y
+    jsr HITMACHINES.mach_peek
+    sta SPRITE.X
+    ldy i
+    lda draw_sprite,y
+    cpy #9
+    bne draw_known
+    ldy zoneNum
+    cpy #3
+    bne draw_plane
+    lda #SHP_DRONE
+    sta topShape
+    lda #SP_DRONE
+    bne draw_air
+draw_plane:
+    ldy #9
+draw_known:
+    cpy #7
+    bcc draw_ground
+    pha
+    lda draw_shape-7,y
+    sta topShape
+    pla
+    cpy #7
+    bne draw_air
+    ldy #4               ; the rotor
+    sty flap
+draw_air:
+    sta SPRITE.N
+    ldy i
+    lda HITMACHINES.mach_y,y
+    jsr HITMACHINES.mach_peek
+    jmp draw_it
+draw_ground:
+    sta SPRITE.N
+    cmp #SP_TRUCK        ; and the tanks
+    bcc draw_still
+    jsr draw_wheels
+draw_still:
+    lda draw_top,y
+draw_it:
+    sta SPRITE.Y
+    jsr SPRITE
+draw_next:
+    dec i
+    bpl draw_machine
+    jmp draw_done
+draw_sprite:
+    .byte SP_MINE,SP_MINE,SP_MINE,SP_TANK,SP_TANK,SP_TRUCK,SP_TOWER,SP_HELI,SP_BOMBER,SP_PLANE
+draw_top:
+    .byte GY-MINE_H+1,GY-MINE_H+1,GY-MINE_H+1,GY-TANK_H+1,GY-TANK_H+1,GY-TRUCK_H+1,GY-TOWER_H+1
+draw_shape:
+    .byte SHP_HELI,SHP_BOMBER,SHP_PLANE
+draw_wheels:
+    ; The wheels show the second picture on every other two pixels of the way. Both machines
+    ; share the picture in memory: it is changed only when the wanted one differs.
+    lda SPRITE.X
+    and #2
+wheels_now:
+    cmp #0
+    beq draw_turned
+    sta wheels_now+1
+    ldy #17
+wheels_truck:
+    lda adr.SPR_TRUCK_D+54,y
+    eor adr.WHEEL_TURN,y
+    sta adr.SPR_TRUCK_D+54,y
+    dey
+    bpl wheels_truck
+    ldy #11
+wheels_tank:
+    lda adr.SPR_TANK_D+36,y
+    eor adr.WHEEL_TURN+18,y
+    sta adr.SPR_TANK_D+36,y
+    dey
+    bpl wheels_tank
+draw_turned:
+    ldy i
+    rts
+draw_done:
+  };
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do
@@ -3093,8 +3102,7 @@ end;
 const
   T_MOVE = 0; T_CLEAR = 1; T_OVER = 2; T_BOMB = 3; T_BOSS = 4; T_HOT = 5;
   T_LEG = 6; T_WAVE = 7; T_LIVES = 8; T_HEAT = 9; T_SHIELD = 10; T_SCORE = 11;
-  T_FIRE = 12; T_AIM = 13; T_WALK = 14; T_BEST = 15; T_FINAL = 16; T_FIRE2 = 17;
-  T_LOAD = 18;
+  T_LOAD = 12; T_FIRE = 13;      { these two replace each other; the pictures bring their own texts }
 
 { Text number n at its place. hudPos stays behind it. }
 procedure HudText(n: Byte);
@@ -3116,6 +3124,9 @@ hud_skip:
     dec n
     jmp hud_find
 hud_found:
+    jsr hud_print
+    jmp hud_end
+hud_print:
     jsr hud_next
     sta hudPos
     jsr hud_next
@@ -3123,7 +3134,7 @@ hud_found:
 hud_write:
     jsr hud_next
     bne hud_put
-    jmp hud_end
+    rts
 hud_put:
     sta HUDCHAR.CH
     jsr HUDCHAR
@@ -3162,20 +3173,10 @@ hud_texts:
     .byte $53,$48,$44,0    ; SHD
     .word HUD_ADDR+17*40+24
     .byte $53,$43,$4F,$52,$45,0    ; SCORE
-    .word HUD_ADDR+4*40+15
-    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
-    .word HUD_ADDR+12*40+3
-    .byte $53,$54,$49,$43,$4B,$20,$2D,$20,$41,$49,$4D,$2F,$46,$49,$52,$45,0    ; STICK - AIM/FIRE
-    .word HUD_ADDR+12*40+27
-    .byte $5A,$2F,$58,$20,$2D,$20,$57,$41,$4C,$4B,0    ; Z/X - WALK
-    .word HUD_ADDR+4*40+28
-    .byte $42,$45,$53,$54,$20,0    ; BEST 
-    .word HUD_ADDR+4*40+10
-    .byte $46,$49,$4E,$41,$4C,$20,$53,$43,$4F,$52,$45,$20,0    ; FINAL SCORE 
-    .word HUD_ADDR+14*40+15
-    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
-    .word HUD_ADDR+17*40+1
+    .word HUD_ADDR+17*40+16
     .byte $4C,$4F,$41,$44,$49,$4E,$47,0    ; LOADING
+    .word HUD_ADDR+17*40+15
+    .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
 hud_end:
   };
 end;
@@ -3469,7 +3470,7 @@ begin
   if (bestNew = 0) or (pictBase = 0) then Exit;
   bestNew := 0;
   BeforeDisk;
-  zoneSec := pictBase + 46;
+  zoneSec := pictBase + 138;
   DiskSector($57);
   AfterDisk;
 end;
@@ -4246,15 +4247,21 @@ begin
         SaveBest;
         if (gameState = ST_CLEAR) and (zoneBase <> 0) then
         begin
-          if (zoneNum = 3) and (pictBase <> 0) then
+          kept := (zoneNum + 1) and 3;
+          if pictBase <> 0 then
           begin
-            RecordBest;
-            SaveBest;
-            ShowPicture(1);
+            if kept = 0 then
+            begin
+              RecordBest;
+              SaveBest;
+              ShowPicture(1);
+            end;
+            ShowPicture(kept + 2);       { loads the zone as well }
             InitHud;
             sdmctl := $3E;
-          end;
-          LoadZone((zoneNum + 1) and 3);
+          end
+          else LoadZone(kept);
+          kept := 0;
           if zoneNum <> 0 then kept := score;
         end;
         ResetGame;
@@ -4447,7 +4454,7 @@ end;
   tanks, 5 tower, 6 truck, 7 helicopter, 8 bomber, 9 plane. }
 procedure HitMachines;
 const
-  MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 16, 8, 16, 20, 12);
+  MachPts: array[0..9] of Byte = (1, 1, 1, 20, 20, 8, 16, 16, 20, 12);
 var
   k, mx, my, struck: Byte;
 begin
@@ -4520,19 +4527,19 @@ mach_low:
     lda ($E0),y
     rts
 mach_act:
-    .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<towerAct,<truckAct,<heliAct,<bomberAct,<planeAct
+    .byte <adr.mineAct,<(adr.mineAct+1),<(adr.mineAct+2),<adr.tankAct,<(adr.tankAct+1),<truckAct,<towerAct,<heliAct,<bomberAct,<planeAct
 mach_x:
-    .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<towerX,<truckX,<heliX,<bomberX,<planeX
+    .byte <adr.mineX,<(adr.mineX+1),<(adr.mineX+2),<adr.tankX,<(adr.tankX+1),<truckX,<towerX,<heliX,<bomberX,<planeX
 mach_hp:
-    .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<towerHp,<truckHp,<heliHp,<bomberHp,<planeHp
+    .byte 0,0,0,<adr.tankHp,<(adr.tankHp+1),<truckHp,<towerHp,<heliHp,<bomberHp,<planeHp
 mach_y:
-    .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-14,GY-6,<heliY,<bomberY,<planeY
+    .byte GY-4,GY-4,GY-4,GY-6,GY-6,GY-6,GY-14,<heliY,<bomberY,<planeY
 mach_dx:
-    .byte 4,4,4,8,8,8,12,8,14,10
+    .byte 4,4,4,8,8,12,8,8,14,10
 mach_rx:
-    .byte 7,7,7,11,11,9,13,9,15,11
+    .byte 7,7,7,11,11,13,9,9,15,11
 mach_ry:
-    .byte 6,6,6,9,9,17,9,9,9,7
+    .byte 6,6,6,9,9,9,17,9,9,7
 mach_done:
     };
     if struck = 1 then PokeyPlay(SFX_HIT + 6 shl 4)
@@ -6055,34 +6062,60 @@ pict_flip:
   };
   sdlstl := DL_ADDR;
   sdmctl := $22;
+  HudText(T_LOAD);
+  curBuf := 1;           { LoadZone leaves the picture where it is }
   zoneSec := pictBase + n * 23;
-  if n = 0 then
-  begin
-    color0 := $24;
-    color1 := $86;
-    for i := T_FIRE to T_WALK do HudText(i);
-  end
-  else
-  begin
-    color0 := $92;
-    color1 := $98;
-    HudText(T_FINAL);
-    HudScore6(score);
-    HudText(T_FIRE2);
-  end;
-  color2 := $0E;
-  Poke(DLI_ADDR + 21, color1);
-  Poke(DLI_ADDR + 16, $0E);
+  asm {
+    ldy #0               ; all black until the picture is complete
+    jsr pict_ink
+  };
   LoadBlock(SCREEN_ADDR, 4080);
   LoadBlock(SCREEN_P2, 1680);
+  asm {
+    ldy #$0E
+    jsr pict_ink
+    lda #<(SECTOR+146)   ; the texts, up to an address of 0
+    sta $E4
+    lda #>(SECTOR+146)
+    sta $E5
+pict_text:
+    jsr HUDTEXT.hud_print
+    ldy #1
+    lda ($E4),y
+    bne pict_text
+    jmp pict_lit
+pict_ink:                ; Y is the brightest colour, 0 blackens the others as well
+    sty $02C6
+    sty DLI_ADDR+16
+    lda SECTOR+144
+    cpy #0
+    bne pict_dark
+    tya
+pict_dark:
+    sta $02C4
+    lda SECTOR+145
+    cpy #0
+    bne pict_light
+    tya
+pict_light:
+    sta $02C5
+    sta DLI_ADDR+21
+    rts
+pict_lit:
+  };
+  if n = 1 then HudScore6(score);
   if n = 0 then
   begin
     { The sector behind the pictures }
-    zoneSec := pictBase + 46;
+    zoneSec := pictBase + 138;
     LoadBlock(Word(@best), 4);
     if (best xor bestCheck) <> $FFFF then best := 0;
-    HudText(T_BEST);
     HudScore6(best);
+  end;
+  if n > 1 then
+  begin
+    if n - 2 <> zoneNum then LoadZone(n - 2);
+    HudText(T_FIRE);
   end;
   PokeyInit;
   CH := KEY_NONE;
@@ -6140,7 +6173,11 @@ zero_low:
   InstallDLI;
   PokeyInit;
   PokeyTick;
-  if pictBase <> 0 then ShowPicture(0);
+  if pictBase <> 0 then
+  begin
+    ShowPicture(0);
+    ShowPicture(2);
+  end;
   SaveStreet;          { its second part was the disk buffer }
   sdmctl := 0;
   color0 := $04;
