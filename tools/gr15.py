@@ -5,6 +5,7 @@ Writes src/generated/stage1_assets.inc and assets_bin/high_ram.bin, the block th
 InstallKernel copies under the OS ROM: walker players, lower panorama rows, street.
 """
 from pathlib import Path
+import ast
 import functools
 import re
 import numpy as np
@@ -73,40 +74,33 @@ ZONES = (
     ('WAR   ', 'war', (0x94, 0x98, 0x9C), 0x9A, 0x2A, 1),
 )
 ZONE_SECTORS = 48                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss
-# art box, half width in bytes, height, shades, hp, ticks between shots, muzzle x, y, name
+# half width in bytes, height, hp, ticks between shots, muzzle x, y, name
 BOSSES = (
-    (None, 0, 0, (), 0, 0, 0, 0, 'ARMORED TRAIN '),
-    ((80, 58, 571, 281), 6, 32, (36, 52, 78), 36, 46, 38, 5, 'SIEGE DOZER   '),
-    ((97, 344, 520, 556), 5, 36, (40, 50, 64), 40, 62, 22, 4, 'ROCKET CARRIER'),
-    ((73, 630, 536, 807), 6, 32, (34, 46, 76), 44, 42, 46, 18, 'ASSAULT SHIP  '),
+    (0, 0, 0, 0, 0, 0, 'ARMORED TRAIN '),
+    (6, 32, 36, 46, 38, 5, 'SIEGE DOZER   '),
+    (5, 36, 40, 62, 22, 4, 'ROCKET CARRIER'),
+    (6, 32, 44, 42, 46, 18, 'ASSAULT SHIP  '),
 )
+
+
+# Drawings by Codex: a table of names and rows of text, read as data and never run.
+CODEX = ast.literal_eval((ART / 'codex/codex_sprites.py').read_text().split('S = ', 1)[1])
 
 
 def boss_sprite(n):
     """Left and right half: data, data, mask, mask. The train car sits there in Berlin."""
-    box, half, h, cuts = BOSSES[n][:4]
-    im = Image.open(HTML / 'enemies/zone-bosses.png').convert('RGBA').crop(box)
-    px = np.asarray(im).astype(int)
-    lum_ = .3 * px[..., 0] + .59 * px[..., 1] + .11 * px[..., 2]
-    on = px[..., 3] > 127
-    cuts = np.percentile(lum_[on], cuts)
-    w = half * 8
-    q, solid = np.zeros((h, w), int), np.zeros((h, w), bool)
-    for r in range(h - 1):
-        for c in range(w - 2):
-            cell = (slice(int(r * px.shape[0] / (h - 1)), int(np.ceil((r + 1) * px.shape[0] / (h - 1)))),
-                    slice(int(c * px.shape[1] / (w - 2)), int(np.ceil((c + 1) * px.shape[1] / (w - 2)))))
-            if on[cell].mean() < .45:
-                continue
-            votes = np.bincount(np.digitize(lum_[cell][on[cell]], cuts), minlength=4) * [1.15, 1, 1, 1.3]
-            q[r + 1, c + 1], solid[r + 1, c + 1] = votes.argmax(), True
-    if n < 3:                    # stands on the street, where colour 3 belongs to the soldiers
-        q[115 - (129 - h):] = np.minimum(q[115 - (129 - h):], 2)
-    if n == 1:                   # the barrel is too thin to survive the shrinking
-        q[4, 27:38], q[5, 27:38], solid[4:6, 27:38] = 3, 2, True
-        q[3:7, 34:37], solid[3:7, 34:37] = 3, True
-        solid[7:12, 25:36] = True   # no flames of the background under it
-    key = np.asarray(Image.fromarray((solid * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
+    half, h = BOSSES[n][:2]
+    q, solid = by_hand(CODEX[(None, 'BOSS_DOZER', 'BOSS_CARRIER', 'BOSS_SHIP')[n]])
+    assert q.shape == (h, half * 8)
+    # The first two stand on the street, where colour 3 belongs to the soldiers.
+    assert n == 3 or q[115 - (129 - h):].max() < 3
+    if n < 3:                    # the shade 1 is the colour of the view behind them: one step up
+        top = q[:115 - (129 - h)]
+        if n == 2:               # and dark glass in the cab, it would turn as light as the body
+            glass = q[12:17, 25:35]
+            glass[glass == 1] = 0
+        top[top > 0] = np.minimum(top[top > 0] + 1, 3)
+    key = keyline(solid)
     d, m = pack(q), pack(np.where(key, 0, 3))
     return b''.join(a.tobytes() for a in (d[:, :half], d[:, half:], m[:, :half], m[:, half:]))
 
@@ -305,9 +299,11 @@ TANK_WRECK = """
 
 
 # The crate and the tower come from Codex (Walker Plus, sprites.py).
-# Vehicles drawn by hand for this size: . empty, 0 black, 1 shadow, 2 metal, 3 the colour of
+# Vehicles and aircraft drawn by hand for this size: . empty, 0 black, 1 shadow, 2 metal, 3 the colour of
 # the army (white above the street). They drive to the right.
 HAND = {
+    'BOMBER_0': CODEX['BOMBER'],
+    'PLANE_0': CODEX['PLANE'],
     'TRUCK': """
         ..33333333333333........
         .3333333333333333.2222..
@@ -391,30 +387,8 @@ HAND = {
 # Men eight pixels wide. A round helmet, a grey face and rifle and one clear step keep them
 # readable. The runners leave the last column empty: it is needed to move them.
 MEN = {
-    'SOL_0': """
-        ..333...
-        ..322...
-        ..22....
-        .33.....
-        .332222.
-        .333....
-        ..33....
-        .3.33...
-        33..3...
-        3...33..
-        """,
-    'SOL_1': """
-        ..333...
-        ..322...
-        ..22....
-        .33.....
-        .332222.
-        .333....
-        ..33....
-        ..33....
-        ..33....
-        ..333...
-        """,
+    'SOL_0': CODEX['SOL_0'],
+    'SOL_1': CODEX['SOL_1'],
     'SOL_FLIP': """
         ...333..
         .2.223..
@@ -470,29 +444,7 @@ MEN = {
 }
 # Between the stride (SOL_0) and the straight leg (SOL_1): the rear leg leaves the ground, the
 # knee swings forward. Needed only while the game starts, which makes the moved pictures.
-MEN_STEPS = ("""
-    ..333...
-    ..322...
-    ..22....
-    .33.....
-    .332222.
-    .333....
-    ..33....
-    .333....
-    33.3....
-    ...33...
-    """, """
-    ..333...
-    ..322...
-    ..22....
-    .33.....
-    .332222.
-    .333....
-    ..33....
-    ..3333..
-    ..3..3..
-    .33.....
-    """)
+MEN_STEPS = CODEX['STEP_1'], CODEX['STEP_3']
 # The special man of a zone while he takes aim (Berlin: grenade, L.A.: launcher), and the drone.
 SPECIAL = ("""
     22.333..
@@ -604,7 +556,7 @@ def zone_info(n, pano):
     info = list(VIEWS) + [s[i][k] for i in (0, 1) for k in (0, 1) for s in spots]
     info = bytes(info + [*shades, road, men]) + name.encode()
     assert len(info) == 51
-    _, half, h, _, hp, wait, mx, my, title = BOSSES[n]
+    half, h, hp, wait, mx, my, title = BOSSES[n]
     return info + bytes((half, h, hp, wait, mx, my)) + title.encode()
 
 
@@ -776,8 +728,6 @@ def sprites():
     s = {
         'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
         'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
-        'BOMBER_0': small('bomber/00.png', 28, 12, 28, 12, metal, weight=edge),
-        'PLANE_0': small('aircraft-v2/00.png', 20, 8, 20, 8, metal, weight=edge),
     }
     for name, art in (MEN | HAND).items():
         s[name], SOLID[name] = by_hand(art)
@@ -808,7 +758,7 @@ def shapes(drawn):
     for n in '01':
         men['PARA' + n] = drawn['PARA_' + n] == 2
     air = {'HELI0': ('HELI_0', 'helicopter-v2/00.png', 2), 'HELI1': ('HELI_1', 'helicopter-v2/02.png', 2),
-           'PLANE': ('PLANE_0', 'aircraft-v2/00.png', 2), 'BOMBER': ('BOMBER_0', 'bomber/00.png', 4)}
+           'PLANE': ('PLANE_0', 'PLANE_0', 2), 'BOMBER': ('BOMBER_0', 'BOMBER_0', 4)}
     air = {n: tint(drawn[d], SOLID[f], k) for n, (d, f, k) in air.items()}
     air['DRONE'] = tint(*by_hand(DRONE), 2)
     table, at = bytes(1), {}            # number 0 means none
@@ -831,10 +781,11 @@ def build():
     src = re.sub(r'  SPR_CAR_[DM]:[^;]*;\n?', '', src)
     src = re.sub(r'CAR_H     = 14;.*', 'CAR_H     = 24;', src)
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
-    phases = [explosion(n, 12, 12) for n in range(6)]
+    phases = [by_hand(CODEX[f'EXPLOSION_{n}'])[0] for n in range(6)]
     exp = {'SPR_EXPA_D': phases}     # the game derives the street set, see StreetBlasts
     exp = {k: b''.join(pack(q).tobytes() for q in v) for k, v in exp.items()}
-    exp['SPR_EXP_M'] = b''.join(pack(np.where(keyline(q), 0, 3)).tobytes() for q in phases)
+    exp['SPR_EXP_M'] = b''.join(pack(np.where(keyline(q) if n < 3 else q > 0, 0, 3)).tobytes()
+                                 for n, q in enumerate(phases))     # no black frame around splinters and smoke
     src = src.rstrip() + '\n\n' + ''.join(
         f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
@@ -845,6 +796,13 @@ def build():
         falls += pack(ink[2 * n:]).tobytes() + pack(np.where(solid[2 * n:], 0, 3)).tobytes()
     for name, art in (('FALL_ART', falls), ('BODY_ART', b''.join(map(drawn_art, BODIES))), ('WRECK_ART', drawn_art(WRECK)), ('TANK_WRECK', drawn_art(TANK_WRECK))):
         src += f'  {name}: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
+    # What turns the lowest three rows of the truck, then of the tank into their second picture.
+    turn = b''
+    for name, wheels in (('TRUCK', 'TRUCK_WHEELS'), ('TANK', 'TANK_TRACKS')):
+        (a, on), (b, on2) = by_hand(HAND[name]), by_hand(CODEX[wheels])
+        assert (on[-3:] == on2).all()       # one mask serves both
+        turn += (pack(a[-3:]) ^ pack(b)).tobytes()
+    src += f'  WHEEL_TURN: array[0..{len(turn) - 1}] of Byte = ({", ".join(map(str, turn))});\n\n'
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
@@ -943,19 +901,6 @@ def build():
     (ROOT / 'assets_bin/high_ram.bin').write_bytes(high)
     (ROOT / 'assets_bin/campaign.bin').write_bytes(b''.join(map(zone_blob, range(len(ZONES)))))
     return assets, pano, players
-
-
-def explosion(n, h, w):
-    y, x = np.mgrid[0:h, 0:w]
-    d = np.hypot((x - w / 2 + .5) / (w / 2), (y - h / 2 + .5) / (h / 2))
-    rng = np.random.default_rng(20 + n)
-    d = d + rng.uniform(-.16, .16, d.shape)
-    if n == 0: return np.where(d < .45, 3, 0)
-    if n == 1: return np.where(d < .6, 3, np.where(d < .85, 2, 0))
-    if n == 2: return np.where(d < .35, 2, np.where(d < .8, 3, np.where(d < 1, 2, 0)))
-    if n == 3: return np.where(d < .45, 0, np.where(d < .75, 2, np.where(d < 1, 3, 0)))
-    if n == 4: return np.where((d > .55) & (d < 1.05) & (rng.random(d.shape) < .5), 2, 0)
-    return np.where((d > .7) & (d < 1.15) & (rng.random(d.shape) < .22), 1, 0)
 
 
 def view(offset, pano=None):

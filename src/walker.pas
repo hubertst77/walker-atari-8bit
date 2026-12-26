@@ -2631,6 +2631,35 @@ btw_done:
   end;
 end;
 
+{ The wheels show the second picture on every other two pixels of the way. Both machines
+  share the picture in memory: it is changed only when the wanted one differs. }
+procedure Wheels(x: Byte);
+begin
+  asm {
+    lda x
+    and #2
+wheels_now:
+    cmp #0
+    beq wheels_done
+    sta wheels_now+1
+    ldy #17
+wheels_truck:
+    lda adr.SPR_TRUCK_D+54,y
+    eor adr.WHEEL_TURN,y
+    sta adr.SPR_TRUCK_D+54,y
+    dey
+    bpl wheels_truck
+    ldy #11
+wheels_tank:
+    lda adr.SPR_TANK_D+36,y
+    eor adr.WHEEL_TURN+18,y
+    sta adr.SPR_TANK_D+36,y
+    dey
+    bpl wheels_tank
+wheels_done:
+  };
+end;
+
 procedure DrawEntities;
 const
   ShotInk: array[0..3] of Byte = ($F0, $3C, $0F, $03);
@@ -2787,12 +2816,18 @@ begin
 
   { Truck }
   if truckAct <> 0 then
+  begin
+    Wheels(truckX);
     Sprite(SP_TRUCK, truckX, GY - TRUCK_H + 1);
+  end;
 
   { Tanks }
   for i := 0 to MAX_TANK - 1 do
     if tankAct[i] <> 0 then
+    begin
+      Wheels(tankX[i]);
       Sprite(SP_TANK, tankX[i], GY - TANK_H + 1);
+    end;
 
   { Infantry }
   for i := 0 to MAX_SOL - 1 do

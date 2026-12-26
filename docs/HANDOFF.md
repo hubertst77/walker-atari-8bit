@@ -1,4 +1,15 @@
-# Przekazanie 0.3.0-gr15.21
+# Przekazanie 0.3.0-gr15.22
+
+- Trzej bossowie są narysowani ręcznie przez Codex zamiast pomniejszani z wersji HTML: wieża i gąsienice spychacza, wyrzutnia i kabina ciężarówki, dysze statku. Dwaj naziemni są o jeden odcień jaśniejsi niż w paczce, bo ich ciemny kolor był taki sam jak tło.
+- Wybuch to 6 rysowanych klatek od Codex: błysk, kula ognia, pierścień, rozpad, odłamki, dym. Odłamki i dym nie mają już czarnych plam wokół.
+- Koła ciężarówki i gąsienice czołgu ruszają się podczas jazdy i stoją, gdy pojazd stoi.
+- Nowe sylwetki samolotu i bombowca; żołnierze w biegu mają drugą nogę w innym kolorze.
+
+Wolne przed $9800: 48 bajtów.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web; steps.mjs sprawdza też, że koła zmieniają się razem z drogą. Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.21
 
 - Trafiony żołnierz nie zamienia się od razu w ciało: odrzuca go, uginają mu się nogi, osuwa się i pada (4 obrazki, 0,32 s). Pomysł, tempo i trzy nowe ciała pochodzą z paczki Walker GR15 Motion od Codex, cztery pozy są narysowane w stylu obecnych żołnierzy.
 - Strącony snajper, spadochroniarz i wspinacz najpierw odchyla się do tyłu, a potem spada bezwładnie. Zachowuje kolor wojska.
