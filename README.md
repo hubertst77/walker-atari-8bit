@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.15
+# Walker 0.3.0-gr15.16
+
+- Żołnierze, spadochroniarze i ludzik na robocie nie mają już czarnej otoczki.
+- Krwi jest dużo mniej: małe plamy pod ciałami zamiast szerokich kałuż. Ciała leżą w kolorze munduru.
+- Spokojniejsze tła: drobne plamki, które na dużym ekranie wyglądały jak szum, zlały się z otoczeniem (Berlin poniżej 7 pikseli, Bliski Wschód poniżej 5, Los Angeles i War 2420 poniżej 3).
+
+## Poprzednio, 0.3.0-gr15.15
+
 
 - Żołnierze kładą się pod ostrzałem. Gdy pocisk robota uderzy w ulicę albo trafi kogoś obok, mniej więcej połowa żołnierzy w promieniu kilku kroków pada na ziemię na ok. 2 s. Leżący nie idzie i nie strzela, ale trudniej go trafić: strzał nad nim chybia. Potem wstaje i walczy dalej.
 - Grenadier i żołnierz z wyrzutnią nie kładą się.

@@ -5,6 +5,7 @@ Writes src/generated/stage1_assets.inc and assets_bin/high_ram.bin, the block th
 InstallKernel copies under the OS ROM: walker players, lower panorama rows, street.
 """
 from pathlib import Path
+import functools
 import re
 import numpy as np
 from PIL import Image, ImageFilter
@@ -24,6 +25,31 @@ def pack(q):
     return (q[:, 0::4] << 6 | q[:, 1::4] << 4 | q[:, 2::4] << 2 | q[:, 3::4]).astype(np.uint8)
 
 
+def calm(q, least):
+    """Melt spots of fewer than `least` pixels into what surrounds them: on a big screen
+    they look like noise. Pixels are twice as wide as high, so spots join sideways and down."""
+    q = q.copy()
+    h, w = q.shape
+    for size in range(1, least):
+        seen = np.zeros(q.shape, bool)
+        for y0, x0 in np.ndindex(h, w):
+            if seen[y0, x0]:
+                continue
+            spot, edge, seen[y0, x0] = [(y0, x0)], [], True
+            for y, x in spot:
+                for y1, x1 in ((y, x - 1), (y, x + 1), (y - 1, x), (y + 1, x)):
+                    if 0 <= y1 < h and 0 <= x1 < w:
+                        if q[y1, x1] != q[y0, x0]:
+                            edge.append(q[y1, x1])
+                        elif not seen[y1, x1]:
+                            seen[y1, x1] = True
+                            spot.append((y1, x1))
+            if len(spot) <= size:
+                q[tuple(np.array(spot).T)] = np.bincount(edge).argmax()
+    return q
+
+
+@functools.lru_cache
 def panorama():
     """352 px of the ruined street, which repeats every 356 px in the original."""
     im = Image.open(ART / 'berlin-route-mono.png').convert('L').crop((100, 0, 452, 192))
@@ -32,7 +58,7 @@ def panorama():
     p = np.pad(q, 1, mode='edge')
     left, right, up, down = p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]
     lone = (q != left) & (q != right) & (q != up) & (q != down)
-    q = np.where(lone, left, q)
+    q = calm(np.where(lone, left, q), 7)
     # Colour 3 is green in the street band; soldiers own it there.
     q[115:] = np.minimum(q[115:], 2)
     return q
@@ -182,41 +208,41 @@ def train_cars():
 # Painted into the street: 0 transparent. Rows 124..134 for bodies, colour 3 is the
 # uniform down to row 128 and blood below. Rows 119..129 for wrecks, no colour 3.
 BODIES = ("""
-    .....11.........
-    ....1331..11....
-    .11.1331.1331...
-    1331133331331...
-    133133313331131.
-    .333333333331...
-    ..3333333333333.
-    33333333333333..
-    ...333333.3333..
-    ....333....33...
-    .....33.........
+    ................
+    ................
+    ............33..
+    ...33.333333.3..
+    .33..333333.....
+    .....3333333....
+    .......3333.....
+    ................
+    ................
+    ................
+    ................
     """, """
-    ........11......
-    ..11...1331.....
-    .1331..13311....
-    .13313333313311.
-    1311333133113331
-    ...33333333333..
-    .33333333333333.
-    ..3333333333333.
-    ...333.33333....
-    ...33...333.....
-    .........3......
+    ................
+    ....33..........
+    ....33.....3....
+    ......333333.33.
+    .......33333...3
+    ....33333.......
+    ..33333333......
+    ....333.........
+    ................
+    ................
+    ................
     """, """
     ................
     ................
-    ....3...........
-    .11..1331..3.11.
-    1331133131133131
-    .33333333333333.
-    3333333333333333
-    3333333333333333
-    .33333333333333.
-    3.333.3333.333..
-    ...3...33....3.3
+    ................
+    ....3.....33....
+    .333.333333..33.
+    ...33333333.3...
+    .33333.3333333..
+    ....3....333....
+    ................
+    ................
+    ................
     """)
 WRECK = """
     ......2.................
@@ -361,6 +387,7 @@ def drawn_art(art):
     return pack(q).tobytes()
 
 
+@functools.lru_cache
 def zone_panorama(art):
     """176 px of route a and 176 px of route b; 1.4 art pixels each, ground at row 119."""
     halves = []
@@ -377,6 +404,7 @@ def zone_panorama(art):
         near = np.stack([p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]])
         lone = np.all(near != q, axis=0)
         q = np.where(lone, np.sort(near, axis=0)[1], q)
+    q = calm(q, 5 if art == 'me' else 3)      # small windows stay lit
     # The dithered road would hide soldiers: keep only broad horizontal patches.
     road = np.asarray(Image.fromarray((np.minimum(q[119:133], 1) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur((6, 1))))
     q[119:133] = road > 150
@@ -650,7 +678,8 @@ def build():
         data = b''
         for art in arts:
             ink, solid = by_hand(art)
-            data += pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
+            cover = keyline(ink + solid) if name == 'SPR_DRONE' else solid      # men have no black frame
+            data += pack(ink).tobytes() + pack(np.where(cover, 0, 3)).tobytes()
         src += f'  {name}: array[0..{len(data) - 1}] of Byte = ({", ".join(map(str, data))});\n\n'
     # Sniper: black recess, the man, his rifle, a ledge; the last column is the flash.
     man = np.zeros((11, 12), int)
@@ -709,6 +738,8 @@ def build():
         key_ = keyline(body)
         if name.startswith(('HELI', 'PLANE', 'BOMBER')):      # no black frame in front of a bright sky
             key_ = thin_line(body > 0, name.startswith('HELI'))
+        if name.startswith(('SOL', 'PARA')):
+            key_ = body > 0
         assets[key[:-1] + 'M'] = pack(np.where(key_, 0, 3)).tobytes()
 
     def emit(m):
