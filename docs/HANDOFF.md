@@ -1,4 +1,13 @@
-# Przekazanie 0.3.0-gr15.29
+# Przekazanie 0.3.0-gr15.30
+
+- Nowe rysunki od Codex: pociąg pancerny w Berlinie (działo, wagon, lokomotywa), granatnik, strzelec z wyrzutnią i dron. Rozmiary bez zmian. Zamówienie na grafikę jest w całości zrealizowane.
+- Wartości startowe fal z jednej tablicy, wspólne rysowanie wraków, ciał i obrazków z maską. Wolne 129 bajtów zamiast 25, zachowanie bez zmian.
+
+Wolne przed $9800: 129 bajtów. Na dyskietce wolne 18 stron po 256 bajtów (4,5 KB).
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Stan po SpawnWave porównany z gr15.29 bajt po bajcie w 128 przypadkach (strefy, etapy, fale), bez różnic. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.29
 
 - Czołg strzela z błyskiem: lufa się cofa, a u wylotu widać ogień, osobny rysunek w każdej strefie (Codex).
 - Ostatni wrak płonie, a dym unosi się nad ogniem (Codex). Płomień ma kolor strefy i czarną krawędź, bez niej ginął na jasnym tle domów.

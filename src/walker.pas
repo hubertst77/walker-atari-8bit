@@ -2418,6 +2418,12 @@ const
     $03,$C0, $3F,$FC, $FA,$AF, $3F,$FC, $03,$C0,
     $F0,$0F, $00,$00, $00,$00, $00,$00, $F0,$0F);
 
+{ The picture at bossPtr; its mask lies gap bytes further on. }
+procedure BlitPtr(xByte, topY, wb, h: Byte; gap: Word);
+begin
+  BlitMasked(xByte, topY, wb, h, Pointer(bossPtr), Pointer(bossPtr + gap));
+end;
+
 { Shape n of the table below, its mask follows it; x in pixels.
   Number SP_ANY takes the address from bossPtr. }
 procedure Sprite(n, x, y: Byte);
@@ -2702,7 +2708,7 @@ begin
       j := 16 - i;
       if j > wf then j := wf;
       bossPtr := Word(@SPR_SMOKE) + i shl 1;
-      BlitMasked(r shr 2, sxb, 2, j, Pointer(bossPtr), Pointer(bossPtr + 32));
+      BlitPtr(r shr 2, sxb, 2, j, 32);
       sxb := sxb + j;
       wf := wf - j;
       i := 0;
@@ -2894,7 +2900,7 @@ draw_done:
         sxb := 3;
         j := 5;
       end;
-      BlitMasked(r shr 2, GY + 1 - j, sxb, j, Pointer(bossPtr), Pointer(bossPtr + sxb * j));
+      BlitPtr(r shr 2, GY + 1 - j, sxb, j, sxb * j);
     end;
 
   { Armored Train Boss (5 cars) }
@@ -2912,8 +2918,10 @@ draw_done:
         sxb := 16;
       end;
       if blitCut < r then
-        BlitMasked(sxb - 16, bossRow, r, bossPar[1],
-                   Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + 2 * r * bossPar[1]));
+      begin
+        Inc(bossPtr, blitCut);
+        BlitPtr(sxb - 16, bossRow, r, bossPar[1], 2 * r * bossPar[1]);
+      end;
       blitCut := 0;
     end;
   end
@@ -2938,7 +2946,10 @@ draw_done:
               sxb := 25;
             end;
             if blitCut < CAR_WB then
-              BlitMasked(sxb - 25, GY - CAR_H + 1, CAR_WB, CAR_H, Pointer(bossPtr + blitCut), Pointer(bossPtr + blitCut + CAR_WB * CAR_H));
+            begin
+              Inc(bossPtr, blitCut);
+              BlitPtr(sxb - 25, GY - CAR_H + 1, CAR_WB, CAR_H, CAR_WB * CAR_H);
+            end;
             blitCut := 0;
           end
           else
@@ -3625,19 +3636,22 @@ decal_dst:
   };
 end;
 
-procedure Wreck(x: Byte);
+{ x is the middle }
+procedure Burnt(x, half: Byte; art: Word);
 begin
-  if x > 12 then x := x - 12 else x := 0;
+  if x > half then x := x - half else x := 0;
   smokeX := x + 4;
-  Decal(x, 119, 6, 11, Word(@WRECK_ART));
+  Decal(x, 119, half shr 1, 11, art);
 end;
 
-{ x is the middle of the tank }
-procedure TankWreck(x: Byte);
+procedure Wreck(x: Byte);
 begin
-  if x > 8 then x := x - 8 else x := 0;
-  smokeX := x + 4;
-  Decal(x, 119, 4, 11, Word(@TANK_WRECK));
+  Burnt(x, 12, Word(@WRECK_ART));
+end;
+
+procedure Body(x, n: Byte);
+begin
+  Decal(x, 125, 3, 6, Word(@BODY_ART) + n * 18);
 end;
 
 { A shot has struck the street, a man or a machine at x: half of the others nearby throw
@@ -3693,7 +3707,7 @@ begin
     splashY := GY - 8;
     splashT := 6;
     bodyNo := bodyNo xor 1;
-    Decal(x, 125, 3, 6, Word(@BODY_ART) + bodyNo * 18);
+    Body(x, bodyNo);
     PokeyPlay(SFX_SOLDIER + 6 shl 4);
   end;
 end;
@@ -3749,7 +3763,7 @@ begin
   if y = GY then
   begin
     if x > 7 then x := x - 6 else x := 0;
-    Decal(x, 125, 3, 6, Word(@BODY_ART) + 36);
+    Body(x, 2);
   end
   else
     Drop(x, y, 0);
@@ -3859,106 +3873,71 @@ begin
     snFlash[1] := 0;
   end;
 
-  { Supply crate on W2 of each leg }
-  if units and 1 <> 0 then
+  { Start values of whatever this wave brings: a group for every bit of units }
+  asm {
+    lda #8
+    sta solCnt
+    ldy #0
+wave_unit:
+    lsr units
+    ror i
+wave_set:
+    lda wave_tab,y
+    iny
+    cmp #0
+    beq wave_next
+    sta $E0
+    lda wave_tab,y
+    iny
+    bit i
+    bpl wave_set
+    sty $E1
+    ldy $E0               ; page 4 up to $04AF, or page 0 with $80 added
+    cpy #$B0
+    bcs wave_low
+    sta $0400,y
+    bcc wave_back
+wave_low:
+    sta $FF80,y           ; goes round to page 0
+wave_back:
+    ldy $E1
+    bne wave_set
+wave_next:
+    dec solCnt
+    bne wave_unit
+    beq wave_ready
+wave_tab:
+    .byte crateAct+$80,1,<crateX,104,crateY+$80,16,0
+    ; The vanguard stays ahead of the convoy.
+    .byte truckAct+$80,1,truckX+$80,0,<adr.solX,52,<(adr.solX+1),64,<truckHp,3,<truckParked,0,<truckCargo,3,truckCd+$80,25,0
+    .byte planeAct+$80,1,planeX+$80,0,<planeY,24,<planeHp,3,<planeDrop,24,0
+    .byte climberAct+$80,1,<climberPhase,0,climberX+$80,150,climberY+$80,GY-10,climberDir+$80,0,climberDir+$81,0,<climberShakes,0,<climberLastShake,0,0
+    .byte bomberAct+$80,1,bomberX+$80,0,<bomberY,34,<bomberHp,4,<bomberCd,28,0
+    .byte <(adr.tankAct+1),1,<(adr.tankX+1),72,<(adr.tankHp+1),4,<(adr.tankCd+1),85,0
+    .byte heliAct+$80,1,heliX+$80,10,<heliY,28,<heliHp,3,<heliCd,45,0
+    .byte towerAct+$80,1,<towerX,20,<towerHp,6,<towerCd,55,0
+wave_ready:
+  };
+  if (truckAct <> 0) and (zoneNum = 2) and (num = 4) then
   begin
-    crateAct := 1;
-    crateX := 104;
-    crateY := 16;
+    { This one is full of explosives, see UpdateTruck. }
+    truckParked := 2;
+    truckCd := 40;
   end;
-
-  { Truck unloading infantry on W2 & W4 of each leg }
-  if units and 2 <> 0 then
+  if (planeAct <> 0) and (zoneNum = 3) then
   begin
-    truckAct := 1;
-    truckX := 0;
-    { Keep the vanguard ahead of the convoy. }
-    solX[0] := 52;
-    solX[1] := 64;
-    truckHp := 3;
-    truckParked := 0;
-    truckCargo := 3;
-    truckCd := 25;
-    if (zoneNum = 2) and (num = 4) then
-    begin
-      { This one is full of explosives, see UpdateTruck. }
-      truckParked := 2;
-      truckCd := 40;
-    end;
+    droneLeft := 3;
+    NextDrone;
   end;
-
-  { Plane + paratroopers on Leg 1 W3, Leg 2 W1 & W4 }
-  if units and 4 <> 0 then
-  begin
-    planeAct := 1;
-    planeX := 0;
-    planeY := 24;
-    planeHp := 3;
-    planeDrop := 24;
-    if zoneNum = 3 then
-    begin
-      droneLeft := 3;
-      NextDrone;
-    end;
-  end;
-
-  { Climber with bomb on Leg 1 W3, Leg 2 W1/W3/W4 }
-  if units and 8 <> 0 then
-  begin
-    climberAct := 1;
-    climberPhase := 0;
-    climberX := 150;
-    climberY := GY - 10;
-    climberDir := 0;
-    climberShakes := 0;
-    climberLastShake := 0;
-  end;
-
-  { Bomber on Leg 1 W4, Leg 2 W2 & W4 }
-  if units and 16 <> 0 then
-  begin
-    bomberAct := 1;
-    bomberX := 0;
-    bomberY := 34;
-    bomberHp := 4;
-    bomberCd := 28;
-  end;
-
-  { Tanks & Mines }
   if (num >= 2) or (leg = 1) or (zoneNum <> 0) then
   begin
     tankAct[0] := 1;
-    if truckAct <> 0 then tankX[0] := 28 else tankX[0] := 8;
+    tankX[0] := 8;
+    if truckAct <> 0 then tankX[0] := 28;
     tankHp[0] := 4;
     tankCd[0] := 55;
     mineAct[0] := 1;
-    mineX[0] := 84 + (num * 6);
-  end;
-  if units and 32 <> 0 then
-  begin
-    tankAct[1] := 1;
-    tankX[1] := 72;
-    tankHp[1] := 4;
-    tankCd[1] := 85;
-  end;
-
-  { Helicopter on Leg 1 W3..W4, Leg 2 W3 }
-  if units and 64 <> 0 then
-  begin
-    heliAct := 1;
-    heliX := 10;
-    heliY := 28;
-    heliHp := 3;
-    heliCd := 45;
-  end;
-
-  { Gun Tower on Leg 2 W3, later zones have one on Leg 1 W2 too }
-  if units and 128 <> 0 then
-  begin
-    towerAct := 1;
-    towerX := 20;
-    towerHp := 6;
-    towerCd := 55;
+    mineX[0] := 84 + num * 6;
   end;
 
   LimitActiveEnemies;
@@ -4584,7 +4563,7 @@ mach_done:
       Destroyed(mx, my, MachPts[k]);
       if k > 6 then Drop(mx, my, 1)
       else if k > 4 then Wreck(mx)
-      else if k > 2 then TankWreck(mx);
+      else if k > 2 then Burnt(mx, 8, Word(@TANK_WRECK));
       if k = 9 then NextDrone;
     end;
   end;

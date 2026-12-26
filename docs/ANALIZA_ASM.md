@@ -32,6 +32,10 @@ HitMachines: trafienia w 10 maszyn i min z jednej tablicy zamiast dziewięciu os
 
 Rysowanie maszyn jedną pętlą z tablic HitMachines. Zysk 107 bajtów, prędkość bez zmian.
 
+## Zrobione w gr15.30
+
+SpawnWave z tablicy, wspólne wywołania rysowania. Zysk 104 bajty, mniej niż szacowano.
+
 ## Kolejka: pamięć
 
 Zysk to szacunek z rozmiaru dzisiejszego kodu, nie pomiar.
@@ -43,9 +47,8 @@ Zysk to szacunek z rozmiaru dzisiejszego kodu, nie pomiar.
 | Ruch pocisków wroga w asm | 293 B | 100 B | małe |
 | Lina i bomba wspinacza, bomby: wspólne rysowanie punktów | ok. 390 B | 100-150 B | małe |
 | Klawiatura i joystick | 405 B | 100 B | średnie, sterowanie |
-| SpawnWave: wartości startowe z tablicy | 647 B | 150-200 B | małe |
 
-Razem ok. 700-850 bajtów, czyli 17-21 klatek człowieka (40 B każda).
+Razem ok. 530-670 bajtów, czyli 13-16 klatek człowieka (40 B każda).
 
 ## Kolejka: szybkość
 

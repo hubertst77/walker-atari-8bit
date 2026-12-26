@@ -1,3 +1,12 @@
+# Walker 0.3.0-gr15.30
+
+- Nowe rysunki od Codex: pociąg pancerny w Berlinie (działo, wagon, lokomotywa), granatnik, strzelec z wyrzutnią i dron. Rozmiary bez zmian. Zamówienie na grafikę jest w całości zrealizowane.
+- Wartości startowe fal z jednej tablicy, wspólne rysowanie wraków, ciał i obrazków z maską. Wolne 129 bajtów zamiast 25, zachowanie bez zmian.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Stan po SpawnWave porównany z gr15.29 bajt po bajcie w 128 przypadkach (strefy, etapy, fale), bez różnic. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+---
+
 # Walker 0.3.0-gr15.29
 
 - Czołg strzela z błyskiem: lufa się cofa, a u wylotu widać ogień, osobny rysunek w każdej strefie (Codex).

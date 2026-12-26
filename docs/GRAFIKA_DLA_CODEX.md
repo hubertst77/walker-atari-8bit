@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.29. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.30. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,17 +50,11 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie (gr15.29)
+## Zamówienie
 
-Obrazki przed strefami i poprawiony HELI_3 są w grze od gr15.27. Rysunki bez zmian, inne są tylko kolory: Berlin $82 $16, Bliski Wschód $22 $18, War 2420 $94 $9A. W emulatorze $3x wychodzi czerwone, a $Ax zielone, dlatego piaskowy to $1x, a turkus $9x.
+Brak. Wszystko z listy jest w grze od gr15.30. Następne rysunki dopiero po uwagach autora z grania.
 
-Pamięć w grze: wolne 25 bajtów, więc tylko podmiany w tych samych rozmiarach. Na dyskietce wolne ok. 4,5 KB, więc kolejnych pełnych ekranów już nie będzie.
-
-Kolejność:
-
-Błysk czołgu i ogień na wraku są w grze od gr15.29. Zostało:
-
-1. **Poprawki bez kosztu**, te same rozmiary: `SPECIAL_0` (granatnik), `SPECIAL_1` (wyrzutnia) z nogami jak w nowym biegu, `DRONE`, oraz trzy wagony pociągu `TRAIN_0`, `TRAIN_1`, `TRAIN_2`, 20 x 24 (działo, wagon, lokomotywa; dolne 14 linii bez `3`).
+Pamięć w grze: wolne 129 bajtów. Na dyskietce ok. 4,5 KB.
 
 ## Czego nie rysować
 
