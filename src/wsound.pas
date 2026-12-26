@@ -1,7 +1,9 @@
 {
   Walker Atari 8-bit - 4-channel POKEY effects.
-  Frequencies and lengths follow sound.js of the HTML version. PokeyTick
-  runs in the vertical blank, 50 times a second whatever the frame rate.
+  A sound is made of parts: a shot is a crack, a blow and a tail. Every part
+  has a pitch with a step, a volume with a decay, noise or tone and a random
+  spread, and names the part behind it. PokeyTick runs in the vertical blank,
+  50 times a second whatever the frame rate.
 }
 unit wsound;
 
@@ -30,25 +32,33 @@ procedure PokeyTick;
 implementation
 
 const
-  { step, gun, blast, soldier, ricochet, hit, overheat, charge, rifle,
-    cannon, truck, helicopter, train }
-  SFX_CHAN:   array[0..12] of Byte = (  1,   0,   0,   2,   2,   1,   1,   1,   2,   2,   3,   3,   3);
-  SFX_FRAMES: array[0..12] of Byte = (  8,   8,  20,  10,   5,   8,  13,   9,   5,  10,   6,   5,   8);
-  SFX_AUDF:   array[0..12] of Byte = ( 36,  13,  21,  40,  36,  36,  59,  57,  27,  57,  64,  60,  79);
-  SFX_STEP_D: array[0..12] of Byte = (  6,   8,  11,  11,  18,   4,   2, 253,  26,  20,   0,   0,   0);
-  SFX_DIST:   array[0..12] of Byte = ($C0, $80, $80, $A0, $80, $C0, $A0, $A0, $80, $80, $C0, $80, $C0);
+  { step, gun, blast, soldier, ricochet, hit, overheat, charge, rifle, cannon, truck,
+    helicopter, train. Behind them the later parts: gun, blast, blast, soldier, ricochet,
+    hit, rifle, cannon. The guns have a channel without blasts, both are heard. }
+  SFX_CHAN:   array[0..12] of Byte = (1, 1, 0, 2, 2, 1, 1, 1, 2, 2, 3, 3, 3);
+  SFX_AUDF: array[0..20] of Byte = (90, 3, 8, 26, 3, 12, 6, 57, 5, 14, 64, 60, 79, 34, 70, 120, 88,
+                                    9, 70, 44, 84);
+  SFX_STEP_D: array[0..20] of Byte = (12, 6, 14, 12, 3, 16, 0, 253, 9, 24, 0, 0, 0, 9, 6, 3, 5, 1,
+                                      9, 12, 8);
+  { High nibble: $80 noise, $C0 rattle, $A0 tone. Low nibble times four: random pitch }
+  SFX_DIST: array[0..20] of Byte = ($C1, $80, $81, $81, $80, $81, $81, $A0, $81, $81, $C0, $80,
+                                    $C0, $83, $87, $87, $A1, $C0, $83, $83, $87);
   { Volume in sixteenths, so slow fades are possible }
-  SFX_VOL:    array[0..12] of Byte = (160, 208, 255, 144, 128, 208, 160, 144, 144, 224,  96,  96, 112);
-  SFX_DECAY:  array[0..12] of Byte = ( 18,  24,  12,  12,  24,  24,  10,  12,  28,  20,  14,  16,  12);
+  SFX_VOL: array[0..20] of Byte = (176, 255, 255, 176, 144, 224, 176, 144, 144, 240, 96, 96, 112,
+                                   192, 240, 144, 112, 112, 176, 96, 192);
+  SFX_DECAY: array[0..20] of Byte = (36, 0, 0, 24, 16, 0, 7, 12, 8, 0, 14, 16, 12, 34, 9, 6, 14,
+                                     26, 20, 24, 16);
+  SFX_FRAMES: array[0..20] of Byte = (6, 3, 4, 3, 2, 3, 25, 9, 3, 3, 6, 5, 8, 5, 12, 24, 7, 4, 8,
+                                      4, 12);
+  SFX_NEXT: array[0..20] of Byte = (0, 13, 14, 16, 17, 18, 0, 0, 19, 20, 0, 0, 0, 0, 15, 0, 0, 0,
+                                    0, 0, 0);
 
 var
   chFrames: array[0..3] of Byte absolute $0618;
   chPrio: array[0..3] of Byte absolute $061C;
   chAudf: array[0..3] of Byte absolute $0620;
-  chStep: array[0..3] of Byte absolute $0624;
-  chDist: array[0..3] of Byte absolute $0628;
-  chVol: array[0..3] of Byte absolute $062C;
-  chDecay: array[0..3] of Byte absolute $0630;
+  chRow: array[0..3] of Byte absolute $0624;
+  chVol: array[0..3] of Byte absolute $0628;
 
 procedure PokeyInit;
 begin
@@ -70,48 +80,47 @@ pk_idle:
 end;
 
 { A channel keeps a sound of higher priority. Engines wait for the end of
-  their own last pulse. chFrames goes last, the interrupt looks at it. }
+  their own last pulse. }
 procedure PokeyPlay(cueId: Byte);
-var
-  prio: Byte;
 begin
   asm {
     txa
     pha
     lda cueId
-    :4 lsr @
-    sta prio
-    lda cueId
     and #15
-    tax
-    ldy adr.SFX_CHAN,x
-    lda adr.chFrames,y
+    tay
+    ldx adr.SFX_CHAN,y
+    lda cueId
+    :4 lsr @
+    sta cueId
+    lda adr.chFrames,x
     beq pp_take
-    cpx #SFX_TRUCK
+    cpy #SFX_TRUCK
     bcs pp_done
-    lda prio
-    cmp adr.chPrio,y
+    lda cueId
+    cmp adr.chPrio,x
     bcc pp_done
 pp_take:
-    lda #0
-    sta adr.chFrames,y
-    lda prio
-    sta adr.chPrio,y
-    lda adr.SFX_AUDF,x
-    sta adr.chAudf,y
-    lda adr.SFX_STEP_D,x
-    sta adr.chStep,y
-    lda adr.SFX_DIST,x
-    sta adr.chDist,y
-    lda adr.SFX_VOL,x
-    sta adr.chVol,y
-    lda adr.SFX_DECAY,x
-    sta adr.chDecay,y
-    lda adr.SFX_FRAMES,x
-    sta adr.chFrames,y
+    lda #0                ; the interrupt leaves the channel alone
+    sta adr.chFrames,x
+    lda cueId
+    sta adr.chPrio,x
+    jsr pp_part
 pp_done:
     pla
     tax
+    jmp pp_exit
+pp_part:                  ; part Y on channel X; the frames go last
+    tya
+    sta adr.chRow,x
+    lda adr.SFX_AUDF,y
+    sta adr.chAudf,x
+    lda adr.SFX_VOL,y
+    sta adr.chVol,x
+    lda adr.SFX_FRAMES,y
+    sta adr.chFrames,x
+    rts
+pp_exit:
   };
 end;
 
@@ -123,32 +132,52 @@ begin
 pt_channel:
     lda adr.chFrames,x
     beq pt_next
-    txa
-    asl
-    tay
+    ldy adr.chRow,x
     dec adr.chFrames,x
+    bne pt_play
+    lda adr.SFX_NEXT,y
     beq pt_silence
-    lda adr.chAudf,x
-    sta $D200,y
-    clc
-    adc adr.chStep,x
-    sta adr.chAudf,x
+    tay
+    jsr POKEYPLAY.pp_part
+pt_play:
+    lda adr.SFX_DIST,y    ; the pitch jumps about by up to 28
+    and #7
+    and $D20A
+    asl @
+    asl @
+    adc adr.chAudf,x
+    pha
     lda adr.chVol,x
-    lsr
-    lsr
-    lsr
-    lsr
-    ora adr.chDist,x
-    sta $D201,y
+    :4 lsr @
+    sta pt_volume+1
+    lda adr.SFX_DIST,y
+    and #$F0
+pt_volume:
+    ora #0
+    pha
+    clc
+    lda adr.chAudf,x
+    adc adr.SFX_STEP_D,y
+    sta adr.chAudf,x
     sec
     lda adr.chVol,x
-    sbc adr.chDecay,x
-    bcs pt_volume
+    sbc adr.SFX_DECAY,y
+    bcs pt_loud
     lda #0
-pt_volume:
+pt_loud:
     sta adr.chVol,x
+    txa
+    asl @
+    tay
+    pla
+    sta $D201,y
+    pla
+    sta $D200,y
     jmp pt_next
 pt_silence:
+    txa
+    asl @
+    tay
     lda #0
     sta $D201,y
 pt_next:

@@ -1,5 +1,5 @@
 /* Start every sound effect alone on the A8 Web core and store what POKEY plays.
- * Usage: node sound.mjs FILE.atr LISTING OUT.s16   (44100 Hz mono, one effect every 0.8 s) */
+ * Usage: node sound.mjs FILE.atr LISTING OUT.s16   (44100 Hz mono, one effect every 0.8 s, all its parts) */
 import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const { Atari, AtrImage } = await import(pathToFileURL(path.join(process.cwd(), 'node_modules/@sfotty-pie/a8/dist/index.js')));
 const [file, listing, out] = process.argv.slice(2), text = fs.readFileSync(listing, 'latin1'), rd = f => new Uint8Array(fs.readFileSync(f));
@@ -14,8 +14,9 @@ for (let i = 0; i < 60; i++) frame();
 rec = true;
 for (let cue = 0; cue < 13; cue++) {
   const c = mem(sym('adr.SFX_CHAN') + cue);
-  for (const [to, from] of [['chAudf', 'SFX_AUDF'], ['chStep', 'SFX_STEP_D'], ['chDist', 'SFX_DIST'], ['chVol', 'SFX_VOL'], ['chDecay', 'SFX_DECAY'], ['chFrames', 'SFX_FRAMES']])
+  for (const [to, from] of [['chAudf', 'SFX_AUDF'], ['chVol', 'SFX_VOL'], ['chFrames', 'SFX_FRAMES']])
     put(sym('adr.' + to) + c, mem(sym('adr.' + from) + cue));
+  put(sym('adr.chRow') + c, cue);
   for (let i = 0; i < 40; i++) frame();
 }
 const a = new Int16Array(pcm.length); let dc = pcm[0];
