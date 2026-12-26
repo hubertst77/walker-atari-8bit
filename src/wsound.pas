@@ -23,7 +23,8 @@ const
   SFX_TRAIN      = 12;
 
 procedure PokeyInit;
-procedure PokeyPlay(cueId, prio: Byte);
+{ Cue + 16 * priority: one byte makes short calls. }
+procedure PokeyPlay(cueId: Byte);
 procedure PokeyTick;
 
 implementation
@@ -70,12 +71,19 @@ end;
 
 { A channel keeps a sound of higher priority. Engines wait for the end of
   their own last pulse. chFrames goes last, the interrupt looks at it. }
-procedure PokeyPlay(cueId, prio: Byte);
+procedure PokeyPlay(cueId: Byte);
+var
+  prio: Byte;
 begin
   asm {
     txa
     pha
-    ldx cueId
+    lda cueId
+    :4 lsr @
+    sta prio
+    lda cueId
+    and #15
+    tax
     ldy adr.SFX_CHAN,x
     lda adr.chFrames,y
     beq pp_take

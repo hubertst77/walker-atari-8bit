@@ -1,4 +1,11 @@
-# Walker 0.3.0-gr15.14
+# Walker 0.3.0-gr15.15
+
+- Żołnierze kładą się pod ostrzałem. Gdy pocisk robota uderzy w ulicę albo trafi kogoś obok, mniej więcej połowa żołnierzy w promieniu kilku kroków pada na ziemię na ok. 2 s. Leżący nie idzie i nie strzela, ale trudniej go trafić: strzał nad nim chybia. Potem wstaje i walczy dalej.
+- Grenadier i żołnierz z wyrzutnią nie kładą się.
+- Odchudzony kod: krótsze wywołania dźwięków i ruch piechoty w asemblerze. Mimo nowej funkcji wolnego miejsca jest więcej: 206 B zamiast 132 B.
+
+## Poprzednio, 0.3.0-gr15.14
+
 
 - Żołnierze idą płynnie: co krok o 1 piksel. Wcześniej stali przez 4 kroki i przeskakiwali o 4 piksele. Nogi poruszają się zgodnie z przebytą drogą, a kto stoi, ten nie przebiera nogami.
 - Czołg, śmigłowiec i dron też przesuwają się co piksel, ciężarówka co 2. Samolot i bombowiec zostały przy 4 pikselach, bo ich przesuwanie za bardzo spowalnia grę.

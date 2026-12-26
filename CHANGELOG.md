@@ -1,3 +1,13 @@
+# Walker 0.3.0-gr15.15
+
+- Żołnierze kładą się pod ostrzałem. Gdy pocisk robota uderzy w ulicę albo trafi kogoś obok, mniej więcej połowa żołnierzy w promieniu kilku kroków pada na ziemię na ok. 2 s. Leżący nie idzie i nie strzela, ale trudniej go trafić: strzał nad nim chybia. Potem wstaje i walczy dalej.
+- Grenadier i żołnierz z wyrzutnią nie kładą się.
+- Odchudzony kod: krótsze wywołania dźwięków i ruch piechoty w asemblerze. Mimo nowej funkcji wolnego miejsca jest więcej: 206 B zamiast 132 B.
+
+Sprawdzone: 17 testów Atari800, wszystkie testy A8 Web i nowy test tests/a8web/duck.mjs (kto pada, kto nie, czy leżący stoi w miejscu i nie strzela, jaki strzał go trafia, czy wstaje). Porównanie obrazu klatka po klatce: 5654 klatki TV, 0 błędnych. FPS z chodem i ogniem: fala 4 19,23 (gr15.14: 19,35), zagęszczona 21,90 (21,74), pociąg 22,39 (22,39). Nie uruchomiono prawdziwego Atari ani oryginalnego ROM-u; trudności nie ocenił jeszcze człowiek.
+
+---
+
 # Walker 0.3.0-gr15.14
 
 - Żołnierze idą płynnie: co krok o 1 piksel. Wcześniej stali przez 4 kroki i przeskakiwali o 4 piksele. Nogi poruszają się zgodnie z przebytą drogą, a kto stoi, ten nie przebiera nogami.

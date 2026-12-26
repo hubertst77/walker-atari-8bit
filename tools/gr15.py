@@ -310,6 +310,14 @@ SPECIAL = ("""
     ..33.33.
     .333.33.
     """)
+# He has thrown himself down, the rifle points at the walker.
+PRONE = """
+    ......333...
+    ......3312..
+    ...333332222
+    33333333.3..
+    33.333......
+    """
 DRONE = """
     2222........2222
     ..11........11..
@@ -638,7 +646,7 @@ def build():
     ink, solid = by_hand(SMOKE)
     smoke = pack(ink).tobytes() + pack(np.where(solid, 0, 3)).tobytes()
     src += f'  SPR_SMOKE: array[0..{len(smoke) - 1}] of Byte = ({", ".join(map(str, smoke))});\n\n'
-    for name, arts in (('SPR_SPECIAL', SPECIAL), ('SPR_DRONE', (DRONE,))):
+    for name, arts in (('SPR_SPECIAL', SPECIAL), ('SPR_DRONE', (DRONE,)), ('SPR_PRONE', (PRONE,))):
         data = b''
         for art in arts:
             ink, solid = by_hand(art)

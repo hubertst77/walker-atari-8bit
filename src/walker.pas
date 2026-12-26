@@ -2789,7 +2789,14 @@ begin
         if zoneNum <> 0 then Inc(bossPtr, 40);
       end;
       sxb := 2 + (r and 2) shr 1;
-      BlitMasked(r shr 2, GY - SOL_H + 1, sxb, SOL_H, Pointer(bossPtr), Pointer(bossPtr + sxb * SOL_H));
+      j := SOL_H;
+      if solCd[i] > 127 then
+      begin
+        bossPtr := Word(@SPR_PRONE);
+        sxb := 3;
+        j := 5;
+      end;
+      BlitMasked(r shr 2, GY + 1 - j, sxb, j, Pointer(bossPtr), Pointer(bossPtr + sxb * j));
     end;
 
   { Armored Train Boss (5 cars) }
@@ -3496,13 +3503,42 @@ begin
   Decal(x, 119, 6, 11, Word(@WRECK_ART));
 end;
 
+{ A shot has struck the street, a man or a machine at x: half of the others nearby throw
+  themselves down. They lie while solCd is 128 or more. }
+procedure Duck(x: Byte);
+begin
+  asm {
+    ldy #MAX_SOL-1        ; number 0 may be the special man, he keeps his nerve
+duck_man:
+    lda adr.solAct,y
+    beq duck_next
+    lda adr.solCd,y
+    bmi duck_next
+    lda $D20A
+    bpl duck_next
+    sec
+    lda x
+    sbc adr.solX,y
+    clc
+    adc #24
+    cmp #56
+    bcs duck_next
+    lda #128+45
+    sta adr.solCd,y
+duck_next:
+    dey
+    bne duck_man
+  };
+end;
+
 { A machine is gone: points (in 25s), blast and noise. }
 procedure Destroyed(ex, ey, pts: Byte);
 begin
   Inc(score, Word(pts) * 25);
+  if ey > GY - 16 then Duck(ex);
   hudDirty := 1;
   SpawnExplosion(ex, ey);
-  PokeyPlay(SFX_BLAST, 10);
+  PokeyPlay(SFX_BLAST + 10 shl 4);
 end;
 
 { Something falls: x, y is its corner. Without room it is on the ground at once. }
@@ -3512,7 +3548,7 @@ begin
   begin
     SpawnExplosion(x + 4, GY - 6);
     Wreck(x + 4);
-    PokeyPlay(SFX_BLAST, 10);
+    PokeyPlay(SFX_BLAST + 10 shl 4);
   end
   else
   begin
@@ -3521,7 +3557,7 @@ begin
     splashT := 6;
     bodyNo := bodyNo xor 1;
     Decal(x, 124, 4, 11, Word(@BODY_ART) + bodyNo * 44);
-    PokeyPlay(SFX_SOLDIER, 6);
+    PokeyPlay(SFX_SOLDIER + 6 shl 4);
   end;
 end;
 
@@ -3564,6 +3600,7 @@ end;
 { Position of the middle. GY means trampled. }
 procedure SoldierDown(x, y: Byte);
 begin
+  if y > GY - 16 then Duck(x);
   splashX := x;
   splashY := y;
   splashT := 6;
@@ -3576,7 +3613,7 @@ begin
     Drop(x, y, 0);
   Inc(score, 100);
   hudDirty := 1;
-  PokeyPlay(SFX_SOLDIER, 6);
+  PokeyPlay(SFX_SOLDIER + 6 shl 4);
 end;
 
 procedure Supplies;
@@ -3588,7 +3625,7 @@ begin
   heat := 0;
   overheated := 0;
   hudDirty := 1;
-  PokeyPlay(SFX_CHARGE, 8);
+  PokeyPlay(SFX_CHARGE + 8 shl 4);
 end;
 
 procedure SpawnTrain;
@@ -3624,7 +3661,7 @@ begin
     bossTick := 0;
   end;
   hudDirty := 1;
-  PokeyPlay(SFX_TRAIN, 5);
+  PokeyPlay(SFX_TRAIN + 5 shl 4);
 end;
 
 procedure LimitActiveEnemies; forward;
@@ -3958,7 +3995,7 @@ begin
   if trainer = 0 then shield := shield - SmallInt(dmg);
   flashTimer := 6;
   hudDirty := 1;
-  PokeyPlay(SFX_HIT, 8);
+  PokeyPlay(SFX_HIT + 8 shl 4);
   if shield <= 0 then
   begin
     if lives > 1 then
@@ -4008,10 +4045,10 @@ begin
       begin
         heat := 100;
         overheated := 1;
-        PokeyPlay(SFX_OVERHEAT, 9);
+        PokeyPlay(SFX_OVERHEAT + 9 shl 4);
       end
       else
-        PokeyPlay(SFX_GUN, 7);
+        PokeyPlay(SFX_GUN + 7 shl 4);
       Exit;
     end;
 end;
@@ -4042,7 +4079,7 @@ begin
         eshKind[i] := 1;
       end;
       eshLife[i] := 55;
-      PokeyPlay(SFX_RIFLE, 4);
+      PokeyPlay(SFX_RIFLE + 4 shl 4);
       Exit;
     end;
 end;
@@ -4170,7 +4207,7 @@ begin
     else if (overTimer and 7) = 0 then
     begin
       SpawnExplosion(bossX + 4 + (overTimer and 24), bossRow + 8 + (overTimer and 8));
-      PokeyPlay(SFX_BLAST, 10);
+      PokeyPlay(SFX_BLAST + 10 shl 4);
     end;
     Exit;
   end;
@@ -4192,7 +4229,7 @@ begin
     i := (overTimer shr 3) and 3;
     SpawnExplosion(wx + OverDX[i], GY - OverDY[i]);
     flashTimer := 7;   { blasts are behind the players, so flash the hull }
-    PokeyPlay(SFX_BLAST, 10);
+    PokeyPlay(SFX_BLAST + 10 shl 4);
   end;
   if overTimer = 0 then SaveBest;
 end;
@@ -4203,7 +4240,7 @@ begin
   muzzleX := x;
   muzzleY := y;
   muzzleT := 3;
-  PokeyPlay(SFX_CANNON, 6);
+  PokeyPlay(SFX_CANNON + 6 shl 4);
 end;
 
 { Dozer: drives on until it rams the walker, then backs off.
@@ -4318,7 +4355,7 @@ begin
       Result := 1;
     end
     else
-      PokeyPlay(SFX_HIT, 6);
+      PokeyPlay(SFX_HIT + 6 shl 4);
   end;
 end;
 
@@ -4687,7 +4724,7 @@ way_gun:
     tax
     pha
   };
-  PokeyPlay(SFX_STEP, 3);
+  PokeyPlay(SFX_STEP + 3 shl 4);
   asm {
 way_quiet:
     lda readyBuf
@@ -5088,7 +5125,7 @@ end;
 procedure Burst(x, y, damage: Byte);
 begin
   SpawnExplosion(x, y);
-  PokeyPlay(SFX_BLAST, 9);
+  PokeyPlay(SFX_BLAST + 9 shl 4);
   if damage <> 0 then DamageWalker(damage);
 end;
 
@@ -5104,7 +5141,7 @@ begin
   if solCd[0] <> 0 then
   begin
     Dec(solCd[0]);
-    if solCd[0] = 24 then PokeyPlay(SFX_CHARGE, 5);
+    if solCd[0] = 24 then PokeyPlay(SFX_CHARGE + 5 shl 4);
     Exit;
   end;
   solCd[0] := 100;
@@ -5133,7 +5170,7 @@ begin
     planeY := 40 + (planeDrop shr 1) and 3;     { below the helicopter }
     if planeDrop < 14 then
     begin
-      if planeDrop = 13 then PokeyPlay(SFX_CHARGE, 8);
+      if planeDrop = 13 then PokeyPlay(SFX_CHARGE + 8 shl 4);
       droneDx := Byte((SmallInt(wx) + 2 - SmallInt(planeX)) div 14);
     end
     else if droneBack = 0 then
@@ -5157,6 +5194,33 @@ begin
     Burst(planeX + 8, planeY + 4, over);
     NextDrone;
   end;
+end;
+
+{ A man steps onto the street, if there is room for him. }
+function NewSoldier(x: Byte): Byte;
+begin
+  asm {
+    lda #0
+    sta Result
+    tay
+new_look:
+    lda adr.solAct,y
+    ora adr.solReserved,y
+    beq new_man
+    iny
+    cpy #MAX_SOL
+    bne new_look
+    beq new_done
+new_man:
+    lda x
+    sta adr.solX,y
+    lda #48
+    sta adr.solCd,y
+    lda #1
+    sta adr.solAct,y
+    sta Result
+new_done:
+  };
 end;
 
 procedure UpdateGame;
@@ -5200,7 +5264,7 @@ begin
     end;
 
     if (stepTimer <> walkerFrame) and ((walkerFrame and 3) = 0) then
-      PokeyPlay(SFX_STEP, 3);
+      PokeyPlay(SFX_STEP + 3 shl 4);
     stepTimer := walkerFrame;
 
     for i := 0 to MAX_SOL - 1 do
@@ -5217,7 +5281,7 @@ begin
       begin
         mineAct[i] := 0;
         SpawnExplosion(mineX[i], GY - 4);
-        PokeyPlay(SFX_BLAST, 9);
+        PokeyPlay(SFX_BLAST + 9 shl 4);
         DamageWalker(20);
       end;
   end;
@@ -5230,7 +5294,7 @@ begin
     begin
       hudDirty := 1;
       SpawnExplosion(wx + 10, GY - 34);
-      PokeyPlay(SFX_BLAST, 10);
+      PokeyPlay(SFX_BLAST + 10 shl 4);
       DamageWalker(24);
     end;
   end;
@@ -5277,7 +5341,7 @@ begin
           climberAct := 0;
           bombTimer := 78;
           hudDirty := 1;
-          PokeyPlay(SFX_CHARGE, 9);
+          PokeyPlay(SFX_CHARGE + 9 shl 4);
         end;
       end;
     end;
@@ -5353,15 +5417,7 @@ begin
       begin
         { Wait on the ground if every infantry slot is in use or reserved. }
         paraY[i] := GY - 10;
-        for j := 0 to MAX_SOL - 1 do
-          if (solAct[j] = 0) and (solReserved[j] = 0) then
-          begin
-            paraAct[i] := 0;
-            solAct[j] := 1;
-            solX[j] := paraX[i];
-            solCd[j] := 45;
-            Break;
-          end;
+        if NewSoldier(paraX[i]) <> 0 then paraAct[i] := 0;
       end;
     end;
 
@@ -5401,14 +5457,14 @@ begin
       begin
         bombAct[i] := 0;
         SpawnExplosion(bombX[i], GY - 16);
-        PokeyPlay(SFX_BLAST, 9);
+        PokeyPlay(SFX_BLAST + 9 shl 4);
         DamageWalker(20);
       end
       else if bombY[i] >= GY then
       begin
         bombAct[i] := 0;
         SpawnExplosion(bombX[i], GY - 6);
-        PokeyPlay(SFX_BLAST, 7);
+        PokeyPlay(SFX_BLAST + 7 shl 4);
       end;
     end;
 
@@ -5420,7 +5476,7 @@ begin
       { Car bomb: a warning, then straight on. }
       if (frameCnt and 7) = 0 then
       begin
-        PokeyPlay(SFX_CHARGE, 7);
+        PokeyPlay(SFX_CHARGE + 7 shl 4);
         if truckCd = 0 then SpawnExplosion(truckX + 2, GY - 8);
       end;
       if truckCd <> 0 then Dec(truckCd)
@@ -5451,16 +5507,11 @@ begin
       begin
         CountAlive;
         if aliveCnt < MAX_ENEMIES then
-          for i := 0 to MAX_SOL - 1 do
-            if (solAct[i] = 0) and (solReserved[i] = 0) then
-            begin
-              solAct[i] := 1;
-              solX[i] := truckX + 16;
-              solCd[i] := 50;
-              Dec(truckCargo);
-              truckCd := 28;
-              Break;
-            end;
+          if NewSoldier(truckX + 16) <> 0 then
+          begin
+            Dec(truckCargo);
+            truckCd := 28;
+          end;
       end;
     end;
   end;
@@ -5471,7 +5522,7 @@ begin
     if towerCd = 0 then
     begin
       SpawnEnemyShot(towerX + 12, GY - 22);
-      PokeyPlay(SFX_CANNON, 6);
+      PokeyPlay(SFX_CANNON + 6 shl 4);
       towerCd := 75;
     end
     else
@@ -5497,14 +5548,38 @@ begin
     else if (i = 0) and (specOn <> 0) then SpecialSoldier
     else
     begin
-      if solX[i] + 24 < wx then solX[i] := solX[i] + 1;
-      if solCd[i] = 0 then
-      begin
-        SpawnEnemyShot(solX[i] + 4, GY - 6);
-        solCd[i] := 55;
-      end
-      else
-        solCd[i] := solCd[i] - 1;
+      asm {
+        lda #0
+        sta j
+        ldy i
+        lda adr.solCd,y
+        beq inf_fire
+        bpl inf_count
+        cmp #129              ; he lies: no step, no shot, then up again
+        bcs inf_lie
+        lda #20
+inf_lie:
+        sbc #1
+        sta adr.solCd,y
+        bne inf_done
+inf_fire:
+        lda #56
+        inc j
+inf_count:
+        sec
+        sbc #1
+        sta adr.solCd,y
+        lda adr.solX,y
+        clc
+        adc #24
+        cmp wx
+        bcs inf_done
+        lda adr.solX,y
+        adc #1
+        sta adr.solX,y
+inf_done:
+      };
+      if j <> 0 then SpawnEnemyShot(solX[i] + 4, GY - 6);
     end;
 
   { Tank AI }
@@ -5515,7 +5590,7 @@ begin
       if tankCd[i] = 0 then
       begin
         SpawnEnemyShot(tankX[i] + 12, GY - 9);
-        PokeyPlay(SFX_CANNON, 6);
+        PokeyPlay(SFX_CANNON + 6 shl 4);
         tankCd[i] := 65;
       end
       else
@@ -5529,7 +5604,10 @@ begin
       shotX := pshX[i] + pshDx[i];
       shotY := pshY[i] + pshDy[i];
       if (shotX >= SCR_W) or (shotY >= SCR_H) then
-        pshAct[i] := 0
+      begin
+        pshAct[i] := 0;
+        if shotY < SCR_H + 16 then Duck(shotX);
+      end
       else
       begin
         pshX[i] := shotX;
@@ -5553,7 +5631,7 @@ begin
         { Hit infantry }
         if shotY >= GY - 14 then
           for j := 0 to MAX_SOL - 1 do
-            if solAct[j] <> 0 then
+            if (solAct[j] <> 0) and ((solCd[j] < 128) or (shotY > GY - 8)) then
               if Hit(solX[j] + 4, GY - 5, 7, 9) <> 0 then
               begin
                 solAct[j] := 0;
@@ -5630,7 +5708,7 @@ begin
               { Hits hold the dozer back. }
               if (zoneNum = 1) and ((carHp[0] and 3) = 0) and (bossCol > 17) then Dec(bossCol, 2);
               if carHp[0] = 0 then Destroyed(shotX, shotY, 10)
-              else PokeyPlay(SFX_RICOCHET, 5);
+              else PokeyPlay(SFX_RICOCHET + 5 shl 4);
             end;
           end
           else if trainIn = 0 then for j := 0 to MAX_CAR - 1 do
@@ -5650,7 +5728,7 @@ begin
                 bufScrollX[2] := $FF;
               end
               else
-                PokeyPlay(SFX_RICOCHET, 5);
+                PokeyPlay(SFX_RICOCHET + 5 shl 4);
             end;
       end;
     end;
@@ -5722,7 +5800,7 @@ begin
       overTimer := 44;     { blasts first, see UpdateEnd }
       Inc(score, 1000);
       hudDirty := 1;
-      PokeyPlay(SFX_BLAST, 10);
+      PokeyPlay(SFX_BLAST + 10 shl 4);
       gameState := ST_CLEAR;
     end;
   end;
@@ -5903,12 +5981,12 @@ zero_low:
     UpdateInput;
     UpdateGame;
     if gameState = ST_PLAY then
-      if (heliAct or planeAct or bomberAct) <> 0 then PokeyPlay(SFX_HELI, 0)
+      if (heliAct or planeAct or bomberAct) <> 0 then PokeyPlay(SFX_HELI)
       else if trainAct <> 0 then
       begin
-        if zoneNum = 3 then PokeyPlay(SFX_HELI, 0) else PokeyPlay(SFX_TRAIN, 0);
+        if zoneNum = 3 then PokeyPlay(SFX_HELI) else PokeyPlay(SFX_TRAIN);
       end
-      else if (truckAct or tankAct[0] or tankAct[1]) <> 0 then PokeyPlay(SFX_TRUCK, 0);
+      else if (truckAct or tankAct[0] or tankAct[1]) <> 0 then PokeyPlay(SFX_TRUCK);
 
     DrawBackground;
     DrawEntities;
