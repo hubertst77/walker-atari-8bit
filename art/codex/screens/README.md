@@ -8,13 +8,13 @@ Sprawdzono pakowanie obu map i odczyt każdego piksela z wyniku (łącznie 46 se
 
 ## Przed strefami · gr15.26
 
-[Podgląd 1:1](podglad.png) zawiera też obie fazy śmigłowca na jasnych oknach War 2420 z symulacją PMG. W osobnych PNG powiększenie jest trzykrotne. Kolory RGB są orientacyjne.
+[Podgląd 1:1](podglad.png) zawiera też obie fazy śmigłowca na jasnych oknach War 2420 z symulacją PMG. W osobnych PNG powiększenie jest trzykrotne. Kolory RGB są orientacyjne. Tabela podaje wartości Atari używane w grze od gr15.27 według `tools/pictures.py`.
 
 | Mapa | PNG | 0 · COLBK | 1 · COLPF0 | 2 · COLPF1 | 3 · COLPF2 |
 |---|---|---|---|---|---|
-| [berlin.map](berlin.map) | [Berlin](berlin.png) | $00 | $82 | $26 | $0E |
+| [berlin.map](berlin.map) | [Berlin](berlin.png) | $00 | $82 | $16 | $0E |
 | [los_angeles.map](los_angeles.map) | [Los Angeles](los_angeles.png) | $00 | $64 | $58 | $0E |
-| [bliski_wschod.map](bliski_wschod.map) | [Bliski Wschód](bliski_wschod.png) | $00 | $34 | $28 | $0E |
-| [war_2420.map](war_2420.map) | [War 2420](war_2420.png) | $00 | $A4 | $AA | $0E |
+| [bliski_wschod.map](bliski_wschod.map) | [Bliski Wschód](bliski_wschod.png) | $00 | $22 | $18 | $0E |
+| [war_2420.map](war_2420.map) | [War 2420](war_2420.png) | $00 | $94 | $9A | $0E |
 
 Mapy bez napisów, 160 × 144, piksele 2:1. Od wiersza 129 tylko 0–2. Każda zajmuje 5760 bajtów po spakowaniu, czyli 23 sektory z wyrównaniem jak w tools/pictures.py. Razem 92 sektory. Gra dodaje tekst osobno.
