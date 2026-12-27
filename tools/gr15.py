@@ -629,7 +629,9 @@ def vehicles(n):
     if n == 3:                    # drones come instead of planes and lie in their place
         ink, solid = by_hand(DRONE)
         drone = pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
-        both = drone.ljust(80, b'\0')
+        lit, same = by_hand(FX['DRONE_CHARGE'])
+        assert (same == solid).all() and (lit[:3] == ink[:3]).all() and len(drone) == 56
+        both = (drone + (pack(ink) ^ pack(lit))[3:].tobytes()).ljust(80, b'\0')     # see drone_glow
         out['SPR_PLANE_0_D'], out['SPR_PLANE_0_M'] = both[:40], both[40:]
     out['WHEEL_TURN'] = turn['TRUCK'] + turn['TANK']
     assert sum(map(len, out.values())) == VEHICLE_BYTES
@@ -682,7 +684,7 @@ def zone_info(n, pano):
 
 def blasts(n):
     """Six phases of a blast in zone n, 36 bytes each, then their masks."""
-    phases = [by_hand(CODEX[f'EXPLOSION_{k}'])[0] for k in range(6)]
+    phases = [by_hand(CODEX[f"{'ENERGY' if n == 3 else 'EXPLOSION'}_{k}"])[0] for k in range(6)]
     # no black frame around splinters and smoke
     masks = [np.where(keyline(q) if k < 3 else q > 0, 0, 3) for k, q in enumerate(phases)]
     return b''.join(pack(q).tobytes() for q in phases + masks)
@@ -942,7 +944,8 @@ def build():
     poses = []
     for name, pictures in (('STAND', (STAND[0],)), ('KNEEL', (KNEEL[0],)), ('STAND_FIRE', (STAND[1],)), ('KNEEL_FIRE', (KNEEL[1],)),
                            ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS),
-                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC), ('LEFT', LEFT)):
+                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC), ('LEFT', LEFT),
+                           ('JET', (FX['JET_0'], FX['JET_1'])), ('ORB', ['\n'.join(FX[k].split()[:5]) for k in ('ORB_0', 'ORB_1')])):
         consts += f'  MAN_{name} = {n};\n'
         for a in pictures:
             poses.append((RUN_BYTES + len(art), len(a.split())))

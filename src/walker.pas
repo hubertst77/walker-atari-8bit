@@ -258,6 +258,8 @@ var
   pCore: Byte absolute $0411;
   oldCore: Byte absolute $0412;
   palNew: Byte absolute $0413;       { 1 = take the zone palette with the next picture }
+  shotMask: Byte absolute $73;       { 0 = the shots of the ship are drawn as orbs, not as missiles }
+  beamT: Byte absolute $0458;        { the beam of a drone: 5 waits, 4..1 burns }
   lockNo: Byte absolute $0454;       { machine under the crosshair by the numbers of HitMachines, 0 = none }
   lockT: Byte absolute $0455;        { steps the brackets are still shown }
   lockArt: Byte absolute $0456;      { 0 crosshair, 9 brackets, 18 ring: lines of CROSS }
@@ -1085,8 +1087,8 @@ var
 begin
   pCoreY := 0;
   t := 4;
-  if (eshAct[2] or eshAct[3]) = 0 then
-    for i := 0 to MAX_EXP - 1 do
+  if (eshAct[2] or eshAct[3]) = 0 then    { the blasts of War 2420 are cold }
+    if zoneNum <> 3 then for i := 0 to MAX_EXP - 1 do
       if (expAct[i] <> 0) and (expTimer[i] > t) then
       begin
         t := expTimer[i];
@@ -1130,6 +1132,7 @@ snap_top:
     bpl snap_top
     .rept 4
       lda adr.eshAct+#
+      and shotMask
       sta adr.pEshAct+#
       lda adr.eshX+#
       sta adr.pEshX+#
@@ -2756,22 +2759,7 @@ begin
     lda #2
     sta w
     ldy n
-    bmi pose_run
-    cpy #MAN_PRONE        ; the only wide one
-    bne pose_thin
-    inc w
-    lda x                 ; and there is no room to move him
-    and #$FC
-    sta x
-pose_thin:
-    lda pic_lo,y
-    sta $E0
-    lda pic_hi,y
-    sta $E1
-    lda pic_h,y
-    bne pose_high
-    icl '../src/generated/men.asm'
-pose_run:
+    bpl pose_known
     lda x
     and #2
     beq pose_two
@@ -2789,6 +2777,20 @@ pose_two:
     and #$FC
     sta x
     lda #SOL_H
+    bne pose_high
+pose_known:
+    cpy #MAN_PRONE        ; the only wide one
+    bne pose_thin
+    inc w
+    lda x                 ; and there is no room to move him
+    and #$FC
+    sta x
+pose_thin:
+    lda DRAWENTITIES.pic_lo,y
+    sta $E0
+    lda DRAWENTITIES.pic_hi,y
+    sta $E1
+    lda DRAWENTITIES.pic_h,y
 pose_high:
     sta h
     sec
@@ -3042,6 +3044,7 @@ draw_machine:
     ldy zoneNum
     cpy #3
     bne draw_plane
+    jsr drone_light
     lda #SHP_DRONE
     sta topShape
     lda #SP_DRONE
@@ -3085,6 +3088,7 @@ draw_top:
     .byte GY-MINE_H+1,GY-MINE_H+1,GY-MINE_H+1,GY-TANK_H+1,GY-TANK_H+1,GY-TRUCK_H+1,GY-TOWER_H+1
 draw_shape:
     .byte SHP_HELI,SHP_BOMBER,SHP_PLANE
+    icl '../src/generated/men.asm'
 draw_wheels:
     ; The wheels show the second picture on every other two pixels of the way. Both machines
     ; share the picture in memory: it is changed only when the wanted one differs.
@@ -3140,7 +3144,90 @@ flash_tank:
     ldy i
 draw_ready:
     rts
+drone_light:
+    lda planeDrop         ; it glows from the short stop on
+    cmp #14
+    lda #0
+    bcs drone_now
+    lda #1
+drone_now:
+    cmp #0
+    beq drone_dark
+    sta drone_now+1
+    ldy #15
+drone_glow:
+    lda adr.SPR_PLANE_0_D+12,y
+    eor adr.SPR_PLANE_0_D+56,y
+    sta adr.SPR_PLANE_0_D+12,y
+    dey
+    bpl drone_glow
+drone_dark:
+    rts
+beam_ink:
+    .byte $08,$08,0,0,$3C,$2C,$3C,$38
 draw_done:
+    lda planeAct          ; the beam: a broken line first, then a bright one
+    beq beam_done
+    lda zoneNum
+    cmp #3
+    bne beam_done
+    ldy droneLeft
+    dey
+    bne beam_done         ; Y = 0: broken
+    lda planeDrop
+    beq beam_burns
+    cmp #14
+    bcs beam_done
+    bcc beam_draw
+beam_burns:
+    ldy beamT
+    beq beam_done
+    cpy #5
+    bcs beam_done
+    ldy #4
+beam_draw:
+    sty r
+    clc
+    lda planeX
+    adc #6
+    lsr
+    lsr
+    sta ADDDIRTY.XB
+    sta SETROW.XB
+    lda planeY
+    adc #7
+    sta j
+    sta ADDDIRTY.YB
+    sec
+    sbc #GY+1
+    eor #$FF
+    adc #1                ; carry is clear
+    sta ADDDIRTY.HB
+    lda #1
+    sta ADDDIRTY.WB
+    jsr ADDDIRTY
+beam_row:
+    lda j
+    sta SETROW.Y
+    jsr SETROW
+    lda j
+    and #3
+    ora r
+    tay
+    lda beam_ink,y
+    beq beam_gap
+    sta $E6
+    ldy #0
+    lda ($E2),y
+    and #$C3
+    ora $E6
+    sta ($E2),y
+beam_gap:
+    inc j
+    lda j
+    cmp #GY+1
+    bne beam_row
+beam_done:
   };
 
   { Infantry }
@@ -3244,6 +3331,39 @@ sol_all:
       bossPtr := BOSS + i * r * bossPar[1];
       BlitIn(bossCol + 9 + i * r, bossRow, r, bossPar[1], 2 * r * bossPar[1]);
     end;
+    asm {
+    lda zoneNum           ; the engines of the ship
+    cmp #3
+    bne jet_done
+    lda #2
+    sta i
+jet_each:
+    sec
+    lda bossCol
+    sbc #17
+    bcc jet_done
+    asl
+    asl
+    ldy i
+    adc jet_x,y
+    sta POSE.X
+    lda bossRow
+    adc #36
+    sta POSE.BASE
+    lda frameCnt
+    lsr
+    and #1
+    clc
+    adc #MAN_JET
+    sta POSE.N
+    jsr POSE
+    dec i
+    bpl jet_each
+    bmi jet_done
+jet_x:
+    .byte 13,23,33        ; one column was taken off too much above
+jet_done:
+    };
   end
   else if trainAct <> 0 then
   begin
@@ -3339,6 +3459,50 @@ sol_all:
       if expY[i] < STREET_Y - EXP_H then bossPtr := Word(@SPR_EXPA_D) else bossPtr := Word(@SPR_EXP_D);
       BlitMasked(expX[i] shr 2, expY[i], EXP_WB, EXP_H, Pointer(bossPtr + r), @SPR_EXP_M[r]);
     end;
+
+  { The ship fires glowing orbs, the missiles are switched off for them }
+  asm {
+    lda #1
+    sta shotMask
+    lda zoneNum
+    cmp #3
+    bne orb_done
+    lda trainAct
+    beq orb_done
+    dec shotMask
+    lda #MAX_ES-1
+    sta i
+orb_each:
+    ldy i
+    lda adr.eshAct,y
+    beq orb_next
+    sec
+    lda adr.eshX,y
+    sbc #3
+    bcs orb_x
+    lda #0
+orb_x:
+    sta POSE.X
+    clc
+    lda adr.eshY,y
+    adc #2
+    cmp #SCR_H
+    bcs orb_next
+    cmp #6
+    bcc orb_next
+    sta POSE.BASE
+    lda frameCnt
+    lsr
+    and #1
+    clc
+    adc #MAN_ORB
+    sta POSE.N
+    jsr POSE
+orb_next:
+    dec i
+    bpl orb_each
+orb_done:
+  };
 
   { Projectiles: two pixels, three lines of them where one has struck }
   for i := 0 to MAX_SH - 1 do
@@ -3934,6 +4098,7 @@ load_blue:
     bpl load_blue
     iny                  ; the new tank is not firing
     sty DRAWENTITIES.flash_now+1
+    sty DRAWENTITIES.drone_now+1
   };
   SaveStreet;
   AfterDisk;
@@ -4301,6 +4466,7 @@ begin
   planeHp := 2;
   planeDrop := 84;
   droneBack := 0;
+  beamT := 5;
 end;
 
 procedure SpawnWave(leg, num: Byte);
@@ -6290,41 +6456,140 @@ special_later:
   end;
 end;
 
-{ To and fro, a short stop, then down on the walker. }
+{ To and fro, a short stop, then down on the walker. The second one of a wave follows him, stops
+  and burns the place below with a beam before it comes down. }
 procedure UpdateDrone;
-var
-  over: Byte;
 begin
-  if planeDrop <> 0 then
-  begin
-    Dec(planeDrop);
-    planeY := 40 + (planeDrop shr 1) and 3;     { below the helicopter }
-    if planeDrop < 14 then
-    begin
-      if planeDrop = 13 then PokeyPlay(SFX_CHARGE + 8 shl 4);
-      droneDx := Part(wx + 2, planeX, 14);
-    end
-    else if droneBack = 0 then
-    begin
-      Inc(planeX, 2);
-      if planeX > 100 then droneBack := 1;
-    end
-    else
-    begin
-      Dec(planeX, 2);
-      if planeX < 20 then droneBack := 0;
-    end;
-    Exit;
-  end;
-  planeX := planeX + droneDx;
-  Inc(planeY, 3);
-  over := 0;
-  if (planeY > 80) and (Byte(planeX + 8 - wx) < 24) then over := 18;
-  if (over <> 0) or (planeY > GY - 12) then
-  begin
-    Burst(planeX + 8, planeY + 4, over);
-    NextDrone;
-  end;
+  asm {
+    lda planeDrop
+    bne drone_waits
+    jmp drone_low
+drone_waits:
+    dec planeDrop
+    lda planeDrop
+    lsr
+    and #3
+    ora #40               ; below the helicopter
+    sta planeY
+    lda planeDrop
+    cmp #14
+    bcs drone_flies
+    cmp #13
+    bne drone_aims
+    lda planeX            ; the beam fills one byte
+    ora #2
+    sta planeX
+    lda #$87              ; SFX_CHARGE
+    jsr drone_noise
+drone_aims:
+    lda #0
+    ldy droneLeft
+    dey
+    beq drone_way
+    lda wx
+    clc
+    adc #2
+    sta PART.A
+    lda planeX
+    sta PART.B
+    lda #14
+    sta PART.D
+    jsr PART
+    lda PART.RESULT
+drone_way:
+    sta droneDx
+    jmp drone_done
+drone_flies:
+    lda planeX
+    ldy droneLeft
+    dey
+    bne drone_moves
+    cmp wx                ; after the walker
+    tya
+    rol
+    sta droneBack
+    lda planeX
+drone_moves:
+    ldy droneBack
+    bne drone_left
+    clc
+    adc #2
+    sta planeX
+    cmp #101
+    bcc drone_exit
+    inc droneBack
+    bne drone_exit
+drone_left:
+    sec
+    sbc #2
+    sta planeX
+    cmp #20
+    bcs drone_exit
+    lda #0
+    sta droneBack
+drone_exit:
+    jmp drone_done
+drone_noise:
+    sta WSOUND.POKEYPLAY.CUEID
+    jmp WSOUND.POKEYPLAY
+drone_over:               ; clears the carry over the walker
+    clc
+    lda planeX
+    adc #8
+    sec
+    sbc wx
+    cmp #24
+    rts
+drone_low:
+    ldy droneLeft
+    dey
+    bne drone_dives
+    lda beamT
+    beq drone_dives
+    dec beamT
+    cmp #5
+    bne drone_exit
+    lda #$99              ; SFX_CANNON
+    jsr drone_noise
+    jsr drone_over
+    bcs drone_exit
+    lda #18
+    sta DAMAGEWALKER.DMG
+    jsr DAMAGEWALKER
+    jmp drone_done
+drone_dives:
+    clc
+    lda planeX
+    adc droneDx
+    sta planeX
+    clc
+    lda planeY
+    adc #3
+    sta planeY
+    ldy #0
+    cmp #81
+    bcc drone_misses
+    jsr drone_over
+    bcs drone_misses
+    ldy #18
+drone_misses:
+    sty BURST.DAMAGE
+    lda planeY
+    cpy #0
+    bne drone_bursts
+    cmp #GY-11
+    bcc drone_done
+drone_bursts:
+    adc #3
+    sta BURST.Y
+    clc
+    lda planeX
+    adc #8
+    sta BURST.X
+    jsr BURST
+    jsr NEXTDRONE
+drone_done:
+  };
 end;
 
 { A man steps onto the street, if there is room for him. }

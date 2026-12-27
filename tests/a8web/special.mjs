@@ -81,6 +81,6 @@ zone(3);
 s = scene(0, 3, 'PLANEACT', 112, 700);
 if (s.drones !== 3 || s.end === undefined || !s.damage.length || most(s) !== 18) fail(`drones: ${s.drones}, damage ${JSON.stringify(s.damage)}, end ${s.end}`);
 result.push(`${s.drones} drones, ${s.damage.length} hits of 18`);
-s = scene(0, 3, 'PLANEACT', 90, 700, () => { if (v('PLANEDROP') === 0) put('WX', Math.min(134, v('WX') + 4)); else put('WX', 90); });
+s = scene(0, 3, 'PLANEACT', 90, 700, () => { if (v('PLANEDROP') < (v('DRONELEFT') === 1 ? 14 : 1)) put('WX', Math.min(134, v('WX') + 4)); else put('WX', 90); });
 if (s.damage.length > 1) fail(`drones: moving away does not help, ${JSON.stringify(s.damage)}`);
 console.log('[PASS] ' + result.join(', ') + '; all can be avoided');
