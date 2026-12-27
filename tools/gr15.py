@@ -67,6 +67,7 @@ BOSSES = (
 # Drawings by Codex: a table of names and rows of text, read as data and never run.
 CODEX = ast.literal_eval((ART / 'codex/codex_sprites.py').read_text().split('S = ', 1)[1])
 FX = ast.literal_eval((ART / 'codex/efekty/codex_sprites.py').read_text().split('S = ', 1)[1])
+CODEX |= ast.literal_eval((ART / 'codex/maszyny/codex_sprites.py').read_text().split('S = ', 1)[1])
 CODEX |= {k: v for k, v in FX.items() if k.startswith(('TRUCK', 'EXPLOSION', 'ENERGY'))}
 
 
@@ -245,20 +246,7 @@ HAND = {
         ..02120..02120....02120.
         ...222....222......222..
         """,
-    'TANK': """
-        ....1331........
-        ...333333.......
-        ..32233333222222
-        ..33333333000000
-        ..1333333310....
-        .33333333333333.
-        3222222222222233
-        1333333333333331
-        0000000000000000
-        2020020020020202
-        2220220220220222
-        .11111111111111.
-        """,
+    'TANK': CODEX['TANK'],
     'MINE': """
         ...33...
         ..2222..
@@ -776,31 +764,6 @@ AIR = ('HELI', 'PLANE', 'DRONE', 'BOMBER')
 SHAPE_BYTES = 112                # room at $0340, see SHAPES
 
 
-def small(path, cols, rows, slot_cols, slot_rows, colours, dx=0, flip=False, bottom=True, weight=(1, 1, 1.05, 1.25)):
-    """HTML enemy at cols x rows inside a sprite slot. colours: callable rgb -> 0..3."""
-    im = Image.open(HTML / 'enemies' / path).convert('RGBA')
-    im = im.crop(im.getbbox())
-    if flip:
-        im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    px = np.asarray(im)
-    out = np.zeros((slot_rows, slot_cols), int)
-    solid = np.zeros(out.shape, bool)
-    top = slot_rows - rows if bottom else 0
-    for r in range(rows):
-        for c in range(cols):
-            ya, yb = int(r * im.height / rows), max(int(np.ceil((r + 1) * im.height / rows)), 1)
-            xa, xb = int(c * im.width / cols), max(int(np.ceil((c + 1) * im.width / cols)), 1)
-            cell = px[ya:yb, xa:xb].reshape(-1, 4)
-            on = cell[cell[:, 3] > 127]
-            if len(on) * 2 < len(cell):
-                continue
-            solid[top + r, dx + c] = True
-            votes = np.bincount([colours(tuple(int(v) for v in p[:3])) for p in on], minlength=4)
-            out[top + r, dx + c] = int(np.argmax(votes * np.array(weight)))
-    SOLID[path] = solid
-    return out
-
-
 def sniper_spots(n):
     """The first two windows of each view, from the list which came with the maps."""
     pano, spots = panorama(n), []
@@ -816,23 +779,15 @@ def sniper_spots(n):
     return spots
 
 
-def lum(p):
-    return .3 * p[0] + .59 * p[1] + .11 * p[2]
-
-
 def shade(q):
     """Only two greys are left on the street: light and body share the brighter one."""
     return np.minimum(q, 2)
 
 
 def sprites():
-    # Aircraft: a dark belly, a body the players tint blue and a lit upper edge.
-    metal = lambda p: 1 if lum(p) < 62 else 2 if lum(p) < 150 else 3
-    edge = (1, 1.1, 1, 1.35)
-    s = {
-        'HELI_0': small('helicopter-v2/00.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
-        'HELI_1': small('helicopter-v2/02.png', 16, 12, 16, 12, metal, flip=True, weight=edge),
-    }
+    s = {}
+    for name, key in (('HELI_0', 'HELI_0'), ('HELI_1', 'HELI_B_0')):       # HELI_1 of CODEX flies in zone 1
+        s[name], SOLID[name] = by_hand(CODEX[key])
     for name, art in (MEN | HAND | {'SOL_0': RUN[0]}).items():
         s[name], SOLID[name] = by_hand(art)
     # The top of the tower stands above the street band, where colour 3 is white.
@@ -862,12 +817,10 @@ def air_shapes(n):
             bits = tint(*by_hand(DRONE), 2)
         else:
             q, solid, zone = machine(name + '_0', n)
-            if not zone and name == 'HELI':
-                solid = SOLID['helicopter-v2/00.png']
             bits = tint(q, solid, 4 if name == 'BOMBER' else 2)
             if name == 'HELI':          # one shape serves both pictures of the rotor
                 q, solid, zone = machine('HELI_1', n)
-                assert (tint(q, solid if zone else SOLID['helicopter-v2/02.png'], 2) == bits).all()
+                assert (tint(q, solid, 2) == bits).all()
         out += np.packbits(bits, axis=1).tobytes()
     return out
 
