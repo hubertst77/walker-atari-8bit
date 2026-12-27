@@ -2575,11 +2575,11 @@ sprite_first:
     jmp sprite_ready
 sprite_lo:
     .byte 0,0,<adr.SPR_TOWER_D,<adr.SPR_MINE_D,<adr.SPR_CRATE_D
-    .byte 0,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_DRONE,<adr.SPR_PLANE_0_D
+    .byte 0,<adr.SPR_PARA_0_D,<adr.SPR_HELI_0_D,<adr.SPR_PLANE_0_D,<adr.SPR_PLANE_0_D
     .byte <adr.SPR_BOMBER_0_D,<adr.SPR_TRUCK_D,<adr.SPR_TANK_D,<adr.MuzzleFlash,0
 sprite_hi:
     .byte 0,0,>adr.SPR_TOWER_D,>adr.SPR_MINE_D,>adr.SPR_CRATE_D
-    .byte 0,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_DRONE,>adr.SPR_PLANE_0_D
+    .byte 0,>adr.SPR_PARA_0_D,>adr.SPR_HELI_0_D,>adr.SPR_PLANE_0_D,>adr.SPR_PLANE_0_D
     .byte >adr.SPR_BOMBER_0_D,>adr.SPR_TRUCK_D,>adr.SPR_TANK_D,>adr.MuzzleFlash,0
 sprite_w:
     .byte SOL_WB,CAR_WB,TOWER_WB,MINE_WB,CRATE_WB
@@ -3068,6 +3068,14 @@ draw_wheels:
     ; The wheels show the second picture on every other two pixels of the way. Both machines
     ; share the picture in memory: it is changed only when the wanted one differs.
     lda SPRITE.X
+    cpy #5
+    bne wheels_phase
+    ldy zoneNum           ; the hovercraft of the last zone runs its engine all the time
+    cpy #3
+    bne wheels_phase
+    lda frameCnt
+    lsr
+wheels_phase:
     and #2
 wheels_now:
     cmp #0
@@ -3878,6 +3886,20 @@ far_zone
   end;
   LoadBlock(Word(@ZONE_INFO), 127);
   holes := 0;            { and a new boss }
+  LoadBlock(Word(@SPR_EXPA_D), 432);     { blasts and their masks, then the set for the street }
+  asm {
+    ldy #215
+zone_blast:
+    lda adr.SPR_EXPA_D,y
+    lsr
+    and #$55
+    eor #$FF
+    and adr.SPR_EXPA_D,y
+    sta adr.SPR_EXP_D,y
+    dey
+    cpy #$FF
+    bne zone_blast
+  };
   LoadBlock(Word(@BG_BERLIN_DATA), PANO_LOW * PANO_WB);
   LoadBlock(PANO_HIGH, (PANO_ROWS - PANO_LOW) * PANO_WB + STREET_ROWS * 40);
   LoadBlock(BOSS, 768);
@@ -3910,19 +3932,39 @@ end;
   Gameplay Logic
   ========================================================================= }
 
+{ Leaves the number of the blast in Y, MAX_EXP when there was no room. }
 procedure SpawnExplosion(ex, ey: Byte);
-var
-  i: Byte;
 begin
-  for i := 0 to MAX_EXP - 1 do
-    if expAct[i] = 0 then
-    begin
-      expAct[i] := 1;
-      if ex > 4 then expX[i] := ex - 4 else expX[i] := 0;
-      if ey > 6 then expY[i] := ey - 6 else expY[i] := 0;
-      expTimer[i] := 12;
-      Exit;
-    end;
+  asm {
+    ldy #0
+exp_look:
+    lda adr.expAct,y
+    beq exp_free
+    iny
+    cpy #MAX_EXP
+    bne exp_look
+    beq exp_made
+exp_free:
+    lda #1
+    sta adr.expAct,y
+    lda #12
+    sta adr.expTimer,y
+    sec
+    lda ex
+    sbc #4
+    bcs exp_x
+    lda #0
+    sec
+exp_x:
+    sta adr.expX,y
+    lda ey
+    sbc #6
+    bcs exp_y
+    lda #0
+exp_y:
+    sta adr.expY,y
+exp_made:
+  };
 end;
 
 { Paint into the street itself, where it costs nothing afterwards. Pixels
@@ -4155,7 +4197,24 @@ begin
     torchT := 46;
   end;
   hudDirty := 1;
-  SpawnExplosion(ex, ey);
+  asm {
+    lda ex
+    sta SPAWNEXPLOSION.EX
+    lda ey
+    sta SPAWNEXPLOSION.EY
+    jsr SPAWNEXPLOSION
+    cpy #MAX_EXP
+    bcs big_none
+    lda ey                ; a vehicle on the street blows up twice more, see TickExplosions
+    cmp #GY-15
+    bcc big_none
+    lda pts
+    cmp #10
+    bcc big_none
+    lda #2
+    sta adr.expAct,y
+big_none:
+  };
   PokeyPlay(SFX_BLAST + 10 shl 4);
 end;
 
@@ -4947,15 +5006,58 @@ end;
   abs(a-b)<r iff Byte(a-b+r-1)<2*r-1. Inline each constant
   bound so 6502 uses a single unsigned comparison. }
 procedure TickExplosions;
-var
-  i: Byte;
 begin
-  for i := 0 to MAX_EXP - 1 do
-    if expAct[i] <> 0 then
-    begin
-      Dec(expTimer[i]);
-      if expTimer[i] = 0 then expAct[i] := 0;
-    end;
+  asm {
+    ldy #0
+    sty SPAWNEXPLOSION.EY
+tick_blast:
+    lda adr.expAct,y
+    beq tick_next
+    sec
+    lda adr.expTimer,y
+    sbc #1
+    sta adr.expTimer,y
+    bne tick_burns
+    sta adr.expAct,y
+    beq tick_next
+tick_burns:
+    ; A big one sets off a second one on its left, then a third one on its right
+    cmp #8
+    beq tick_left
+    cmp #4
+    bne tick_next
+    lda adr.expAct,y
+    cmp #2
+    bne tick_next
+    lda adr.expX,y
+    adc #11               ; carry is set
+    cmp #SCR_W-8
+    bcs tick_next
+    sta SPAWNEXPLOSION.EX
+    lda adr.expY,y
+    adc #3
+    bne tick_more
+tick_left:
+    lda adr.expAct,y
+    cmp #2
+    bne tick_next
+    lda adr.expX,y
+    sbc #4
+    bcc tick_next
+    sta SPAWNEXPLOSION.EX
+    lda adr.expY,y
+    adc #0
+tick_more:
+    sta SPAWNEXPLOSION.EY
+tick_next:
+    iny
+    cpy #MAX_EXP
+    bne tick_blast
+    lda SPAWNEXPLOSION.EY
+    beq tick_done
+    jsr SPAWNEXPLOSION
+tick_done:
+  };
   TickFalls;
 end;
 

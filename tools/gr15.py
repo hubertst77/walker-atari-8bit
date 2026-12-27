@@ -54,7 +54,7 @@ ZONES = (
     ('EAST  ', 'bliski_wschod', (0x22, 0x16, 0x1E), 0x1A, 0x0E),
     ('WAR   ', 'war_2420', (0x92, 0x98, 0x9E), 0x0C, 0x1C),
 )
-ZONE_SECTORS = 51                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss, 3 vehicles
+ZONE_SECTORS = 53                # 1 table, 2 blasts, 20 upper rows, 24 lower rows and street, 3 boss, 3 vehicles
 # half width in bytes, height, hp, ticks between shots, muzzle x, y, name
 BOSSES = (
     (0, 0, 0, 0, 0, 0, 'ARMORED TRAIN '),
@@ -66,6 +66,8 @@ BOSSES = (
 
 # Drawings by Codex: a table of names and rows of text, read as data and never run.
 CODEX = ast.literal_eval((ART / 'codex/codex_sprites.py').read_text().split('S = ', 1)[1])
+FX = ast.literal_eval((ART / 'codex/efekty/codex_sprites.py').read_text().split('S = ', 1)[1])
+CODEX |= {k: v for k, v in FX.items() if k.startswith(('TRUCK', 'EXPLOSION', 'ENERGY'))}
 
 
 def boss_sprite(n):
@@ -568,7 +570,7 @@ PRONE = """
     333.3333....
     33...33.....
     """
-DRONE = CODEX['DRONE']
+DRONE = FX['DRONE']
 # Smoke which moves up through a window: line 0 follows line 15 without a seam.
 SMOKE = """
     ...11...
@@ -624,6 +626,11 @@ def vehicles(n):
             b, low = by_hand(CODEX[WHEELS[name] + zone])
             assert (solid[-3:] == low).all(), (name, n)       # one mask serves both
             turn[name] = (pack(q[-3:]) ^ pack(b)).tobytes()
+    if n == 3:                    # drones come instead of planes and lie in their place
+        ink, solid = by_hand(DRONE)
+        drone = pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
+        both = drone.ljust(80, b'\0')
+        out['SPR_PLANE_0_D'], out['SPR_PLANE_0_M'] = both[:40], both[40:]
     out['WHEEL_TURN'] = turn['TRUCK'] + turn['TANK']
     assert sum(map(len, out.values())) == VEHICLE_BYTES
     return out
@@ -673,11 +680,19 @@ def zone_info(n, pano):
     return info + bytes((half, h, hp, wait, mx, my)) + title.encode()
 
 
+def blasts(n):
+    """Six phases of a blast in zone n, 36 bytes each, then their masks."""
+    phases = [by_hand(CODEX[f'EXPLOSION_{k}'])[0] for k in range(6)]
+    # no black frame around splinters and smoke
+    masks = [np.where(keyline(q) if k < 3 else q > 0, 0, 3) for k, q in enumerate(phases)]
+    return b''.join(pack(q).tobytes() for q in phases + masks)
+
+
 def zone_blob(n):
     pano = panorama(n)
     strip = pack(pano)[:SKY_ROWS]
     low, high = strip[:LOW_ROWS].tobytes(), strip[LOW_ROWS:].tobytes() + pack(street(pano)).tobytes()
-    blob = (zone_info(n, pano) + tank_flash(n) + boss_holes(n)).ljust(256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
+    blob = (zone_info(n, pano) + tank_flash(n) + boss_holes(n)).ljust(256, b'\0') + blasts(n).ljust(2 * 256, b'\0') + low.ljust(20 * 256, b'\0') + high.ljust(24 * 256, b'\0')
     blob += (boss_sprite(n) if n else train_cars()).ljust(3 * 256, b'\0')
     blob += (b''.join(vehicles(n).values()) + air_shapes(n)).ljust(3 * 256, b'\0')
     assert len(blob) == ZONE_SECTORS * 256
@@ -907,11 +922,7 @@ def build():
     src = re.sub(r'  SPR_(CAR|SOL_\w+)_[DM]:[^;]*;\n?', '', src)
     src = re.sub(r'CAR_H     = 14;.*', 'CAR_H     = 24;', src)
     src = re.sub(r'  SPR_EXP_\d_[DM]:[^;]*;\n?', '', src)
-    phases = [by_hand(CODEX[f'EXPLOSION_{n}'])[0] for n in range(6)]
-    exp = {'SPR_EXPA_D': phases}     # the game derives the street set, see StreetBlasts
-    exp = {k: b''.join(pack(q).tobytes() for q in v) for k, v in exp.items()}
-    exp['SPR_EXP_M'] = b''.join(pack(np.where(keyline(q) if n < 3 else q > 0, 0, 3)).tobytes()
-                                 for n, q in enumerate(phases))     # no black frame around splinters and smoke
+    exp = {'SPR_EXPA_D': blasts(0)[:216], 'SPR_EXP_M': blasts(0)[216:]}     # the game derives the street set
     src = src.rstrip() + '\n\n' + ''.join(
         f'  {k}: array[0..{len(v) - 1}] of Byte = (\n    ' + ',\n    '.join(
             ', '.join(f'${b:02X}' for b in v[i:i + 16]) for i in range(0, len(v), 16)) + '\n  );\n\n' for k, v in exp.items())
@@ -926,9 +937,6 @@ def build():
     fire = b''.join(pack(q).tobytes() + pack(np.where(keyline(q), 0, 3)).tobytes() for q, _ in flames)   # bright houses behind it
     assert len(fire) == 96 and not any((q[3:] == 3).any() for q, _ in flames)     # the street begins there
     src += f'  SPR_FIRE: array[0..95] of Byte = ({", ".join(map(str, fire))});\n\n'
-    ink, solid = by_hand(DRONE)
-    drone = pack(ink).tobytes() + pack(np.where(keyline(ink + solid), 0, 3)).tobytes()
-    src += f'  SPR_DRONE: array[0..{len(drone) - 1}] of Byte = ({", ".join(map(str, drone))});\n\n'
     # Men without a mask, procedure Man finds it.
     art, consts, n = b'', '', 0
     poses = []
