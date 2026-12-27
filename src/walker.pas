@@ -3459,16 +3459,13 @@ sol_all:
     lda zoneNum           ; the engines of the ship
     cmp #3
     bne jet_done
-    lda #2
-    sta i
-jet_each:
     sec
     lda bossCol
     sbc #17
     bcc jet_done
     asl
     asl
-    ldy i
+    ldy curBuf            ; one after the other: all three at once cost four pictures a second
     adc jet_x,y
     sta POSE.X
     lda bossRow
@@ -3481,9 +3478,7 @@ jet_each:
     adc #MAN_JET
     sta POSE.N
     jsr POSE
-    dec i
-    bpl jet_each
-    bmi jet_done
+    jmp jet_done
 jet_x:
     .byte 13,23,33        ; one column was taken off too much above
 jet_done:
