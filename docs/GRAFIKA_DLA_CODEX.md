@@ -50,7 +50,7 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie: nowe tła czterech stref
+## Nowe tła czterech stref (zrobione, w grze od gr15.37)
 
 Autor gry chce, żeby tła w walce wyglądały jak plansze między etapami (`art/codex/screens`): dużo szczegółów, ale czyste, z równymi konturami i bez poszarpanych krawędzi. Obecne tła powstały przez zmniejszenie grafik z wersji HTML i stąd ich szum. Potrzebne są rysunki robione od razu w rozdzielczości gry.
 

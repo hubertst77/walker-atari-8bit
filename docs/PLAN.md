@@ -1,6 +1,6 @@
 # Plan do wersji 1.0
 
-Stan: 0.3.0-gr15.36. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolny 1 bajt pamięci i 4,5 KB na dyskietce.
+Stan: 0.3.0-gr15.37. Gra ma komplet: cztery strefy, własne pojazdy i bossów, tytuł, obrazki stref, ekran wygranej, dźwięk, zapis wyniku. Wolny 1 bajt pamięci i 4,5 KB na dyskietce.
 
 ## 1. Ostatnia paczka grafiki
 
@@ -37,7 +37,7 @@ Bez tego nie wolno pisać, że gra działa na Atari.
 - Wyłączyć TRAINER (klawisze E i 1-4).
 - Instrukcja: sterowanie (także P, pauza), wymagania (64 KB, PAL), opis wczytywania.
 - Czysta paczka: ATR, instrukcja, zrzuty.
-- Decyzja autora, czy i gdzie publikować. Grafika tła pochodzi z wersji HTML, trzeba potwierdzić prawa do niej.
+- Decyzja autora, czy i gdzie publikować. Tła są już własne (Codex), z wersji HTML pochodzi jeszcze robot i część pojazdów, trzeba potwierdzić prawa do nich.
 
 ## Odłożone, na życzenie autora
 

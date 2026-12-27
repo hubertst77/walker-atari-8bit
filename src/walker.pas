@@ -7056,7 +7056,7 @@ zero_low:
   InstallKernel;
   StreetBlasts;
 
-  color4 := $00;     { four greys, as in the HTML version }
+  color4 := $00;
   color2 := $0E;
 
   InitRowTable;
@@ -7074,8 +7074,8 @@ zero_low:
   end;
   SaveStreet;          { its second part was the disk buffer }
   sdmctl := 0;
-  color0 := $04;
-  color1 := $08;
+  color0 := BERLIN_DARK;
+  color1 := BERLIN_LIGHT;
   ResetGame;
 
   curBuf := 0;

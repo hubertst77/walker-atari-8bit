@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.36
+# Walker 0.3.0-gr15.37
+
+- Nowe tła wszystkich czterech stref, narysowane przez Codexa od razu w rozdzielczości gry: zrujnowane kamienice i brama w Berlinie, palmy i wieżowce w Los Angeles, kopuły i minaret na Bliskim Wschodzie, rury i wieże w War 2420. Czyste kontury zamiast szumu z pomniejszonych grafik HTML.
+- Berlin ma kolory: granatowe ruiny i ochrowe niebo zamiast szarości.
+- Snajperzy stoją w narysowanych dla nich oknach, po dwa w każdym widoku.
+- Najjaśniejszego koloru tło nie używa wcale, mają go tylko przeciwnicy, robot i wybuchy.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web, w tym porównanie obrazu klatka po klatce. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.36
 
 - Rozstawianie przeciwników na NORMAL i EASY, wzorem wersji na Amigę: pierwszy strzał w fali pada po ok. 4 s (EASY 4-6 s) zamiast po 1-1,6 s. Żołnierze z ciężarówki i spadochronów też najpierw się rozglądają. Przerwa między falami jest dłuższa.
 - Tła stref 2-4 są ciemniejsze i spokojniejsze. Najjaśniejszy kolor mają tylko przeciwnicy, robot i wybuchy. Pas za głowami żołnierzy jest ciemny.
