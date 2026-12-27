@@ -1,9 +1,36 @@
-bliski_wschod kolory $22 $18
-bliski_wschod 20 54
-bliski_wschod 52 66
-bliski_wschod 92 28
-bliski_wschod 116 66
-bliski_wschod 156 54
-bliski_wschod 180 62
+berlin kolory $82 $16
+berlin 20 34
+berlin 56 62
+berlin 92 28
+berlin 116 58
+berlin 160 58
+berlin 184 28
+berlin 220 66
+berlin 256 34
+los_angeles kolory $64 $58
+los_angeles 16 54
+los_angeles 48 28
+los_angeles 84 66
+los_angeles 124 58
+los_angeles 148 28
+los_angeles 184 62
+los_angeles 212 34
+los_angeles 244 54
+bliski_wschod kolory $22 $16
+bliski_wschod 24 28
+bliski_wschod 52 62
+bliski_wschod 88 54
+bliski_wschod 120 22
+bliski_wschod 152 62
+bliski_wschod 184 34
 bliski_wschod 216 58
-bliski_wschod 252 34
+bliski_wschod 248 28
+war_2420 kolory $92 $98
+war_2420 24 62
+war_2420 52 22
+war_2420 88 58
+war_2420 120 34
+war_2420 152 62
+war_2420 184 28
+war_2420 220 58
+war_2420 252 22
