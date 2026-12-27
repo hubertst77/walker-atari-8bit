@@ -13,7 +13,7 @@ from test_emu_renderer import INPUT_CALL, ROOT, change, row_addresses, sym
 from test_emu_machines import TARGET, loops
 
 CAMPAIGN = (ROOT / 'assets_bin/campaign.bin').read_bytes()
-SIZE = 51 * 256
+SIZE = 53 * 256
 INC = (ROOT / 'src/generated/stage1_assets.inc').read_text()
 
 
@@ -47,21 +47,21 @@ def main():
                 info = sym('adr.ZONE_INFO')
                 assert low[info:info + 127] == want[:127], f'{where}: zone table'
                 art = sym('adr.BG_BERLIN_DATA')
-                assert low[art:art + 5104] == want[256:256 + 5104], f'{where}: upper rows'
-                assert high[0xE4D0 - 0xDFE0:0xFC98 - 0xDFE0] == want[21 * 256:21 * 256 + 6088], f'{where}: lower rows'
+                assert low[art:art + 5104] == want[768:768 + 5104], f'{where}: upper rows'
+                assert high[0xE4D0 - 0xDFE0:0xFC98 - 0xDFE0] == want[23 * 256:23 * 256 + 6088], f'{where}: lower rows'
                 assert high[0xE200 - 0xDFE0:0xE4D0 - 0xDFE0] == walker, f'{where}: walker players damaged'
                 rows = [high[y] + 256 * high[144 + y] for y in range(144)]
                 assert rows == row_addresses(low[sym('SCROLLX')]), f'{where}: row table'
                 size = 768 if zone else 140
-                assert low[0x9800:0x9800 + size] == want[45 * 256:45 * 256 + size], f'{where}: boss art'
-                at, cars = sym('adr.SPR_TANK_D'), bytearray(want[48 * 256:48 * 256 + 710])
+                assert low[0x9800:0x9800 + size] == want[47 * 256:47 * 256 + size], f'{where}: boss art'
+                at, cars = sym('adr.SPR_TANK_D'), bytearray(want[50 * 256:50 * 256 + 710])
                 turn, wheels = sym('adr.WHEEL_TURN') - at, sym('adr.SPR_TRUCK_D') - at + 54
                 other = bytearray(cars)          # the second picture of the wheels, if something has driven
                 for k in range(30):
                     other[wheels + k if k < 18 else 36 + k - 18] ^= cars[turn + k]
                 assert turn == 680 and low[at:at + 710] in (cars, other), f'{where}: vehicles'
                 blue = 0x340 + int(re.search(r'SHP_HELI = (\d+)', INC)[1])
-                assert low[blue:blue + 48] == want[48 * 256 + 710:][:48], f'{where}: blue bodies'
+                assert low[blue:blue + 48] == want[50 * 256 + 710:][:48], f'{where}: blue bodies'
                 shades = (low[0x2C4], low[0x2C5], low[0x2C6], low[0x695], low[0x690])
                 assert shades == tuple(want[40:45]), f'{where}: palette {shades}'
                 score = low[sym('SCORE')] + 256 * low[sym('SCORE') + 1]

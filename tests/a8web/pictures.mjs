@@ -28,7 +28,7 @@ const intro = z => {
   fire();
   until(`no game in zone ${z}`, () => v('GAMESTATE') === 0 && mem(0x22F) === 0x3E && v('READYBUF') >= 128, 300);
   for (let i = 0; i < 20; i++) frame();
-  const pal = [0, 1, 2].map(i => mem(0x2C4 + i)).join(), want = [...zones.subarray(z * 51 * 256 + 40, z * 51 * 256 + 43)].join();
+  const pal = [0, 1, 2].map(i => mem(0x2C4 + i)).join(), want = [...zones.subarray(z * 53 * 256 + 40, z * 53 * 256 + 43)].join();
   if (pal !== want) fail(`zone ${z} has the colours ${pal} instead of ${want}`);
   if (out) fs.writeFileSync(`${out}/game${z}.raw`, m.frame);
   return all;

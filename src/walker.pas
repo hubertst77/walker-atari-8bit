@@ -120,7 +120,7 @@ const
   HURT        = 60;      { shield below which the damage shows }
   MAN_RUN     = 128;     { Pose: a running man }
   MAX_FALL    = 4;
-  TOSSED      = 240;     { fallV of a man thrown up, twelve ticks; 16 less: to the right }
+  TOSSED      = 240;     { fallV of a man thrown up, 15 ticks; 16 less: to the right, 32 less: high up }
   PANIC       = 127;     { solCd of a man who runs from the walker }
 
   ST_PLAY     = 0;
@@ -1184,7 +1184,7 @@ blast_byte:
     dey
     cpy #$FF
     bne blast_byte
-    rts
+    jmp INSTALLKERNEL.far_turn
     ert * > $9C80
     org $9C80
     ; DLI for the page at $0680: the street, the HUD, the top of the picture and
@@ -1365,6 +1365,51 @@ men_step_1:
 men_step_3:
     ins '../assets_bin/men_steps.bin',40,40
     ert * > $A000
+    org $9AD0              ; behind the train
+    ; Pictures 7, 6, 5 and 4 of a man thrown up are 3, 2, 1 and 0 upside down. They go to free
+    ; bytes behind the DLI and behind the HUD.
+far_turn
+    txa
+    pha
+    ldx #0
+    ldy #79
+turn_each:
+    lda adr.MEN_ART+TOSS_AT,y
+    sta $E5
+    sty $E4
+    jsr turn_byte
+    cpx #20
+    bcs turn_hud
+    sta $06E0,x
+    bcc turn_next
+turn_hud:
+    sta $BBC0-20,x
+turn_next:
+    inx
+    ldy $E4
+    dey
+    bpl turn_each
+    pla
+    tax
+    rts
+    ert * > $9B00
+    org $9CE0              ; behind the start of the DLI page
+turn_byte:                ; the pixels of $E5 in reverse
+    lda #0
+    ldy #4
+turn_pixel:
+    asl
+    asl
+    sta $E6
+    lda $E5
+    and #3
+    ora $E6
+    lsr $E5
+    lsr $E5
+    dey
+    bne turn_pixel
+    rts
+    ert * > $9D00
     org $9BB8              ; behind far_list
 men_part
     lda #SOL_H
@@ -1894,29 +1939,61 @@ rest_done:
   };
 end;
 
-procedure ForgetCars;
-begin
-  FillChar(Pointer(@carOk), 66, 0);
-end;
-
 procedure DrawBackground;
 var
-  i, idx: Byte;
+  i: Byte;
 begin
-  if bufScrollX[curBuf] <> scrollX then
-  begin
-    RestoreRect(0, 0, SCR_WB, SCR_H);
-    legOk[curBuf] := 0;
-    ForgetCars;
-  end
-  else if dirtyCnt[curBuf] > 0 then
-    for i := 0 to dirtyCnt[curBuf] - 1 do
-    begin
-      idx := dirtyOff + i;
-      RestoreRect(dirtyX[idx], dirtyY[idx], dirtyW[idx], dirtyH[idx]);
-    end;
-  bufScrollX[curBuf] := scrollX;
-  dirtyCnt[curBuf] := 0;
+  asm {
+    ldy curBuf
+    lda scrollX
+    cmp adr.bufScrollX,y
+    beq back_parts
+    sta adr.bufScrollX,y
+    lda #0
+    sta adr.legOk,y
+    sta RESTORERECT.XB
+    sta RESTORERECT.YB
+    lda #SCR_WB
+    sta RESTORERECT.WB
+    lda #SCR_H
+    sta RESTORERECT.HB
+    jsr RESTORERECT
+    jsr forget_cars
+    jmp back_done
+forget_cars:
+    ldy #65
+    lda #0
+forget_car:
+    sta adr.carOk,y
+    dey
+    bpl forget_car
+    rts
+back_parts:
+    lda adr.dirtyCnt,y
+    beq back_done
+    sta i
+back_part:
+    dec i
+    clc
+    lda dirtyOff
+    adc i
+    tay
+    lda adr.dirtyX,y
+    sta RESTORERECT.XB
+    lda adr.dirtyY,y
+    sta RESTORERECT.YB
+    lda adr.dirtyW,y
+    sta RESTORERECT.WB
+    lda adr.dirtyH,y
+    sta RESTORERECT.HB
+    jsr RESTORERECT
+    lda i
+    bne back_part
+back_done:
+    ldy curBuf
+    lda #0
+    sta adr.dirtyCnt,y
+  };
 end;
 
 procedure BlitMasked(xByte, topY, wb, h: Byte; dataPtr, maskPtr: PByte);
@@ -2889,8 +2966,8 @@ end;
 
 procedure DrawEntities;
 const
-  { Lines above the street. He stays in the band where colour 3 is his uniform. }
-  TossUp: array[0..11] of Byte = (2, 4, 5, 6, 7, 7, 7, 6, 5, 4, 3, 1);
+  { Lines above the street after a blast, a quarter of it after a shot }
+  TossUp: array[0..14] of Byte = (4, 12, 19, 25, 29, 32, 33, 32, 29, 25, 19, 11, 0, 4, 2);
 var
   i, j, wf, sxb, r: Byte;
 begin
@@ -2989,31 +3066,78 @@ begin
   if crateAct <> 0 then
     Sprite(SP_CRATE, crateX, crateY - CRATE_H);
 
-  { Men shot out of the sky }
-  for i := 0 to MAX_FALL - 1 do
-    if (fallY[i] <> 0) and (fallM[i] = 0) then
-    begin
-      r := fallV[i];
-      if r >= TOSSED - 16 then
-      begin
-        { Thrown up from the street }
-        r := r and 15;
-        Pose(MAN_TOSS + r shr 2, fallX[i], GY + 1 - TossUp[r]);
-      end
-      else
-      begin
-        { The speed is the clock of the four pictures. In the air he is first thrown back,
-          then hangs limp. }
-        topShape := SHP_FALL0;
-        if r > 13 then
-        begin
-          r := 6;
-          topShape := SHP_FALL3;
-        end
-        else if r > 7 then r := 0;
-        Pose(MAN_FALL + r shr 1, fallX[i], fallY[i] + SOL_H);
-      end;
-    end;
+  { Men shot out of the sky or thrown up }
+  asm {
+    lda #MAX_FALL-1
+    sta i
+fall_draw:
+    ldy i
+    lda adr.fallY,y
+    beq fall_skip
+    lda adr.fallM,y
+    bne fall_skip
+    lda adr.fallX,y
+    sta POSE.X
+    lda adr.fallV,y
+    cmp #TOSSED-48
+    bcc fall_limp
+    and #15               ; one of eight pictures of a somersault, forward or back
+    tay
+    lsr
+    sta $E6
+    lda adr.TossUp,y
+    sta $E7
+    ldy i
+    lda adr.fallV,y
+    and #16
+    beq toss_turned
+    lda #8
+    sbc $E6               ; carry is set
+    and #7
+    sta $E6
+toss_turned:
+    lda adr.fallV,y
+    and #32
+    beq toss_high
+    lsr $E7
+    lsr $E7
+toss_high:
+    sec
+    lda #GY+1
+    sbc $E7
+    sta POSE.BASE
+    lda $E6
+    adc #MAN_TOSS-1       ; carry is set
+    bne fall_pose
+fall_limp:                ; in the air he is first thrown back, then hangs limp
+    ldy #SHP_FALL0
+    cmp #14
+    bcc fall_early
+    ldy #SHP_FALL3
+    lda #6
+    bne fall_shape
+fall_early:
+    cmp #8
+    bcc fall_shape
+    lda #0
+fall_shape:
+    sty topShape
+    lsr
+    clc
+    adc #MAN_FALL
+    pha
+    ldy i
+    lda adr.fallY,y
+    adc #SOL_H
+    sta POSE.BASE
+    pla
+fall_pose:
+    sta POSE.N
+    jsr POSE
+fall_skip:
+    dec i
+    bpl fall_draw
+  };
 
   { Paratroopers }
   for i := 0 to MAX_PARA - 1 do
@@ -4281,29 +4405,64 @@ begin
 end;
 
 procedure Drop(x, y, machine: Byte);
-var
-  i: Byte;
 begin
-  if x > 4 then x := x - 4 else x := 0;
-  for i := 0 to MAX_FALL - 1 do
-    if fallY[i] = 0 then
-    begin
-      fallX[i] := x;
-      fallY[i] := y - 6;
-      { On the street he breaks down where he stands, eight ticks long. }
-      fallV[i] := 8;
-      if (machine = 0) and (y >= GY - 16) then
-      begin
-        fallY[i] := GY - 9;
-        fallV[i] := 0;
-        { Three of four are thrown up, near a blast all of them and away from it }
-        if (bodyNo or blastX) <> 0 then fallV[i] := TOSSED;
-        if (blastX <> 0) and (x >= blastX) then fallV[i] := TOSSED - 16;
-      end;
-      fallM[i] := machine;
-      Exit;
-    end;
-  Landed(x, machine);
+  asm {
+    sec
+    lda x
+    sbc #4
+    bcs drop_x
+    lda #0
+drop_x:
+    sta x
+    ldy #0
+drop_look:
+    lda adr.fallY,y
+    beq drop_free
+    iny
+    cpy #MAX_FALL
+    bne drop_look
+    lda x                 ; no room
+    sta LANDED.X
+    lda machine
+    sta LANDED.MACHINE
+    jsr LANDED
+    jmp drop_done
+drop_free:
+    lda x
+    sta adr.fallX,y
+    lda #8                ; on the street he breaks down where he stands, eight ticks long
+    sta adr.fallV,y
+    lda machine
+    sta adr.fallM,y
+    bne drop_high
+    lda y
+    cmp #GY-16
+    bcc drop_high
+    ; Three of four are thrown up, near a blast all of them, further and away from it
+    lda blastX
+    beq drop_shot
+    lda x
+    cmp blastX
+    lda #TOSSED-32
+    bcc drop_thrown
+    lda #TOSSED-48
+    bne drop_thrown
+drop_shot:
+    lda bodyNo            ; 0: he breaks down
+    beq drop_thrown
+    lda #TOSSED
+drop_thrown:
+    sta adr.fallV,y
+    lda #GY-9
+    bne drop_y
+drop_high:
+    sec
+    lda y
+    sbc #6
+drop_y:
+    sta adr.fallY,y
+drop_done:
+  };
 end;
 
 procedure TickFalls;
@@ -4317,24 +4476,94 @@ begin
     if (torchT > 7) and (torchX <> 0) then Dec(torchX);
     if torchT = 0 then Landed(torchX, 0);
   end;
-  for i := 0 to MAX_FALL - 1 do
-    if fallY[i] <> 0 then
-    begin
-      Inc(fallV[i]);
-      if fallV[i] >= TOSSED - 16 then
-      begin
-        if fallV[i] < TOSSED then Inc(fallX[i])
-        else if fallX[i] <> 0 then Dec(fallX[i]);
-        if fallV[i] and 15 < 12 then Continue;
-      end
-      else if fallV[i] > 8 then fallY[i] := fallY[i] + fallV[i] shr 1 - 3;
-      if (fallM[i] <> 0) and (fallV[i] and 3 = 0) then SpawnExplosion(fallX[i] + 4, fallY[i] + 5);
-      if (fallV[i] > 7) and (fallY[i] >= GY - 11) then
-      begin
-        fallY[i] := 0;
-        Landed(fallX[i], fallM[i]);
-      end;
-    end;
+  asm {
+    ldy #MAX_FALL-1
+fall_each:
+    sty i
+    lda adr.fallY,y
+    beq fall_next
+    clc
+    lda adr.fallV,y
+    adc #1
+    sta adr.fallV,y
+    cmp #TOSSED-48
+    bcc fall_down
+    and #15               ; thrown up from the street: 15 steps, then he lies there
+    cmp #15
+    beq fall_lands
+    lda adr.fallV,y
+    and #32               ; a blast throws twice as far
+    cmp #1
+    lda #2
+    bcc fall_far
+    lda #1
+fall_far:
+    sta $E6
+    sec
+    lda adr.fallV,y
+    and #16
+    beq fall_right
+    lda adr.fallX,y
+    sbc $E6
+    bcs fall_x
+    lda #0
+    beq fall_x
+fall_right:
+    clc
+    lda adr.fallX,y
+    adc $E6
+    cmp #SCR_W-7
+    bcc fall_x
+    lda #SCR_W-8
+fall_x:
+    sta adr.fallX,y
+fall_next:
+    ldy i
+    dey
+    bpl fall_each
+    bmi fall_done
+fall_down:
+    cmp #9
+    bcc fall_smokes
+    lsr
+    sec
+    sbc #3
+    clc
+    adc adr.fallY,y
+    sta adr.fallY,y
+fall_smokes:
+    lda adr.fallM,y
+    beq fall_ground
+    lda adr.fallV,y
+    and #3
+    bne fall_ground
+    clc
+    lda adr.fallX,y
+    adc #4
+    sta SPAWNEXPLOSION.EX
+    lda adr.fallY,y
+    adc #5
+    sta SPAWNEXPLOSION.EY
+    jsr SPAWNEXPLOSION
+    ldy i
+fall_ground:
+    lda adr.fallV,y
+    cmp #8
+    bcc fall_next
+    lda adr.fallY,y
+    cmp #GY-11
+    bcc fall_next
+fall_lands:
+    lda #0
+    sta adr.fallY,y
+    lda adr.fallX,y
+    sta LANDED.X
+    lda adr.fallM,y
+    sta LANDED.MACHINE
+    jsr LANDED
+    jmp fall_next
+fall_done:
+  };
 end;
 
 { Position of the middle. GY means trampled. }
@@ -4394,8 +4623,8 @@ begin
     lda ey                ; a vehicle on the street blows up twice more, see TickExplosions
     cmp #GY-15
     bcc big_none
-    lda pts
-    cmp #10
+    lda pts               ; a truck counts 8
+    cmp #8
     bcc big_none
     lda #2
     sta adr.expAct,y
@@ -4417,37 +4646,75 @@ begin
 end;
 
 procedure SpawnTrain;
-var
-  i: Byte;
 begin
-  trainAct := 1;
-  if zoneNum = 0 then trainIn := 25;
-  ForgetCars;
-  muzzleT := 0;
-  for i := 0 to MAX_CAR - 1 do
-  begin
-    carHp[i] := TRAIN_HP_INIT[i] + zoneNum shl 1;
-    carCd[i] := 35 + i * 14;
-    carSx[i] := 4 + i * 20;
-    if zoneNum <> 0 then carHp[i] := 0;
-  end;
-  bossHp := 43;
-  bossCol := 18;
-  bossRow := 108;          { only for the blasts at the end of the train }
-  if zoneNum <> 0 then
-  begin
-    { Copied through a variable index: the compiler folds constant ones. }
-    for i := 0 to 5 do bossPar[i] := ZONE_INFO[51 + i];
-    { One big machine instead of the train; it enters from the left. }
-    carHp[0] := bossPar[2];
-    bossHp := bossPar[2];
-    carCd[0] := 40;
-    bossCol := 4;
-    bossRow := 129 - bossPar[1];
-    if zoneNum = 3 then bossRow := 20;
-    bossDir := 0;
-    bossTick := 0;
-  end;
+  asm {
+    lda #1
+    sta trainAct
+    jsr DRAWBACKGROUND.forget_cars
+    ldy #0
+    sty muzzleT
+    sty bossDir
+    sty bossTick
+    lda #35
+    sta $E6
+    lda #4
+    sta $E7
+train_car:
+    lda zoneNum
+    beq train_guns
+    lda #0
+    beq train_hp
+train_guns:
+    lda adr.TRAIN_HP_INIT,y
+train_hp:
+    sta adr.carHp,y
+    clc
+    lda $E6
+    sta adr.carCd,y
+    adc #14
+    sta $E6
+    lda $E7
+    sta adr.carSx,y
+    adc #20
+    sta $E7
+    iny
+    cpy #MAX_CAR
+    bne train_car
+    lda #43
+    sta bossHp
+    lda #18
+    sta bossCol
+    lda #108              ; only for the blasts at the end of the train
+    ldy #25
+    sty trainIn
+    ; One big machine instead of the train; it enters from the left.
+    ldy zoneNum
+    beq train_row
+    ldy #5
+train_par:
+    lda adr.ZONE_INFO+51,y
+    sta adr.bossPar,y
+    dey
+    bpl train_par
+    lda #0
+    sta trainIn
+    lda adr.bossPar+2
+    sta adr.carHp
+    sta bossHp
+    lda #40
+    sta adr.carCd
+    lda #4
+    sta bossCol
+    sec
+    lda #129
+    sbc adr.bossPar+1
+    ldy zoneNum
+    cpy #3
+    bne train_row
+    lda #20
+train_row:
+    sta bossRow
+  };
   hudDirty := 1;
   PokeyPlay(SFX_TRAIN + 5 shl 4);
 end;
@@ -5571,6 +5838,40 @@ mach_done:
     else
     begin
       Destroyed(mx, my, MachPts[k]);
+      asm {
+    lda k                 ; the men who are still in the truck are thrown out, as many as find room
+    cmp #5
+    bne cargo_done
+    lda truckParked
+    cmp #2
+    beq cargo_done
+    ldy #MAX_FALL-1
+cargo_man:
+    lda truckCargo
+    beq cargo_done
+    lda adr.fallY,y
+    bne cargo_next
+    dec truckCargo
+    sta adr.fallM,y
+    lda #GY-9
+    sta adr.fallY,y
+    tya                   ; by turns to the left and to the right
+    lsr
+    lda #TOSSED-32
+    bcs cargo_way
+    lda #TOSSED-48
+cargo_way:
+    sta adr.fallV,y
+    tya
+    asl
+    asl
+    adc truckX
+    sta adr.fallX,y
+cargo_next:
+    dey
+    bpl cargo_man
+cargo_done:
+      };
       if k > 6 then Drop(mx, my, 1)
       else if k > 4 then Wreck(mx)
       else if k > 2 then Burnt(mx, 8, Word(@TANK_WRECK));
@@ -7474,9 +7775,9 @@ pict_lit:
   if n > 1 then
   begin
     asm {
-    dec n
-    dec n
+    sec
     lda n
+    sbc #2
     cmp zoneNum
     beq pict_zone
     sta LOADZONE.N

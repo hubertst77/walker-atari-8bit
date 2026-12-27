@@ -44,7 +44,7 @@ for (let i = 0; i < 200; i++) { calm(40); tick(); sparks += v('PCOREY') !== 0; }
 if (sparks < 10 || sparks > 60) fail(`${sparks} sparks in 200 steps`);
 for (let i = 0; i < 100; i++) { calm(100); tick(); if (i > 20 && v('PCOREY')) fail('sparks from a whole walker'); }
 
-/* Three men of four are thrown up: a flight of twelve steps to the left, then his body lies there. */
+/* Three men of four are thrown up: a flight of fifteen steps to the left, then his body lies there. */
 const kinds = [];
 for (let n = 0; n < 8; n++) {
   calm(100); put('adr.SOLACT', 1); put('adr.SOLX', 50); put('adr.SOLCD', 100);
@@ -54,7 +54,7 @@ for (let n = 0; n < 8; n++) {
   const kind = v('adr.FALLV') >= 240, from = v('adr.FALLX'); let steps = 0, last = from;
   while (v('adr.FALLY')) { last = v('adr.FALLX'); calm(100); tick(); if (++steps > 20) fail('he never lands'); }
   kinds.push(kind);
-  if (kind ? steps < 11 || steps > 13 || from - last < 9 : steps > 9 || last !== from) fail(`death ${n}: ${kind} ${steps} steps, ${from}..${last}`);
+  if (kind ? steps < 14 || steps > 16 || from - last < 9 : steps > 9 || last !== from) fail(`death ${n}: ${kind} ${steps} steps, ${from}..${last}`);
 }
 if (kinds.filter(k => k).length !== 6) fail(`deaths ${kinds}`);
 console.log(`[PASS] pause, ${lost} pixels of holes, ${sparks} sparks in 200 steps, 6 of 8 men thrown up`);

@@ -29,10 +29,11 @@ tick(); tick();
 if (v('adr.TANKACT')) fail('the tank stands');
 if (all('adr.SOLACT', 6).join() !== '1,0,0,0,0,1') fail(`men left: ${all('adr.SOLACT', 6)}`);
 const from = all('adr.FALLX', 4), speed = all('adr.FALLV', 4);
-if (all('adr.FALLY', 4).some(y => !y) || speed.some(f => f < 224)) fail(`thrown: ${speed}`);
+if (all('adr.FALLY', 4).some(y => !y) || speed.some(f => f < 192 || f > 223)) fail(`thrown: ${speed}`);
 const frame = () => { for (let i = 0; i < 312 * 114; i++) m.cycle(); };
 let shaken = 0;
-for (let i = 0; i < 40; i++) { frame(); shaken += mem(0xBC01) !== 0x70; }
+let still = true;
+for (let i = 0; i < 40 * 312; i++) { for (let c = 0; c < 114; c++) m.cycle(); const now = mem(0xBC01) === 0x70; shaken += still && !now; still = now; }
 if (shaken < 3 || shaken > 6 || v('SHAKE') || [0xBC01, 0xBCB6, 0xBD6B].some(a => mem(a) !== 0x70)) fail(`shaken ${shaken} times`);
 calm(100); line(4, 32, 34, 58, 62, 92); put('adr.TANKACT', 1); put('adr.TANKX', 46); put('adr.TANKHP', 1); put('adr.TANKCD', 50);
 for (const [k, x] of Object.entries({ PSHACT: 1, PSHX: 54, PSHY: 114, PSHDX: 0, PSHDY: 0, PSHLIFE: 9 })) put('adr.' + k, x);
@@ -41,6 +42,27 @@ for (let i = 0; i < 9; i++) { calm(100); tick(); }
 const moved = all('adr.FALLX', 4).map((x, i) => (x - start[i]) * (start[i] < 50 ? -1 : 1));
 if (moved.some(d => d < 8)) fail(`they do not fly away from the blast: ${start} to ${all('adr.FALLX', 4)}`);
 for (let i = 0; i < 20; i++) { calm(100); tick(); }
+
+/* The truck: only the men who are still in it are thrown out, as many as find room, and the score
+ * counts the truck alone. The first flight is caught at both edges. */
+const truck = (x, cargo, falling, parked = 1) => {
+  calm(100); for (let i = 0; i < 4; i++) put('adr.FALLY', 0, i); for (let i = 0; i < 6; i++) put('adr.SOLACT', 0, i);
+  put('TORCHT', 1); tick(); put('WX', 134); for (let i = 0; i < 8; i++) { calm(100); tick(); }
+  for (let i = 0; i < 4; i++) put('adr.FALLY', 0, i);
+  put('TRUCKACT', 1); put('TRUCKX', x); put('TRUCKHP', 1); put('TRUCKPARKED', parked); put('TRUCKCARGO', cargo); put('TRUCKCD', 99);
+  for (let i = 0; i < falling; i++) { put('adr.FALLY', 119, i); put('adr.FALLV', 240, i); put('adr.FALLX', 60, i); put('adr.FALLM', 0, i); }
+  put('SCORE', 0); put('SCORE', 0, 1);
+  for (const [k, n] of Object.entries({ PSHACT: 1, PSHX: x + 12, PSHY: 122, PSHDX: 0, PSHDY: 0, PSHLIFE: 9 })) put('adr.' + k, n);
+  tick(); if (v('TRUCKACT')) fail('the truck stands');
+  if (!all('adr.EXPACT', 3).includes(2)) fail('the truck blows up only once');
+  const out = all('adr.FALLV', 4).filter((f, i) => v('adr.FALLY', i) && f < 224).length, score = v('SCORE') + 256 * v('SCORE', 1);
+  let steps = 0;
+  while (all('adr.FALLY', 4).some(y => y) && ++steps < 30) { if (all('adr.FALLX', 4).some((q, i) => v('adr.FALLY', i) && q > 152)) fail('a man outside the picture'); calm(100); put('TORCHT', 0); tick(); }
+  if (steps > 17 || score !== 200) fail(`truck: ${steps} steps, score ${score}`);
+  return out;
+};
+const cargo = [truck(20, 3, 0), truck(20, 0, 0), truck(40, 1, 0), truck(40, 3, 3), truck(40, 3, 4), truck(0, 3, 0), truck(136, 3, 0), truck(40, 3, 0, 2)];
+if (cargo.join() !== '3,0,1,1,0,3,3,0') fail(`men out of the truck: ${cargo}`);
 
 /* He walks at them: they turn back with their hands up and do not shoot. The closest one is caught. */
 const charge = (...xs) => {
@@ -57,4 +79,4 @@ if (near.alive[0]) fail(`the closest man escapes: ${JSON.stringify(near)}`);
 calm(100); put('WX', 100); line(0, 70); m.keyboard.pressKey(22);
 for (let i = 0; i < 12; i++) { put('adr.SOLCD', 60, 1); tick(); if (v('adr.SOLCD', 1) === 127) fail('panic without a reason'); }
 m.keyboard.releaseKey(22);
-console.log(`[PASS] blast: four men thrown to both sides, picture shaken ${shaken} times; panic for ${far.panic} steps, the closest man is caught`);
+console.log(`[PASS] blast: four men thrown to both sides, picture shaken ${shaken} times; the truck throws out who is left, up to four; panic for ${far.panic} steps, the closest man is caught`);

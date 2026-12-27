@@ -511,31 +511,10 @@ DIVE = """
     3.333...
     """
 # Thrown up by the shot: arms wide, level, head down.
-TOSS = ("""
-    .2..333.
-    ..3.322.
-    ..3333.3
-    ...3333.
-    ..333...
-    .33.33..
-    .3...33.
-    """, """
-    3.......
-    33.3....
-    .33333.2
-    ..3333.3
-    .33.3322
-    .3...333
-    ......33
-    """, """
-    .33...3.
-    ..33.33.
-    ...333..
-    ..3333..
-    .3.3333.
-    .3.223.3
-    ...333..
-    """)
+TOSS = tuple(ast.literal_eval((ART / 'codex/koziolek/codex_sprites.py').read_text().split('S = ', 1)[1]).values())
+# The game makes pictures 4..7 itself at the start: 0..3 upside down (4 has other legs in the drawing).
+assert [t.split() for t in TOSS[5:]] == [[row[::-1] for row in reversed(t.split())] for t in TOSS[1:4]]
+TOSS_TURNED = ('$BBE8', '$BBD4', '$BBC0', '$06E0')
 # The walker comes for him: he turns back and runs with his hands up.
 PANIC = ("""
     3..333..
@@ -943,7 +922,7 @@ def build():
     art, consts, n = b'', '', 0
     poses = []
     for name, pictures in (('STAND', (STAND[0],)), ('KNEEL', (KNEEL[0],)), ('STAND_FIRE', (STAND[1],)), ('KNEEL_FIRE', (KNEEL[1],)),
-                           ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS),
+                           ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS[:4]),
                            ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC), ('LEFT', LEFT),
                            ('JET', (FX['JET_0'], FX['JET_1'])), ('ORB', ['\n'.join(FX[k].split()[:5]) for k in ('ORB_0', 'ORB_1')])):
         consts += f'  MAN_{name} = {n};\n'
@@ -951,11 +930,15 @@ def build():
             poses.append((RUN_BYTES + len(art), len(a.split())))
             art += man_art(a)
             n += 1
+        if name == 'TOSS':
+            consts += f'  TOSS_AT = {poses[-4][0]};\n'
+            poses += [(at, 10) for at in TOSS_TURNED]
+            n += 4
     art = b''.join(map(man_art, RUN[::2])) + art
     src = src.replace('@TABLES@', consts + '@TABLES@')
     (ROOT / 'src/generated/men.asm').write_text('; By tools/gr15.py: where the pictures MAN_* begin and how many lines they have\n'
-        'pic_lo:\n    .byte ' + ','.join(f'<(adr.MEN_ART+{at})' for at, _ in poses) +
-        '\npic_hi:\n    .byte ' + ','.join(f'>(adr.MEN_ART+{at})' for at, _ in poses) +
+        'pic_lo:\n    .byte ' + ','.join(f'<({at if isinstance(at, str) else f"adr.MEN_ART+{at}"})' for at, _ in poses) +
+        '\npic_hi:\n    .byte ' + ','.join(f'>({at if isinstance(at, str) else f"adr.MEN_ART+{at}"})' for at, _ in poses) +
         '\npic_h:\n    .byte ' + ','.join(str(h) for _, h in poses) + '\n')
     src += f'  MEN_ART: array[0..{len(art) - 1}] of Byte = ({", ".join(map(str, art))});\n\n'
     # Sniper: black recess, the man, his rifle, a ledge; the last column is the flash.
