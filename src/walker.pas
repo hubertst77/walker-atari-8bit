@@ -153,7 +153,7 @@ const
   KEY_NONE    = 255;
 
   { 9-row crosshair sprite for Player 0 }
-  CROSS: array[0..8] of Byte = (
+  CROSS: array[0..26] of Byte = (
     %00010000,
     %00101000,
     %01000100,
@@ -162,7 +162,9 @@ const
     %10000010,
     %01000100,
     %00101000,
-    %00010000
+    %00010000,
+    $C6,$82,$82,$00,$10,$00,$82,$82,$C6,
+    $38,$44,$44,$00,$54,$00,$44,$44,$38
   );
 
 
@@ -256,6 +258,11 @@ var
   pCore: Byte absolute $0411;
   oldCore: Byte absolute $0412;
   palNew: Byte absolute $0413;       { 1 = take the zone palette with the next picture }
+  lockNo: Byte absolute $0454;       { machine under the crosshair by the numbers of HitMachines, 0 = none }
+  lockT: Byte absolute $0455;        { steps the brackets are still shown }
+  lockArt: Byte absolute $0456;      { 0 crosshair, 9 brackets, 18 ring: lines of CROSS }
+  pLock: Byte absolute $062C;
+  oldLock: Byte absolute $062D;
   zoneLeg: Byte absolute $F4;       { 0 = 1/2, 1 = 2/2 }
   waveNum: Byte absolute $F5;       { 0..4 }
   waveTimer: Byte absolute $0416;
@@ -808,33 +815,45 @@ core_bits:
     .byte $10,$80,$20,$50,$80,$30,$40,$90,0,$20,$80,$10
 core_end:
   };
-  { P0 retains its nine rows until the vertical position changes. }
+  { P0 retains its nine rows until the vertical position or the shape changes. }
   asm {
+    txa
+    pha
     lda pHpos0
     sta $D000
     lda pCy
     clc
     adc #28
+    ldx pLock
     ldy prevP0Y
     cmp prevP0Y
+    bne cursor_moved
+    cpx oldLock
     beq cursor_same
+    bne cursor_paint
+cursor_moved:
     sta prevP0Y
     lda #0
     .rept 9
       sta PMG_BASE+$400+#,y
     .endr
     ldy prevP0Y
-    .rept 9
-      lda adr.CROSS+#
-      sta PMG_BASE+$400+#,y
-    .endr
+cursor_paint:
+    stx oldLock
+    lda #9
+    sta $F0
+cursor_line:
+    lda adr.CROSS,x
+    sta PMG_BASE+$400,y
+    inx
+    iny
+    dec $F0
+    bne cursor_line
 cursor_same:
   };
   { The walker: three players side by side, painted over the black
     outline and highlights which the frame buffer already holds. }
   asm {
-    txa
-    pha
     lda pCab
     clc
     adc #48
@@ -1119,6 +1138,8 @@ snap_top:
     .endr
     lda cy
     sta pCy
+    lda lockArt
+    sta pLock
     lda flashTimer
     sta pFlash
     lda wx
@@ -5202,6 +5223,13 @@ begin
     ldy shotNo
     lda adr.pshAct,y
     beq hit_no
+    jsr hit_range
+    bcs hit_no
+    lda #0
+    sta adr.pshAct,y
+    inc Result
+    bne hit_no
+hit_range:                ; clears the carry when it is
     sec
     lda shotX
     sbc x
@@ -5211,7 +5239,7 @@ begin
     sbc rx
     bcc hit_x
     cmp rx
-    bcs hit_no
+    bcs hit_out
 hit_x:
     sec
     lda shotY
@@ -5220,13 +5248,10 @@ hit_x:
     adc ry
     clc
     sbc ry
-    bcc hit_y
+    bcc hit_out
     cmp ry
-    bcs hit_no
-hit_y:
-    lda #0
-    sta adr.pshAct,y
-    inc Result
+hit_out:
+    rts
 hit_no:
   };
 end;
@@ -5286,6 +5311,9 @@ man_window:
 mach_skip:
     jmp mach_done
 mach_machine:
+    jsr mach_box
+    bne mach_line
+mach_box:                 ; machine Y stands at A: fills the box for HIT, the line is left in A
     clc
     adc mach_dx,y
     sta mx
@@ -5296,7 +5324,7 @@ mach_machine:
     sta HIT.RY
     lda mach_y,y
     cmp #$70              ; an address below, a line of the street above
-    bcs mach_line
+    bcs mach_boxed
     pha
     lda mach_ry,y         ; the middle is three lines less than the reach
     sbc #2                ; carry is clear
@@ -5305,6 +5333,8 @@ mach_machine:
     jsr mach_peek
     clc
     adc my
+mach_boxed:
+    rts
 mach_line:
     sta my
     sta HIT.Y
@@ -5381,6 +5411,67 @@ mach_done:
       if k = 9 then NextDrone;
     end;
   end;
+end;
+
+{ The crosshair closes in on a machine below it: brackets for three steps, then a small ring until
+  it is left or gone. Only a sign, the shots go where they went before. }
+procedure LockOn;
+begin
+  asm {
+    lda cx
+    sta shotX
+    lda cy
+    sta shotY
+    lda lockNo            ; the old one goes first where two overlap
+    beq lock_search
+    sta HITMACHINES.K
+    jsr lock_test
+    bcc lock_same
+lock_search:
+    lda #9
+    sta HITMACHINES.K
+lock_look:
+    jsr lock_test
+    bcc lock_new
+    dec HITMACHINES.K
+    lda HITMACHINES.K
+    cmp #3
+    bcs lock_look
+    lda #0
+    sta lockNo
+    beq lock_shape
+lock_new:
+    lda HITMACHINES.K
+    sta lockNo
+    lda #4
+    sta lockT
+lock_same:
+    lda #18
+    ldy lockT
+    beq lock_shape
+    dec lockT
+    beq lock_shape
+    lda #9
+lock_shape:
+    sta lockArt
+    jmp lock_done
+lock_test:
+    ldy HITMACHINES.K
+    lda HITMACHINES.mach_act,y
+    jsr HITMACHINES.mach_peek
+    beq lock_none
+    ldy HITMACHINES.K
+    lda HITMACHINES.mach_x,y
+    jsr HITMACHINES.mach_peek
+    ldy HITMACHINES.K
+    jsr HITMACHINES.mach_box
+    sta HIT.Y
+    jmp HIT.hit_range
+lock_none:
+    sec
+    rts
+lock_done:
+  };
 end;
 
 { =========================================================================
@@ -6277,6 +6368,7 @@ var
 begin
   if gameState <> ST_PLAY then
   begin
+    lockArt := 0;
     UpdateEnd;
     Exit;
   end;
@@ -6295,6 +6387,7 @@ begin
   end;
 
   TickExplosions;
+  LockOn;
 
   { Walker movement on the current screen + stomp infantry + mine step }
   walkMoved := 0;
