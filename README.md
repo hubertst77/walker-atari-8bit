@@ -1,4 +1,15 @@
-# Walker 0.3.0-gr15.37
+# Walker 0.3.0-gr15.38
+
+- Nowe wybuchy, narysowane przez Codexa. Zniszczony czołg, ciężarówka lub wagon wybucha trzy razy: na środku, z lewej i z prawej.
+- Z wysadzonej ciężarówki wylatują żołnierze, którzy jeszcze w niej siedzieli, najwyżej czterech naraz. Punktacja bez zmian.
+- Wyrzucani żołnierze robią salto w ośmiu klatkach. Po wybuchu lecą wysoko, po zwykłym trafieniu nisko.
+- Celownik namierza maszyny: najpierw nawiasy, potem mały pierścień. To tylko znak, strzały lecą tam, gdzie dawniej.
+- War 2420: zimne wybuchy energetyczne, poduszkowiec w miejsce ciężarówki, nowy dron, pulsujące silniki statku i kule plazmy zamiast jego pocisków. Drugi dron fali staje nad robotem, przez pół sekundy pokazuje linię ostrzegawczą i strzela wiązką w dół. Można z niej zejść albo go zestrzelić.
+- Nowe rysunki śmigłowców, czołgów, pociągu i trzech bossów.
+- Kod obrazków i wczytywania stref leży na dyskietce i zajmuje pamięć tylko przy wczytywaniu.
+
+## Poprzednio, 0.3.0-gr15.37
+
 
 - Nowe tła wszystkich czterech stref, narysowane przez Codexa od razu w rozdzielczości gry: zrujnowane kamienice i brama w Berlinie, palmy i wieżowce w Los Angeles, kopuły i minaret na Bliskim Wschodzie, rury i wieże w War 2420. Czyste kontury zamiast szumu z pomniejszonych grafik HTML.
 - Berlin ma kolory: granatowe ruiny i ochrowe niebo zamiast szarości.
