@@ -1,0 +1,9 @@
+bliski_wschod kolory $24 $18
+bliski_wschod 16 62
+bliski_wschod 48 54
+bliski_wschod 84 66
+bliski_wschod 124 58
+bliski_wschod 148 66
+bliski_wschod 184 54
+bliski_wschod 212 62
+bliski_wschod 244 58
