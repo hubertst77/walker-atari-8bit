@@ -151,6 +151,9 @@ def main():
     ap.add_argument("--no-pictures", action="store_true", help="disk for the tests: no title to click away")
     args = ap.parse_args()
     blobs = collect_assets(args.assets, not args.no_pictures)
+    if args.xex:                                   # behind the zones: see Overlay in walker.pas
+        with open(os.path.join(os.path.dirname(args.xex), "overlay.bin"), "rb") as f:
+            blobs[0] = (blobs[0][0], blobs[0][1] + f.read())
     build_atr(args.out, args.xex, blobs, bootloader_path=args.bootloader)
 
 

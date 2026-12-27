@@ -3843,8 +3843,28 @@ begin
   AfterDisk;
 end;
 
+{ LoadZone and ShowPicture are needed only next to the disk, so they wait there, behind the
+  zones, and run in buffer 1. Whoever called them draws the whole scene again.
+  tools/append_panorama.py takes this part out of the program file. }
+procedure Overlay;
+begin
+  BeforeDisk;
+  sdlstl := DL_ADDR;
+  Pause;
+  zoneSec := zoneBase + 4 * ZONE_SECTORS;
+  LoadBlock(BUF1_P1, 768);
+end;
+
 procedure LoadZone(n: Byte);
 begin
+  Overlay;
+  asm {
+    jsr far_zone
+    jmp done_zone
+back_zone = *
+    org BUF1_P1
+far_zone
+  };
   hudPos := HUD_ADDR + 681;
   HudClear(23);
   HudText(T_LOAD);
@@ -3878,6 +3898,12 @@ load_blue:
   CH := KEY_NONE;
   hudMessage := $FF;     { replace LOADING }
   palNew := 1;
+  asm {
+    rts
+over_next = *
+    org back_zone
+done_zone
+  };
 end;
 
 { =========================================================================
@@ -6912,12 +6938,14 @@ procedure ShowPicture(n: Byte);
 var
   i: Byte;
 begin
+  Overlay;
   asm {
-pict_flip:
-    lda readyBuf
-    bpl pict_flip
+    jsr far_picture
+    jmp done_picture
+back_picture = *
+    org LOADZONE.over_next
+far_picture
   };
-  PokeyInit;
   FillChar(Pointer(SCREEN_ADDR), $1690, 0);
   FillChar(Pointer($D000), 8, 0);
   FillChar(Pointer(HUD_ADDR), 960, $55);
@@ -6985,7 +7013,16 @@ pict_lit:
   end;
   if n > 1 then
   begin
-    if Byte(n - 2) <> zoneNum then LoadZone(n - 2);
+    asm {
+    dec n
+    dec n
+    lda n
+    cmp zoneNum
+    beq pict_zone
+    sta LOADZONE.N
+    jsr LOADZONE.far_zone
+pict_zone:
+    };
     HudText(T_FIRE);
   end;
   PokeyInit;
@@ -7033,6 +7070,12 @@ pict_go:
   curBuf := 1;
   bufOff := 144;
   dirtyOff := MAX_DIRTY;
+  asm {
+    rts
+    ert * > BUF1_P1+768
+    org back_picture
+done_picture
+  };
 end;
 
 { =========================================================================
