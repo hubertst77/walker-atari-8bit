@@ -1,4 +1,13 @@
-# Walker 0.3.0-gr15.34
+# Walker 0.3.0-gr15.35
+
+- Trzy poziomy trudności: HARD to dotychczasowa gra, NORMAL i EASY są nowe. Wybór na ekranie tytułowym drążkiem w lewo i w prawo albo klawiszem D (na początku NORMAL). D działa też w trakcie gry, poziom widać w panelu obok tarczy. Po zmianie w grze skład fali zmienia się od następnej fali.
+- NORMAL i EASY: najwyżej 4 i 3 przeciwników naraz zamiast 6, lżejsze fale, 3 i 2 pociski naraz zamiast 4, obrażenia mniejsze o 25% i 50%, 4 i 5 żyć.
+- NORMAL i EASY: pociski lecą wolniej, więc można z nich zejść, i można je zestrzelić karabinem.
+- Wspinacz nadbiegający od prawej ma klatki biegu, wspina się dopiero na linie.
+- Samolot, bombowiec, bomby, początek fali i ruch celownika w asm. Wolne 43 bajty.
+
+## Poprzednio, 0.3.0-gr15.34
+
 
 - Płonący żołnierz: z wybuchającego czołgu, ciężarówki lub wieży czasem wybiega człowiek w płomieniach, ucieka z rękami w górze, osuwa się i zostaje na ulicy. Nie strzela i nie liczy się do fali ani do wyniku.
 - Bossowie stref 2-4 niszczeją: przy 26 i 13 punktach wybuch wyrywa po dwie dziury w pancerzu, od pierwszej unosi się nad nimi dym. Przy powtórzeniu strefy boss jest znów cały. Pociąg w Berlinie jak dotąd traci wagony.

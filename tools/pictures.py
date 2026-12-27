@@ -15,7 +15,7 @@ HUD = 0xB800
 # the last text of the first two pictures, the others get PRESS FIRE
 # from the game in place of LOADING, which the first two have to wipe out.
 PICTURES = (
-    ('title', 0x24, 0x86, ((4, 15, 'PRESS FIRE'), (12, 3, 'STICK - AIM/FIRE'), (12, 27, 'Z/X - WALK'), (17, 16, ' ' * 7), (4, 28, 'BEST '))),
+    ('title', 0x24, 0x86, ((3, 1, 'PRESS FIRE'), (10, 1, 'STICK LEFT/RIGHT OR D - LEVEL'), (17, 1, 'STICK - AIM/FIRE'.ljust(27) + 'Z/X - WALK'), (3, 28, 'BEST '))),
     ('victory', 0x92, 0x98, ((17, 16, ' ' * 7), (14, 15, 'PRESS FIRE'), (4, 10, 'FINAL SCORE '))),
     ('berlin', 0x82, 0x16, ((6, 14, 'BERLIN 1944'),)),
     ('los_angeles', 0x64, 0x58, ((6, 12, 'LOS ANGELES 2019'),)),

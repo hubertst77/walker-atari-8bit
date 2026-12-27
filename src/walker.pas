@@ -140,11 +140,12 @@ const
   OVER_TICKS  = 52;       { length of the walker's destruction sequence }
   WRECK_TICK  = 14;       { from here on only the legs are left }
   MAX_DIRTY   = 28;
-  MAX_ENEMIES = 6;        { active enemies/vehicles; projectiles are separate }
+  MAX_ENEMIES = 6;        { active enemies/vehicles on the hard level, see NextLevel }
   MAX_PENDING = 16;
 
   { Atari POKEY KBCODE ($D209 and $3F) scan codes }
   KEY_RETURN  = 12;
+  KEY_D       = 58;
   KEY_P       = 10;
   KEY_X       = 22;
   KEY_Z       = 23;
@@ -263,6 +264,8 @@ var
   holes: Byte absolute $0441;       { in the boss, see BossHole }
   torchT: Byte absolute $0452;       { ticks a man in flames still has, 0 = there is none }
   torchX: Byte absolute $0453;
+  level: Byte absolute $041A;        { 0 hard, 1 normal, 2 easy }
+  unitMax: Byte absolute $041B;      { active enemies at a time }
   score: Word absolute $6C;
   lives: Byte absolute $0419;
   overTimer: Byte absolute $D7;       { destruction sequence after the last life }
@@ -3270,7 +3273,9 @@ sol_all:
         Inc(j, 2);
       end;
     end;
-    Pose(MAN_CLIMB + (frameCnt and 4) shr 2, climberX, climberY + SOL_H);
+    j := MAN_CLIMB + (frameCnt and 4) shr 2;
+    if climberPhase = 0 then j := MAN_LEFT + (climberX and 4) shr 2;
+    Pose(j, climberX, climberY + SOL_H);
   end;
 
   if bombTimer > 0 then
@@ -3412,7 +3417,7 @@ end;
 const
   T_MOVE = 0; T_CLEAR = 1; T_OVER = 2; T_BOMB = 3; T_BOSS = 4; T_HOT = 5;
   T_LEG = 6; T_WAVE = 7; T_LIVES = 8; T_HEAT = 9; T_SHIELD = 10; T_SCORE = 11;
-  T_LOAD = 12; T_FIRE = 13; T_PAUSE = 14;      { these two replace each other; the pictures bring their own texts }
+  T_LOAD = 12; T_FIRE = 13; T_PAUSE = 14; T_LEVEL = 15;      { these two replace each other; the pictures bring their own texts }
 
 { Text number n at its place. hudPos stays behind it. }
 procedure HudText(n: Byte);
@@ -3489,6 +3494,12 @@ hud_texts:
     .byte $50,$52,$45,$53,$53,$20,$46,$49,$52,$45,0    ; PRESS FIRE
     .word HUD_ADDR+17*40+1
     .byte $50,$41,$55,$53,$45,0    ; PAUSE
+    .word HUD_ADDR+10*40+33
+    .byte $48,$41,$52,$44,$20,$20,0    ; HARD
+    .word HUD_ADDR+10*40+33
+    .byte $4E,$4F,$52,$4D,$41,$4C,0    ; NORMAL
+    .word HUD_ADDR+10*40+33
+    .byte $45,$41,$53,$59,$20,$20,0    ; EASY
 hud_end:
   };
 end;
@@ -3649,6 +3660,27 @@ begin
   hudDirty := 0;
 end;
 
+{ Hard, normal, easy and hard again }
+procedure NextLevel;
+begin
+  asm {
+    ldy level
+    iny
+    cpy #3
+    bcc level_set
+    ldy #0
+level_set:
+    sty level
+    lda level_units,y
+    sta unitMax
+    bne level_done
+level_units:
+    .byte MAX_ENEMIES,4,3
+level_done:
+  };
+  HudText(T_LEVEL + level);
+end;
+
 procedure InitHud;
 var
   i: Byte;
@@ -3657,6 +3689,7 @@ begin
   FillChar(Pointer(HUD_ADDR + 40), 880, $55);
   FillChar(Pointer(HUD_ADDR + 920), 40, $00);
   for i := T_LEG to T_SCORE do HudText(i);
+  HudText(T_LEVEL + level);
   hudLeg := 255;
   hudWave := 255;
   hudLives := 255;
@@ -4166,40 +4199,67 @@ end;
 
 procedure SpawnWave(leg, num: Byte);
 const
-  { Bits: crate, truck, plane, climber, bomber, second tank, helicopter, tower }
-  WaveUnits: array[0..7] of Byte = (0, 3, 76, 82, 12, 19, 200, 62);
+  { Bits: crate, truck, plane, climber, bomber, second tank, helicopter, tower. Hard, normal, easy }
+  WaveUnits: array[0..23] of Byte = (
+    0, 3, 76, 82, 12, 19, 200, 62,
+    0, 3, 72, 19, 5, 18, 193, 15,
+    0, 1, 65, 3, 5, 17, 129, 11);
 var
   i, solCnt, units: Byte;
 begin
   i := (leg shl 2) + num - 1;
-  units := WaveUnits[i];
-  if (zoneNum >= 2) and (i = 1) then units := units or 128;
+  units := WaveUnits[level shl 3 + i];
+  if (zoneNum >= 2) and (i = 1) and (level = 0) then units := units or 128;
   specOn := 0;
   if (zoneNum = 1) or ((zoneNum = 0) and (num > 1)) then specOn := 1;
   solCnt := 2 + num + leg + zoneNum;
-  if solCnt > MAX_SOL then solCnt := MAX_SOL;
-  for i := 0 to solCnt - 1 do
-  begin
-    solAct[i] := 1;
-    solX[i] := 8 + i * 13;
-    solCd[i] := 25 + i * 10;
-  end;
-
-  { Window snipers (1 per wave, 2 in Leg 2 W3..W4) }
-  snAct[0] := 1;
-  i := (leg shl 2) + num - 1;
-  snX[0] := ZONE_INFO[8 + i];
-  snY[0] := ZONE_INFO[16 + i];
-  snCd[0] := 75;
-  snFlash[0] := 0;
-  if (leg = 1) and (num >= 3) then
-  begin
-    snAct[1] := 1;
-    snX[1] := ZONE_INFO[24 + i];
-    snY[1] := ZONE_INFO[32 + i];
-    snCd[1] := 110;
-    snFlash[1] := 0;
-  end;
+  if solCnt > unitMax then solCnt := unitMax;
+  asm {
+    clc
+    ldy #0                ; men 13 pixels apart, each shoots 10 steps after the one before
+    lda #8
+    sta $E6
+    lda #25
+wave_man:
+    sta adr.solCd,y
+    lda $E6
+    sta adr.solX,y
+    adc #13               ; carry is clear
+    sta $E6
+    lda #1
+    sta adr.solAct,y
+    lda adr.solCd,y
+    adc #10
+    iny
+    cpy solCnt
+    bcc wave_man
+    ; A sniper in a window, two of them in the last two waves of the hard level
+    ldy i
+    lda adr.ZONE_INFO+8,y
+    sta adr.snX
+    lda adr.ZONE_INFO+16,y
+    sta adr.snY
+    lda #75
+    sta adr.snCd
+    lda #1
+    sta adr.snAct
+    lsr
+    sta adr.snFlash
+    sta adr.snFlash+1
+    lda level
+    bne wave_snipers
+    cpy #6
+    bcc wave_snipers
+    lda adr.ZONE_INFO+24,y
+    sta adr.snX+1
+    lda adr.ZONE_INFO+32,y
+    sta adr.snY+1
+    lda #110
+    sta adr.snCd+1
+    lda #1
+    sta adr.snAct+1
+wave_snipers:
+  };
 
   { Start values of whatever this wave brings: a group for every bit of units }
   asm {
@@ -4257,16 +4317,35 @@ wave_ready:
     droneLeft := 3;
     NextDrone;
   end;
-  if (num >= 2) or (leg = 1) or (zoneNum <> 0) then
-  begin
-    tankAct[0] := 1;
-    tankX[0] := 8;
-    if truckAct <> 0 then tankX[0] := 28;
-    tankHp[0] := 4;
-    tankCd[0] := 55;
-    mineAct[0] := 1;
-    mineX[0] := 84 + num * 6;
-  end;
+  asm {
+    lda leg               ; a tank and a mine, but not in the very first wave
+    ora zoneNum
+    bne wave_tank
+    lda num
+    cmp #2
+    bcc wave_end
+wave_tank:
+    lda #1
+    sta adr.tankAct
+    sta adr.mineAct
+    lda #8
+    ldy truckAct
+    beq wave_road
+    lda #28
+wave_road:
+    sta adr.tankX
+    lda #4
+    sta adr.tankHp
+    lda #55
+    sta adr.tankCd
+    lda num               ; 84 + 6 * num
+    asl
+    adc num
+    asl
+    adc #84
+    sta adr.mineX
+wave_end:
+  };
 
   LimitActiveEnemies;
   hudDirty := 1;
@@ -4351,7 +4430,7 @@ begin
   waveNum := 1;
   waveTimer := 20;
   score := 0;
-  lives := 3;
+  lives := 3 + level;
   overTimer := 0;
   shield := 100;
   heat := 0;
@@ -4485,7 +4564,7 @@ var
 begin
   CountAlive;
   for i := 0 to 15 do
-    if aliveCnt > MAX_ENEMIES then
+    if aliveCnt > unitMax then
     begin
       id := LastFirst[i];
       if SwapFlag(id, 0) <> 0 then
@@ -4500,7 +4579,7 @@ procedure ReleasePendingEnemy;
 var
   id: Byte;
 begin
-  if (pendingCnt = 0) or (aliveCnt >= MAX_ENEMIES) then Exit;
+  if (pendingCnt = 0) or (aliveCnt >= unitMax) then Exit;
   Dec(pendingCnt);
   id := pendingEnemy[pendingCnt];
   SwapFlag(id, 1);
@@ -4511,6 +4590,23 @@ end;
 
 procedure DamageWalker(dmg: Byte);
 begin
+  { A quarter less on the normal level, half of it on the easy one }
+  asm {
+    ldy level
+    beq dmg_full
+    lda dmg
+    lsr
+    cpy #2
+    beq dmg_half
+    lsr
+dmg_half:
+    sta $E6
+    sec
+    lda dmg
+    sbc $E6
+    sta dmg
+dmg_full:
+  };
   if trainer = 0 then
     if shield > dmg then shield := shield - dmg else shield := 0;
   flashTimer := 6;
@@ -4599,13 +4695,18 @@ end;
 procedure SpawnEnemyShot(ex, ey: Byte);
 begin
   asm {
+    sec                   ; at most 4, 3 or 2 in the air
+    lda #MAX_ES
+    sbc level
+    sta $E6
     ldy #0
 esh_look:
     lda adr.eshAct,y
     beq esh_free
     iny
-    cpy #MAX_ES
+    cpy $E6
     bne esh_look
+    ldy #MAX_ES
     jmp esh_made
 esh_free:
     lda #1
@@ -4619,7 +4720,11 @@ esh_free:
     lda #0
     sta adr.eshKind,y
     sty eshNew
-    lda #16
+    lda level             ; 16, 24 or 32 steps on their way
+    asl
+    asl
+    asl
+    adc #16
     sta PART.D
     lda wx
     clc
@@ -4676,10 +4781,40 @@ begin
     else if heldKey = KEY_X then walkDir := 1
     else if (heldKey = KEY_SPACE) and (gameState = ST_PLAY) then FirePlayerShot;
   end;
-  if (latchKey and 4) <> 0 then if cx > 6 then Dec(cx, 3);
-  if (latchKey and 8) <> 0 then if cx < 152 then Inc(cx, 3);
-  if (latchKey and 1) <> 0 then if cy > 12 then Dec(cy, 3);
-  if (latchKey and 2) <> 0 then if cy < GY - 4 then Inc(cy, 3);
+  asm {
+    lsr latchKey          ; up, down, left, right
+    bcc aim_down
+    lda cy
+    cmp #13
+    bcc aim_down
+    sbc #3
+    sta cy
+aim_down:
+    lsr latchKey
+    bcc aim_left
+    lda cy
+    cmp #GY-4
+    bcs aim_left
+    adc #3
+    sta cy
+aim_left:
+    lsr latchKey
+    bcc aim_right
+    lda cx
+    cmp #7
+    bcc aim_right
+    sbc #3
+    sta cx
+aim_right:
+    lsr latchKey
+    bcc aim_done
+    lda cx
+    cmp #152
+    bcs aim_done
+    adc #3
+    sta cx
+aim_done:
+  };
 
   latchKey := CH;
   if latchKey <> KEY_NONE then
@@ -4707,6 +4842,7 @@ begin
       Exit;
     end;
 {$endif}
+    if latchKey = KEY_D then NextLevel;
     if (latchKey = KEY_P) and (gameState = ST_PLAY) then
     begin
       { The picture stands still, any key goes on }
@@ -4805,8 +4941,18 @@ begin
   if gameState <> ST_OVER then Exit;
   if overTimer = OVER_TICKS then
   begin
-    for i := 0 to MAX_SH - 1 do pshAct[i] := 0;
-    for i := 0 to MAX_ES - 1 do eshAct[i] := 0;
+    asm {
+    ldy #MAX_ES-1
+    lda #0
+over_shots:
+    sta adr.eshAct,y
+    cpy #MAX_SH
+    bcs over_next
+    sta adr.pshAct,y
+over_next:
+    dey
+    bpl over_shots
+    };
     climberAct := 0;
     bombTimer := 0;
     fireCool := 0;
@@ -6032,8 +6178,8 @@ begin
   begin
     if climberPhase = 0 then
     begin
-      if climberX > wx + 13 then Dec(climberX, 2)
-      else if climberX < wx + 11 then Inc(climberX, 2)
+      if climberX > Byte(wx + 13) then Dec(climberX, 2)
+      else if climberX < Byte(wx + 11) then Inc(climberX, 2)
       else
       begin
         climberPhase := 1;
@@ -6104,34 +6250,65 @@ begin
   { Plane + Paratroopers AI }
   if (planeAct <> 0) and (zoneNum = 3) then UpdateDrone
   else if planeAct <> 0 then
-  begin
-    Inc(planeX, 2);
-    if planeX >= SCR_W - 12 then
-      planeAct := 0
-    else
-    begin
-      if planeDrop > 0 then Dec(planeDrop)
-      else if planeX < 108 then
-      begin
-        if pendingCnt = 0 then CountAlive else aliveCnt := MAX_ENEMIES;
-        for i := 0 to MAX_PARA - 1 do
-          if (paraAct[i] = 0) and (paraReserved[i] = 0) then
-          begin
-            paraX[i] := planeX + 6;
-            paraY[i] := planeY + 8;
-            if aliveCnt < MAX_ENEMIES then
-              paraAct[i] := 1
-            else
-            begin
-              paraReserved[i] := 1;
-              QueueEnemy(16 + i);
-            end;
-            planeDrop := 38;
-            Break;
-          end;
-      end;
-    end;
-  end;
+  asm {
+    clc
+    lda planeX
+    adc #2
+    sta planeX
+    cmp #SCR_W-12
+    bcc plane_flies
+    lda #0
+    sta planeAct
+    beq plane_done
+plane_flies:
+    lda planeDrop
+    beq plane_jump
+    dec planeDrop
+    jmp plane_done
+plane_jump:
+    lda planeX
+    cmp #108
+    bcs plane_done
+    lda unitMax
+    ldy pendingCnt
+    bne plane_count       ; others wait already
+    jsr COUNTALIVE
+    lda aliveCnt
+plane_count:
+    sta aliveCnt
+    ldy #0
+plane_look:
+    lda adr.paraAct,y
+    ora adr.paraReserved,y
+    beq plane_man
+    iny
+    cpy #MAX_PARA
+    bne plane_look
+    beq plane_done
+plane_man:
+    clc
+    lda planeX
+    adc #6
+    sta adr.paraX,y
+    lda planeY
+    adc #8
+    sta adr.paraY,y
+    lda #38
+    sta planeDrop
+    lda aliveCnt
+    cmp unitMax
+    lda #1
+    bcs plane_waits
+    sta adr.paraAct,y
+    bcc plane_done
+plane_waits:
+    sta adr.paraReserved,y
+    tya
+    adc #15               ; carry is set: 16 and more
+    sta QUEUEENEMY.ID
+    jsr QUEUEENEMY
+plane_done:
+  };
 
   for i := 0 to MAX_PARA - 1 do
     if paraAct[i] <> 0 then
@@ -6151,51 +6328,102 @@ begin
     end;
 
   { Bomber + Falling Bombs AI }
-  if bomberAct <> 0 then
-  begin
-    Inc(bomberX, 2);
-    if bomberX >= SCR_W - 16 then
-      bomberAct := 0
-    else
-    begin
-      if bomberCd > 0 then Dec(bomberCd)
-      else
-      begin
-        bomberCd := 34;
-        if (bomberX >= 20) and (bomberX <= 136) then
-          for i := 0 to MAX_BOMB - 1 do
-            if bombAct[i] = 0 then
-            begin
-              bombAct[i] := 1;
-              bombX[i] := bomberX + 10;
-              bombY[i] := bomberY + 10;
-              bombVy[i] := 1;
-              Break;
-            end;
-      end;
-    end;
-  end;
+  asm {
+    lda bomberAct
+    beq bomber_done
+    clc
+    lda bomberX
+    adc #2
+    sta bomberX
+    cmp #SCR_W-16
+    bcc bomber_flies
+    lda #0
+    sta bomberAct
+    beq bomber_done
+bomber_flies:
+    lda bomberCd
+    beq bomber_drops
+    dec bomberCd
+    jmp bomber_done
+bomber_drops:
+    ldy #34
+    sty bomberCd
+    lda bomberX
+    cmp #20
+    bcc bomber_done
+    cmp #137
+    bcs bomber_done
+    ldy #0
+bomber_look:
+    lda adr.bombAct,y
+    beq bomber_bomb
+    iny
+    cpy #MAX_BOMB
+    bne bomber_look
+    beq bomber_done
+bomber_bomb:
+    lda #1
+    sta adr.bombAct,y
+    sta adr.bombVy,y
+    clc
+    lda bomberX
+    adc #10
+    sta adr.bombX,y
+    lda bomberY
+    adc #10
+    sta adr.bombY,y
+bomber_done:
+  };
 
-  for i := 0 to MAX_BOMB - 1 do
-    if bombAct[i] <> 0 then
-    begin
-      if (frameCnt and 3) = 0 then if bombVy[i] < 4 then Inc(bombVy[i]);
-      bombY[i] := bombY[i] + bombVy[i];
-      if ((Byte(bombX[i] + 11 - (wx + 10)) < 23))
-         and (bombY[i] >= GY - WALKER_H) and (bombY[i] < GY) then
-      begin
-        bombAct[i] := 0;
-        SpawnExplosion(bombX[i], GY - 16);
-        PokeyPlay(SFX_BLAST + 9 shl 4);
-        DamageWalker(20);
-      end
-      else if bombY[i] >= GY then
-      begin
-        bombAct[i] := 0;
-        SpawnExplosion(bombX[i], GY - 6);
-        PokeyPlay(SFX_BLAST + 7 shl 4);
-      end;
-    end;
+  asm {
+    ldy #MAX_BOMB-1
+bomb_each:
+    sty i
+    lda adr.bombAct,y
+    beq bomb_next
+    lda frameCnt
+    and #3
+    bne bomb_falls
+    lda adr.bombVy,y
+    cmp #4
+    bcs bomb_falls
+    adc #1
+    sta adr.bombVy,y
+bomb_falls:
+    clc
+    lda adr.bombY,y
+    adc adr.bombVy,y
+    sta adr.bombY,y
+    lda #0                ; Burst: no damage on the street
+    sta BURST.DAMAGE
+    lda adr.bombY,y
+    cmp #GY
+    lda #GY-6
+    bcs bomb_bursts
+    lda adr.bombY,y
+    cmp #GY-WALKER_H
+    bcc bomb_next
+    lda adr.bombX,y
+    sbc wx
+    clc
+    adc #1
+    cmp #23
+    bcs bomb_next
+    lda #20
+    sta BURST.DAMAGE
+    lda #GY-16
+bomb_bursts:
+    sta BURST.Y
+    lda adr.bombX,y
+    sta BURST.X
+    lda #0
+    sta adr.bombAct,y
+    jsr BURST
+bomb_next:
+    ldy i
+    dey
+    bpl bomb_each
+  };
 
   { Truck AI }
   if truckAct <> 0 then
@@ -6212,7 +6440,7 @@ begin
       else
       begin
         truckX := truckX + 1 + frameCnt and 1;
-        if truckX + 22 >= wx then
+        if Byte(truckX + 22) >= wx then
         begin
           truckAct := 0;
           Wreck(truckX + 12);
@@ -6235,7 +6463,7 @@ begin
       else if pendingCnt = 0 then
       begin
         CountAlive;
-        if aliveCnt < MAX_ENEMIES then
+        if aliveCnt < unitMax then
           if NewSoldier(truckX + 16) <> 0 then
           begin
             Dec(truckCargo);
@@ -6396,10 +6624,10 @@ tank_set:
         pshLife[i] := pshLife[i] - 1;
 
         shotNo := i;
-        { Grenades and rockets burst in the air }
-        if zoneNum < 2 then
-          for j := 0 to MAX_ES - 1 do
-            if (eshAct[j] <> 0) and (eshKind[j] > 1) then
+        { Grenades and rockets burst in the air, below the hard level bullets as well }
+        for j := 0 to MAX_ES - 1 do
+          if eshAct[j] <> 0 then
+            if (eshKind[j] and 2 or level) <> 0 then
               if Hit(eshX[j] + 1, eshY[j] + 2, 6, 7) <> 0 then
               begin
                 eshAct[j] := 0;
@@ -6419,8 +6647,8 @@ tank_set:
           if zoneNum <> 0 then
           begin
             { The left edge may still be outside, so compare biased columns. }
-            if (Byte((shotX shr 2) + 16 - bossCol) < bossPar[0] shl 1)
-               and (Byte(shotY - bossRow - 2) < bossPar[1] - 2) then
+            if (Byte((shotX shr 2) + 16 - bossCol) < Byte(bossPar[0] shl 1))
+               and (Byte(shotY - bossRow - 2) < Byte(bossPar[1] - 2)) then
             begin
               pshAct[i] := 0;
               carHp[0] := carHp[0] - 1;
@@ -6714,21 +6942,43 @@ pict_lit:
   end;
   if n > 1 then
   begin
-    if n - 2 <> zoneNum then LoadZone(n - 2);
+    if Byte(n - 2) <> zoneNum then LoadZone(n - 2);
     HudText(T_FIRE);
   end;
   PokeyInit;
   CH := KEY_NONE;
+  if n = 0 then NextLevel;
+  { The button has to be released first. The level is chosen on the title. }
   asm {
-    ; The button has to be released first.
 pict_held:
-    lda $0284
+    lda STRIG0
     beq pict_held
+pict_next:
+    sty i                 ; 0 = the stick was at rest
 pict_wait:
-    lda $0284
+    lda STRIG0
     beq pict_go
-    lda $02FC
-    cmp #$FF
+    ldy CH
+    lda n
+    bne pict_any
+    cpy #KEY_D
+    beq pict_level
+    lda STICK0
+    eor #15
+    and #12
+    beq pict_rest
+    ldy i
+    bne pict_wait
+pict_level:
+    lda #KEY_NONE
+    sta CH
+    jsr NEXTLEVEL
+    ldy #1
+    bne pict_next
+pict_rest:
+    sta i
+pict_any:
+    cpy #KEY_NONE
     beq pict_wait
 pict_go:
   };
@@ -6773,6 +7023,7 @@ zero_low:
   InstallDLI;
   PokeyInit;
   PokeyTick;
+  unitMax := MAX_ENEMIES;
   if pictBase <> 0 then
   begin
     ShowPicture(0);

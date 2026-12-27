@@ -577,6 +577,8 @@ PANIC = ("""
     ..2.33..
     .22..33.
     """)
+# The climber on his way from the right edge: the stride and the push of RUN, turned round.
+LEFT = tuple('\n'.join(row[::-1] for row in RUN[k].split()) for k in (0, 2))
 # He has thrown himself down, the rifle points at the walker.
 PRONE = """
     ......333...
@@ -989,7 +991,7 @@ def build():
     poses = []
     for name, pictures in (('STAND', (STAND[0],)), ('KNEEL', (KNEEL[0],)), ('STAND_FIRE', (STAND[1],)), ('KNEEL_FIRE', (KNEEL[1],)),
                            ('PRONE', (PRONE,)), ('DIVE', (DIVE,)), ('SPECIAL', SPECIAL), ('TOSS', TOSS),
-                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC)):
+                           ('FALL', ['\n'.join(a.split()[2 * k:]) for k, a in enumerate(FALLS)]), ('CLIMB', CLIMB), ('PANIC', PANIC), ('LEFT', LEFT)):
         consts += f'  MAN_{name} = {n};\n'
         for a in pictures:
             poses.append((RUN_BYTES + len(art), len(a.split())))
