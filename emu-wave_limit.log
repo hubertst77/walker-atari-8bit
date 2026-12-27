@@ -1,0 +1,6 @@
+[PASS] Atari800: convoy maintains gaps through arrival and parking
+[PASS] Atari800 wave 2/4: at most 6 active; all 14 planned units deploy
+[PASS] Atari800 reinforcements: plane respects the enemy budget
+[PASS] Atari800 reinforcements: truck respects the enemy budget
+[PASS] Atari800: parachutist waits for an unreserved infantry slot
+[PASS] Atari800: restart clears the pending queue and reservations
