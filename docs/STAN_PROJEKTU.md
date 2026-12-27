@@ -1,4 +1,16 @@
-# Walker 0.3.0-gr15.35
+# Walker 0.3.0-gr15.36
+
+- Rozstawianie przeciwników na NORMAL i EASY, wzorem wersji na Amigę: pierwszy strzał w fali pada po ok. 4 s (EASY 4-6 s) zamiast po 1-1,6 s. Żołnierze z ciężarówki i spadochronów też najpierw się rozglądają. Przerwa między falami jest dłuższa.
+- Tła stref 2-4 są ciemniejsze i spokojniejsze. Najjaśniejszy kolor mają tylko przeciwnicy, robot i wybuchy. Pas za głowami żołnierzy jest ciemny.
+- Bliski Wschód bez dwóch słońc, które przewijały się razem z ulicą.
+- Krew jaśniejsza i trochę większa. Żołnierze War 2420 są żółtawi zamiast czerwonawych, więc krew się od nich odcina. Na Bliskim Wschodzie są jaśniejsi.
+- Zamówienie dla Codexa na nowe tła, czyste jak plansze między etapami: docs/GRAFIKA_DLA_CODEX.md.
+
+Obrażenia automatu w kolejnych strefach (nie unika strzałów): HARD 540, 598, 756, 841; NORMAL 126, 127, 122, 215; EASY 42, 45, 27, 48.
+
+Sprawdzone: 19 testów Atari800 i testy A8 Web. Porównanie obrazu klatka po klatce: 5724 klatki TV, 0 błędnych. Automat przeszedł kampanię na każdym poziomie. Nie uruchomiono prawdziwego Atari, prawdziwej stacji 1050 ani oryginalnego ROM-u.
+
+## Wersja 0.3.0-gr15.35
 
 - Trzy poziomy trudności: HARD to dotychczasowa gra, NORMAL i EASY są nowe. Wybór na ekranie tytułowym drążkiem w lewo i w prawo albo klawiszem D (na początku NORMAL). D działa też w trakcie gry, poziom widać w panelu obok tarczy. Po zmianie w grze skład fali zmienia się od następnej fali.
 - NORMAL i EASY: najwyżej 4 i 3 przeciwników naraz zamiast 6, lżejsze fale, 3 i 2 pociski naraz zamiast 4, obrażenia mniejsze o 25% i 50%, 4 i 5 żyć.

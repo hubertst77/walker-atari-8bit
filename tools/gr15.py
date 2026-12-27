@@ -69,9 +69,9 @@ def panorama():
 # name, art, colours 0..2 of the shadows, street colour 1, soldiers, class of a wall
 ZONES = (
     ('BERLIN', None, (0x04, 0x08, 0x0E), 0x0A, 0xBA, None),
-    ('LA    ', 'la', (0x54, 0x58, 0x5C), 0x5A, 0x8C, 1),
-    ('EAST  ', 'me', (0x12, 0x18, 0x1C), 0x1A, 0x0C, 2),
-    ('WAR   ', 'war', (0x94, 0x98, 0x9C), 0x9A, 0x2A, 1),
+    ('LA    ', 'la', (0x54, 0x56, 0x5C), 0x0C, 0x8C, 1),
+    ('EAST  ', 'me', (0x12, 0x16, 0x1C), 0x1A, 0x0E, 2),
+    ('WAR   ', 'war', (0x92, 0x96, 0x9C), 0x0C, 0x1C, 1),
 )
 ZONE_SECTORS = 51                # 1 table, 20 upper rows, 24 lower rows and street, 3 boss, 3 vehicles
 # half width in bytes, height, hp, ticks between shots, muzzle x, y, name
@@ -197,22 +197,22 @@ BODIES = ("""
     .33...33....
     1333331133..
     .1133331.133
+    ..33333.....
     ...333......
-    ....3.......
 """, """
     ............
     ....3....33.
     .33313333.13
     3311331133..
-    ..33.33.....
-    .....3......
+    ..333333....
+    ....333.....
 """, """
     ............
     ............
     ..33...3....
     331133313333
-    ..33333.3...
-    ....33......
+    ..3333333...
+    ....333.....
 """)
 WRECK = """
     ..2..............2......
@@ -706,14 +706,50 @@ def zone_panorama(art):
     return q
 
 
+def no_suns(q):
+    """The sun would pass by together with the street, twice a round. The sky stays empty instead."""
+    q = q.copy()
+    x, y = np.meshgrid(np.arange(q.shape[1]), np.arange(q.shape[0]))
+    # middle, half axes, then the roofs before it: up to this column down to this row
+    for cx, cy, rx, ry, roofs in ((30, 54, 18, 36, ((23, 67), (42, 86), (60, 60))), (264, 58, 19, 37, ((246, 0), (264, 73), (270, 50), (300, 85)))):
+        disc = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
+        roof = np.zeros(q.shape[1], int)
+        for col, row in reversed(roofs):
+            roof[:col + 1] = row
+        q[disc & (y < roof) & (q > 1)] = 1
+    return q
+
+
+def quiet(q, art):
+    """A background that steps back: colour 3 is left to the enemies, the walker and the blasts."""
+    q = q.copy()
+    if art == 'me':
+        q = no_suns(q)
+    up, was = q[:115], q[:115].copy()
+    if art == 'war':
+        up[:] = np.array([0, 1, 1, 2])[was]       # the floors go, the lit ones stay as lines
+        edge = np.array([[all(was[y + k, x] >= 2 for k in range(12)) for x in range(was.shape[1])] for y in range(len(was) - 12)])
+        for y, x in zip(*np.nonzero(edge)):        # and so do the corners of the towers
+            up[y:y + 12, x] = 2
+    else:
+        up[:] = np.minimum(was, 2)
+        if art == 'me':
+            up[88:][was[88:] == 3] = 1             # rubble before the walls
+            wall = (was[1:88] == 2) & (was[:87] == 3)
+            up[1:88][wall] = 0                     # a shadow under each roof
+    q[113:119] = np.minimum(q[113:119], 1)         # nothing light behind the heads
+    q[:115] = calm(q[:115], 6)
+    return q
+
+
 def zone_pano(n):
-    return panorama() if n == 0 else zone_panorama(ZONES[n][1])
+    return panorama() if n == 0 else quiet(zone_panorama(ZONES[n][1]), ZONES[n][1])
 
 
 def zone_info(n, pano):
     """71 bytes: views, sniper windows (x0, y0, x1, y1), five colours, name, boss."""
     name, _, shades, road, men, wall = ZONES[n]
-    spots = sniper_spots(pano, wall)
+    spots = sniper_spots(zone_panorama(ZONES[n][1]) if n else pano, wall)
     info = list(VIEWS) + [s[i][k] for i in (0, 1) for k in (0, 1) for s in spots]
     info = bytes(info + [*shades, road, men]) + name.encode()
     assert len(info) == 51

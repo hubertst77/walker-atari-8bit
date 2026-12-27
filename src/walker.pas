@@ -1172,7 +1172,7 @@ blast_byte:
     .byte $18,$D0,$68,$40,$AD,$C8,$02,$8D,$1A,$D0,$AD,$C4
     .byte $02,$8D,$16,$D0,$AD,$C5,$02,$8D,$17,$D0,$AD,$C6
     .byte $02,$8D,$18,$D0,$68,$40,$C9,$54,$B0,$C9,$48,$68
-    .byte $48,$68,$8D,$0A,$D4,$A9,$34,$8D,$18,$D0,$68,$40
+    .byte $48,$68,$8D,$0A,$D4,$A9,$36,$8D,$18,$D0,$68,$40
     org back_blasts
 done_blasts
   };
@@ -4210,16 +4210,32 @@ begin
   i := (leg shl 2) + num - 1;
   units := WaveUnits[level shl 3 + i];
   if (zoneNum >= 2) and (i = 1) and (level = 0) then units := units or 128;
-  specOn := 0;
-  if (zoneNum = 1) or ((zoneNum = 0) and (num > 1)) then specOn := 1;
   solCnt := 2 + num + leg + zoneNum;
   if solCnt > unitMax then solCnt := unitMax;
   asm {
+    lda #0                ; the special man: all of zone 1, zone 0 from the second wave on
+    ldy zoneNum
+    beq wave_first
+    dey
+    beq wave_special
+    bne wave_plain
+wave_first:
+    ldy num
+    dey
+    beq wave_plain
+wave_special:
+    lda #1
+wave_plain:
+    sta specOn
+    ldy level             ; time to take their places before anybody shoots
+    lda wave_hold,y
+    sta $E7
     clc
     ldy #0                ; men 13 pixels apart, each shoots 10 steps after the one before
     lda #8
     sta $E6
     lda #25
+    adc $E7
 wave_man:
     sta adr.solCd,y
     lda $E6
@@ -4239,7 +4255,8 @@ wave_man:
     sta adr.snX
     lda adr.ZONE_INFO+16,y
     sta adr.snY
-    lda #75
+    lda #74               ; carry is set
+    adc $E7
     sta adr.snCd
     lda #1
     sta adr.snAct
@@ -4294,6 +4311,8 @@ wave_next:
     dec solCnt
     bne wave_unit
     beq wave_ready
+wave_hold:
+    .byte 0,60,70
 wave_tab:
     .byte crateAct+$80,1,<crateX,104,crateY+$80,16,0
     ; The vanguard stays ahead of the convoy.
@@ -4336,7 +4355,9 @@ wave_road:
     sta adr.tankX
     lda #4
     sta adr.tankHp
+    clc
     lda #55
+    adc $E7
     sta adr.tankCd
     lda num               ; 84 + 6 * num
     asl
@@ -4345,6 +4366,12 @@ wave_road:
     adc #84
     sta adr.mineX
 wave_end:
+    lda heliCd            ; carry is clear
+    adc $E7
+    sta heliCd
+    lda towerCd
+    adc $E7
+    sta towerCd
   };
 
   LimitActiveEnemies;
@@ -6009,8 +6036,18 @@ procedure SpecialSoldier;
 begin
   if (solX[0] + 56 < wx) or (solX[0] and 3 <> 0) then   { in front of a tank }
   begin
-    Inc(solX[0]);
-    solCd[0] := 30;
+    asm {
+    inc adr.solX
+    lda level
+    beq special_soon
+    lda adr.solCd         ; time to take his place
+    cmp #30
+    bcs special_later
+special_soon:
+    lda #30
+    sta adr.solCd
+special_later:
+    };
     Exit;
   end;
   if solCd[0] <> 0 then
@@ -6089,7 +6126,13 @@ new_look:
 new_man:
     lda x
     sta adr.solX,y
-    lda #48
+    lda level             ; below the hard level they look round first
+    asl
+    asl
+    asl
+    asl
+    asl
+    adc #48
     sta adr.solCd,y
     lda #1
     sta adr.solAct,y
@@ -6857,7 +6900,7 @@ esh_none:
       begin
         panDue := 0;
         SpawnWave(zoneLeg, waveNum);
-        waveTimer := 20;
+        waveTimer := 20 + level shl 4;
       end;
     end;
   end;

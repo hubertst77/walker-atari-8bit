@@ -1,6 +1,6 @@
 # Zamówienie na grafikę i animacje (dla Codex)
 
-Stan: 0.3.0-gr15.30. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
+Stan: 0.3.0-gr15.36. Ten plik zastępuje starsze opisy formatu. Z paczek Codex weszły już: wieża, skrzynka, śmierć żołnierza, trzy ciała, cztery fazy biegu i dwie wspinaczki (jako pomysł), ekran tytułowy i końcowy. Następne paczki proszę robić na źródłach z tego wydania. Paczki robione na 0.2.5-stage1 (Walker Plus, Walker Motion) nie pasują, bo zmieniły się kolory, tła i sposób rysowania.
 
 ## Co oddać
 
@@ -50,16 +50,66 @@ Piksel jest dwa razy szerszy niż wyższy. Postać 8 x 10 ma na ekranie proporcj
 
 Kierunek jazdy zawsze w prawo. Stopy i koła muszą dotykać ostatniej linii, bez pustych wierszy pod spodem.
 
-## Zamówienie
+## Zamówienie: nowe tła czterech stref
 
-Brak. Wszystko z listy jest w grze od gr15.30. Następne rysunki dopiero po uwagach autora z grania.
+Autor gry chce, żeby tła w walce wyglądały jak plansze między etapami (`art/codex/screens`): dużo szczegółów, ale czyste, z równymi konturami i bez poszarpanych krawędzi. Obecne tła powstały przez zmniejszenie grafik z wersji HTML i stąd ich szum. Potrzebne są rysunki robione od razu w rozdzielczości gry.
 
-Pamięć w grze: wolne 43 bajty. Na dyskietce ok. 4,5 KB.
+### Pliki
+
+W katalogu `art/codex/tla/` na gałęzi `codex-grafika`, dla każdej strefy (`berlin`, `los_angeles`, `bliski_wschod`, `war_2420`):
+
+| Plik | Zawartość |
+|---|---|
+| `<strefa>.map` | panorama: 119 wierszy po 352 cyfry, bez spacji |
+| `<strefa>_ulica.map` | ulica: 18 wierszy po 160 cyfr |
+| `okna.txt` | miejsca snajperów, jeden wiersz na okno: `strefa kolumna wiersz` |
+| `podglad.png` | wszystkie strefy z pikselem 2:1 |
+
+Pierwsza niech powstanie jedna strefa, Bliski Wschód, z podglądem. Resztę robić po akceptacji autora.
+
+### Układ panoramy
+
+- Ekran pokazuje 160 z 352 kolumn. Widoki zaczynają się w kolumnach 0, 32, 64, 96, 128, 160, 176 i 192. Każdy ma wyglądać dobrze sam.
+- Panorama się zapętla: kolumna 351 musi łączyć się z kolumną 0 bez śladu.
+- Całe tło przesuwa się razem z ulicą. Nie rysować słońca, księżyca, reflektorów ani chmur, które powinny stać w miejscu. Dym nad budynkiem jest w porządku.
+- Charakterystyczne budowle (np. Brama Brandenburska) najwyżej raz na całą panoramę.
+- Wiersze 0-75: niebo i budynki, tu latają śmigłowce i samoloty. Wiersze 76-112: dolne piętra, gruz, wraki. Wiersze 113-118: ciemny pas, tylko `0` i `1`, bo na jego tle widać głowy żołnierzy.
+- Ulica jest wspólna dla wszystkich widoków i zapętla się co 160 kolumn. Wiersze 0-11 tylko `0` i `1`, szerokie spokojne plamy, najwyżej jedna trzecia w `1`. Wiersze 12-17 mogą mieć `2` (krawężnik, tory, pas drogi).
+
+### Kolory
+
+- `0` czarny, `1` ciemny, `2` średni. **Koloru `3` nie używać wcale**: jest zarezerwowany dla przeciwników, robota i wybuchów. To on daje czytelność.
+- `1` i `2` mogą mieć różne barwy, jak granat i ochra na planszy Berlina. Proszę podać propozycję w kodach Atari w `okna.txt`, w wierszu `strefa kolory $xx $yy`. Jasność: `1` najwyżej `$x4`, `2` najwyżej `$x8`.
+- Tymi samymi kolorami są cieniowane bossowie i pojazdy, więc barwy nie mogą być jaskrawe.
+
+### Rysunek
+
+- Czyste, proste linie i duże, zamknięte płaszczyzny. Szczegóły jako okna, gzymsy, belki, dźwigary, kable, a nie jako rozsypane punkty.
+- Bez ditheringu, bez pojedynczych pikseli i bez kresek krótszych niż 3 piksele. Samotne punkty wyglądają jak pociski.
+- Pionowe krawędzie co najmniej 1 piksel szerokości na całej długości ściany, bez ząbków.
+- Piksel jest dwa razy szerszy niż wyższy: okno 2 x 4 piksele jest na ekranie kwadratem.
+- Trzy plany: ciemne sylwetki w tle (`1`), budynki bliżej (`2` z oknami `0` i `1`), gruz na dole.
+
+### Okna snajperów
+
+Snajper zajmuje 8 x 11 pikseli i potrzebuje ciemnego otworu (`0`) w ścianie. W każdym z ośmiu widoków potrzebne są dwa takie okna:
+
+- kolumna podzielna przez 4, od 12 do 80 kolumn od lewej krawędzi widoku,
+- górny wiersz okna od 18 do 34 albo od 54 do 66,
+- odstęp między oknami w widoku co najmniej 20 kolumn; jedno okno może służyć kilku widokom.
+
+### Klimat stref
+
+- **Berlin 1944:** zrujnowane kamienice, gzymsy, puste okna, brama lub kolumny, gruz.
+- **Los Angeles:** wieżowce, estakada, palmy, nieświecące neony, wraki samochodów.
+- **Bliski Wschód:** niskie domy z płaskimi dachami, kopuły, minaret, łuki, markizy, dym nad miastem.
+- **War 2420:** gładkie wieże, kładki, rury, anteny, zniszczone maszyny.
+
+Pamięć nie ogranicza szczegółów: każda panorama zajmuje tyle samo. W kodzie gry nie ma już miejsca, więc nie planować nowych elementów ruchomych.
 
 ## Czego nie rysować
 
 - Robota: autor chce zostawić obecny kształt.
-- Teł stref.
 - Luf robota pod kątem: gra rysuje lufę sama.
 
 ## Sprawdzenie przed oddaniem
